@@ -59,6 +59,8 @@ def start():
         while True:
             try:
                 cleanup()
+                from . import model_platforms
+                model_platforms.refresh_due()
             except Exception:
                 import traceback
 

@@ -95,10 +95,14 @@ def public_connection(address, timeout=60, source_address=None, **kwargs):
     again and permit DNS rebinding. TLS still checks the original hostname.
     """
     host, port = address
-    addresses = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
-    if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
-        raise ValueError("外部服务地址解析到了内网或保留地址")
     deadline = time.monotonic() + timeout
+    addresses = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+    from . import public_dns
+    if addresses and not _is_ip(host) and all(public_dns.synthetic(item[4][0]) for item in addresses):
+        addresses=public_dns.public_answers(host,port,max(.1,deadline-time.monotonic()))
+    if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global or ipaddress.ip_address(item[4][0]).is_multicast
+                            or public_dns.synthetic(item[4][0]) for item in addresses):
+        raise ValueError("外部服务地址解析到了内网或保留地址")
     error = None
     for family, kind, proto, _, target in addresses:
         remaining = deadline - time.monotonic()
@@ -159,6 +163,8 @@ def request_json(url, key="", payload=None, timeout=60, billing=None):
     headers = {"Content-Type": "application/json", "User-Agent": "DAOLOOK/1.1"}
     if key:
         headers["Authorization"] = "Bearer " + key
+        if urllib.parse.urlsplit(url).hostname == 'api.anthropic.com':
+            headers.update({'x-api-key':key,'anthropic-version':'2023-06-01'})
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode() if payload is not None else None,
@@ -229,18 +235,25 @@ def multipart(fields, file_field, filename, blob, mime):
 
 def transcribe_media(url):
     """用兼容 OpenAI 的 /audio/transcriptions 把视频口播转成文字；未配置转写模型时返回 None。"""
-    cfg = setting("provider")
-    model = (cfg.get("transcribe_model") or "").strip()
-    if not model or not cfg.get("enabled") or not cfg.get("api_key"):
+    if not transcription_provider():
         return None
     timeout = setting("limits")["timeout"]
     blob = download_media(url, timeout)
+    return transcribe_blob(blob)
+
+
+def transcribe_blob(blob, filename="media.mp4", mime="video/mp4"):
+    choice=transcription_provider()
+    if not choice:
+        return None
+    pid,cfg,model=choice
+    timeout = setting("limits")["timeout"]
     body, content_type = multipart(
         {"model": model, "response_format": "json", "language": "zh"},
         "file",
-        "media.mp4",
+        filename,
         blob,
-        "video/mp4",
+        mime,
     )
     endpoint = cfg["base_url"].rstrip("/") + "/audio/transcriptions"
     ensure_task_active()
@@ -254,7 +267,7 @@ def transcribe_media(url):
             "User-Agent": "DAOLOOK/1.1",
         },
     )
-    reservation = spending.reserve('transcribe:'+model, None)
+    reservation = spending.reserve('transcribe:'+(pid+'/' if pid!='default' else '')+model, None)
     try:
         with public_opener(NoCredentialRedirect()).open(req, timeout=max(timeout, 120)) as res:
             response = json.loads(read_bounded(res, 1024 * 1024, max(timeout, 120)))
@@ -603,42 +616,58 @@ class TikHubAdapter:
         return self.call(p, "trending")
 
 
-def candidates(kind):
+def transcription_provider():
+    options=candidates('transcribe')
+    return options[0] if options else None
+
+
+def candidates(kind, image_input=False):
+    from . import model_platforms
     default = setting("provider")
+    user = (spending.IDENTITY.get() or {}).get('user')
+    auto_kind = 'remake_vision' if image_input else kind
     with db() as c:
-        row = c.execute(
-            "SELECT config FROM model_routes WHERE kind=?", (kind,)
-        ).fetchone()
+        personal = model_platforms.automatic(c, user, auto_kind) if user else []
+        if personal:
+            return personal
+        automatic = model_platforms.automatic(c, None, auto_kind)
+        if kind == 'transcribe':
+            if default.get('enabled') and default.get('api_key') and default.get('transcribe_model'):
+                return [('default', default, default['transcribe_model'])]
+            return automatic
+        row = c.execute('SELECT config FROM model_routes WHERE kind=?', (kind,)).fetchone()
         routes = json.loads(row[0]) if row else {}
         result = []
-        for position in ("primary", "backup"):
+        used = set()
+        for position in ('primary', 'backup'):
             route = routes.get(position, {})
-            pid = route.get("provider", "default")
-            provider = (
-                c.execute("SELECT * FROM model_providers WHERE id=?", (pid,)).fetchone()
-                if pid != "default"
-                else None
-            )
-            cfg = secret_store.unpack("provider", dict(provider)) if provider else default if pid == "default" else {}
-            model = route.get("model") or (
-                default.get("image_model")
-                if kind == "cover"
-                else default.get("model")
-                if position == "primary"
-                else default.get("backup_model")
-            )
-            if (
-                cfg.get("enabled")
-                and cfg.get("api_key")
-                and model
-                and (pid, model) not in [(x[0], x[2]) for x in result]
-            ):
-                result.append((pid, cfg, model))
-    return result
+            pid = route.get('provider', 'default')
+            cfg = default if pid == 'default' else model_platforms.record(c, None, pid)
+            model = route.get('model')
+            if not model and pid == 'default' and kind not in ('remake_image', 'remake_video'):
+                field = 'image_model' if kind == 'cover' else ('model' if position == 'primary' else 'backup_model')
+                model = default.get(field)
+                if model and (image_input or kind == 'remake_vision') and automatic:
+                    stored, _ = model_platforms.saved_catalog(c, model_platforms.record(c,None,'default'))
+                    if any(m['id'] == model and 'vision' not in m['roles'] for m in stored):
+                        model = None
+            if model:
+                choices = [(pid, secret_store.unpack('provider',cfg) if pid != 'default' else cfg, model)] if cfg and cfg.get('enabled') and cfg.get('api_key') else []
+            else:
+                choices = automatic if pid == 'default' else model_platforms.automatic(c,None,auto_kind,pid)
+            for candidate in choices:
+                key = (candidate[0], candidate[2])
+                if key not in used:
+                    result.append(candidate)
+                    used.add(key)
+                    break
+        return result
 
 
 def model_json(prompt, schema, version, kind="analyze", validator=None):
-    options = candidates("create" if kind == "rewrite" else kind)
+    task_kind = 'create' if kind == 'rewrite' else kind
+    has_images = isinstance(prompt,dict) and any(isinstance(a,dict) and a.get('kind')=='图片' for a in prompt.get('assets',[]))
+    options = candidates(task_kind, image_input=True) if has_images and task_kind in ('analyze','create') else candidates(task_kind)
     if not options:
         raise ValueError("请管理员配置并启用对应任务的模型")
     prompt = json.loads(json.dumps(prompt))
@@ -678,7 +707,8 @@ def model_json(prompt, schema, version, kind="analyze", validator=None):
                             "model": model,
                             "messages": messages,
                             "response_format": {"type": "json_object"},
-                            "max_tokens": resource_limits.MAX_OUTPUT_TOKENS,
+                            ("max_completion_tokens" if re.match(r'^(?:gpt-[5-9]|o[1-9])',model,re.I) else "max_tokens"):
+                                resource_limits.MAX_OUTPUT_TOKENS,
                         },
                         setting("limits")["timeout"], billing="model:"+pid+"/"+model,
                     )

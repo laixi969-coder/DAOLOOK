@@ -60,7 +60,7 @@ def client_ip(peer, headers):
     return peer
 
 
-def validate_request(headers, method):
+def validate_request(headers, method, video_upload=False):
     host_values = headers.get_all('Host', [])
     host = headers.get('Host', '')
     if len(host_values) != 1 or any(c.isspace() for c in host) or any(c in host for c in '/\\@?#,'):
@@ -80,7 +80,9 @@ def validate_request(headers, method):
     if not raw_length.isascii() or not raw_length.isdecimal() or len(raw_length) > 10:
         raise Rejected('请求长度无效')
     length = int(raw_length)
-    if length > 3_000_000:
+    if video_upload and length > 25 * 1024 * 1024:
+        raise Rejected('视频文件不能超过 25 MB', 413)
+    if not video_upload and length > 3_000_000:
         raise Rejected('文件过大，请控制在 2 MB 以内', 413)
     if method in ('GET', 'HEAD'):
         if length:
@@ -98,7 +100,9 @@ def validate_request(headers, method):
     if headers.get('Sec-Fetch-Site') == 'cross-site':
         raise Rejected('跨站请求已拒绝', 403)
     # Non-browser clients can omit Origin, but browser-simple form requests cannot mutate.
-    if length and headers.get_content_type() != 'application/json':
+    if video_upload and headers.get_content_type() != 'video/mp4':
+        raise Rejected('请选择 MP4 视频', 415)
+    if length and not video_upload and headers.get_content_type() != 'application/json':
         raise Rejected('请求内容需要使用 JSON 格式', 415)
     return length
 

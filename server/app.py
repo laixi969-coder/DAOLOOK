@@ -1,4 +1,5 @@
 import base64
+import urllib.error
 import os, json, re, time, secrets, hashlib, hmac, csv, io, zipfile, html, urllib.parse, socket, threading, http.client, datetime
 from http.server import BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
@@ -9,11 +10,14 @@ from .ranking import score
 from .skills import SKILL_NAMES
 from . import audit, secret_store, spending, resource_limits, workspace, access, intake, account_deletion, mfa
 from .config import load_env, database_path
+from . import remakes, model_platforms
+from .defaults import ENDPOINTS, REMAKE_PRICES, REMAKE_ROUTES
 from .http_security import BoundedHTTPServer, RateLimiter, StaticCache, Rejected, client_ip, validate_request
 
 ROOT = Path(__file__).resolve().parent.parent
 RATE = RateLimiter()
 STATIC_CACHE = StaticCache()
+VIDEO_UPLOADS = threading.BoundedSemaphore(2)
 
 # 参与结构化整理的资料类型（图片没有文字，禁用词不是业务事实）
 FACT_KINDS = jobs.FACT_KINDS
@@ -184,6 +188,7 @@ class Handler(BaseHTTPRequestHandler):
         status=200,
         headers=None,
         content_type="application/json; charset=utf-8",
+        body_length=None,
     ):
         body = (
             dumps(data).encode()
@@ -195,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         if status != 304:
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Length", str(len(body) if body_length is None else body_length))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
         self.send_header("Cache-Control", (headers or {}).get("Cache-Control", "private, no-store"))
@@ -283,7 +288,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise Error("请求地址无效")
             path = parsed.path
             query = urllib.parse.parse_qs(parsed.query, max_num_fields=100)
-            length = validate_request(self.headers, method)
+            video_upload = method == 'POST' and path == '/api/remakes/upload'
+            length = validate_request(self.headers, method, video_upload)
             self.remote_ip = client_ip(self.client_address[0], self.headers)
             RATE.check(("request", self.remote_ip), 1200)
             if path.startswith("/api/"):
@@ -293,14 +299,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auth/demo" and method == "POST":
                 RATE.check(("demo", self.remote_ip), 30)
             data = {}
-            if length:
+            if length and not video_upload:
                 body = self.rfile.read(length)
                 if len(body) != length:
                     raise Error("请求未接收完整，请重试")
                 data = json.loads(body, parse_constant=reject_nonfinite_json)
                 if not isinstance(data, dict):
                     raise Error("请求内容必须是 JSON 对象")
-            self.read_deadline.cancel()
+            if not video_upload:
+                self.read_deadline.cancel()
             if path.startswith("/api/"):
                 with spending.scope():
                     return self.api(method, path, query, data)
@@ -487,7 +494,7 @@ class Handler(BaseHTTPRequestHandler):
         RATE.check(("account", u["id"]), 600)
         if method not in ("GET", "HEAD"):
             RATE.check(("write", u["id"]), 120)
-        if path in ("/api/analyze", "/api/create", "/api/original", "/api/cover", "/api/cover/preview", "/api/extract", "/api/export", "/api/admin/test", "/api/admin/tikhub-test", "/api/admin/skills/state", "/api/admin/mail-test", "/api/admin/retry", "/api/overseas/search"):
+        if (method == 'POST' and path.startswith(('/api/remakes', '/api/remake-actors'))) or path in ("/api/analyze", "/api/create", "/api/original", "/api/cover", "/api/cover/preview", "/api/extract", "/api/export", "/api/admin/test", "/api/admin/tikhub-test", "/api/admin/skills/state", "/api/admin/mail-test", "/api/admin/retry", "/api/overseas/search"):
             RATE.check(("expensive-account", u["id"]), 30)
             RATE.check(("expensive-ip", self.remote_ip), 120)
         if path == "/api/auth/verify" and method == "POST":
@@ -530,6 +537,8 @@ class Handler(BaseHTTPRequestHandler):
                     "mail": mailer.enabled(),
                 }
             )
+        if path=='/api/account/platforms' or path.startswith('/api/account/platforms/'):
+            return self.platform_api(method,path,data,u,False)
         if path.startswith("/api/admin"):
             return self.admin(method, path, data, u, q)
         if path == "/api/extract" and method == "POST":
@@ -596,6 +605,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(rows)
         project_id = data.get("project_id") or q.get("project_id", [""])[0]
         self.project(project_id, u)
+        if path.startswith(('/api/remakes', '/api/remake-actors')):
+            return self.remake_api(method, path, q, data, project_id, u['id'])
         if path == '/api/overseas/ideas' and method == 'GET':
             query = q.get('query', [''])[0]
             if len(query)>100: raise Error('搜索词最多100字')
@@ -1410,6 +1421,103 @@ class Handler(BaseHTTPRequestHandler):
             return self.export(project_id, q.get("format", ["csv"])[0])
         raise Error("接口不存在", 404)
 
+    def remake_api(self, method, path, q, data, project, user):
+        if path == '/api/remakes' and method == 'GET':
+            return self.send(remakes.list_works(project))
+        if path == '/api/remakes' and method == 'POST':
+            return self.send({'id': remakes.create(user, project, data)}, 201)
+        if path == '/api/remakes/upload' and method == 'POST':
+            if not VIDEO_UPLOADS.acquire(blocking=False):
+                raise Error('其他视频正在上传，请稍后重试', 429)
+            try:
+                size = int(self.headers.get('Content-Length', 0))
+                with db() as c:
+                    resource_limits.check_storage(c, user, size)
+                self.read_deadline.cancel()
+                self.read_deadline = threading.Timer(120, self.expire_read)
+                self.read_deadline.daemon = True
+                self.read_deadline.start()
+                raw = self.rfile.read(size)
+                self.read_deadline.cancel()
+                if len(raw) != size:
+                    raise Error('视频上传未完成')
+                return self.send({'id': remakes.create(user, project, {'title': q.get('title', ['本地原片'])[0]}, raw)}, 201)
+            finally:
+                VIDEO_UPLOADS.release()
+        if path == '/api/remake-actors' and method == 'POST':
+            return self.send({'id': remakes.create_actor(user, project, data)}, 201)
+        actor = re.fullmatch(r'/api/remake-actors/([a-f0-9]{32}|example)(/photo)?', path)
+        if actor and actor[2] and method in ('GET', 'HEAD'):
+            with db() as c:
+                person = remakes.actor_for(c, project, actor[1], setting('mode') == 'demo')
+            return self.send(person['photo'], content_type='image/jpeg')
+        if actor and not actor[2] and method == 'DELETE':
+            remakes.delete_actor(project, actor[1])
+            return self.send({'ok': True})
+        match = re.fullmatch(r'/api/remakes/([a-f0-9]{32})(?:/(analyze|board|render|variant|prompt-pack|media/[^/]+))?', path)
+        if not match:
+            raise Error('复刻入口不存在', 404)
+        ident, action = match.groups()
+        if not action and method == 'GET':
+            return self.send(remakes.detail(project, ident))
+        if not action and method == 'PATCH':
+            remakes.update_board(project, ident, data)
+            return self.send(remakes.detail(project, ident))
+        if not action and method == 'DELETE':
+            remakes.delete(project, ident, data.get('revision'))
+            return self.send({'ok': True})
+        if action == 'variant' and method == 'POST':
+            return self.send({'id': remakes.variant(user,project,ident,data)}, 201)
+        if action in ('analyze', 'board', 'render') and method == 'POST':
+            payload = {'remake_id': ident, 'revision': data.get('revision')}
+            if action == 'analyze':
+                payload['transcript'] = str(data.get('transcript') or '').strip()[:12000]
+            if action == 'board':
+                payload['actor_id'] = data.get('actor_id')
+                payload['garment_asset_id'] = data.get('garment_asset_id')
+            if action == 'render':
+                payload['sound'] = data.get('sound')
+                payload['motion'] = data.get('motion', False)
+            task = jobs.submit(user, project, 'remake_'+action, payload)
+            return self.send({'task_id': task}, 202)
+        if action == 'prompt-pack' and method == 'GET':
+            return self.send(remakes.prompt_pack(project, ident), content_type='application/zip',
+                             headers={'Content-Disposition': 'attachment; filename="daolook-storyboard.zip"'})
+        if action and action.startswith('media/') and method in ('GET', 'HEAD'):
+            return self.remake_media(project, ident, action[6:], q.get('download') == ['1'])
+        raise Error('不支持的复刻操作', 405)
+
+    def remake_media(self, project, ident, slot, download):
+        if not remakes.PUBLIC_SLOTS.fullmatch(slot):
+            raise Error('素材不存在', 404)
+        with db() as c:
+            c.execute('BEGIN')
+            row = c.execute('SELECT m.rowid,length(m.bytes) FROM remake_media m JOIN video_remakes w '
+                            'ON w.id=m.remake_id WHERE w.project_id=? AND w.id=? AND m.slot=?',
+                            (project, ident, slot)).fetchone()
+            if not row:
+                raise Error('素材不存在', 404)
+            rowid, size = row
+            mime = 'video/mp4' if slot in ('original','final') or slot.startswith('motion-') else 'image/jpeg'
+            headers = {'Accept-Ranges': 'bytes'}
+            if download:
+                headers['Content-Disposition'] = 'attachment; filename="daolook-'+slot+('.mp4"' if mime=='video/mp4' else '.jpg"')
+            start, end, status = 0, size-1, 200
+            requested = self.headers.get('Range')
+            if requested:
+                span = re.fullmatch(r'bytes=(\d{0,16})-(\d{0,16})', requested)
+                if span and any(span.groups()):
+                    start = int(span[1]) if span[1] else max(0, size-int(span[2]))
+                    end = min(size-1,int(span[2])) if span[1] and span[2] else size-1
+                if not span or not any(span.groups()) or not 0 <= start <= end < size:
+                    return self.send(b'', 416, {'Content-Range': 'bytes */'+str(size)}, mime)
+                headers['Content-Range'] = f'bytes {start}-{end}/{size}'
+                status = 206
+            length = end-start+1
+            body = b'' if self.command == 'HEAD' else c.execute('SELECT substr(bytes,?,?) FROM remake_media WHERE rowid=?',
+                                                                  (start+1,length,rowid)).fetchone()[0]
+        return self.send(body, status, headers, mime, body_length=length)
+
     def export(self, project, fmt):
         rows = [
             [
@@ -1586,9 +1694,24 @@ class Handler(BaseHTTPRequestHandler):
             headers={"Content-Disposition": 'attachment; filename="DAOLOOK.csv"'},
         )
 
+    def platform_api(self,method,path,data,u,global_config):
+        owner=None if global_config else u['id']
+        base='/api/admin/platforms' if global_config else '/api/account/platforms'
+        if path==base and method=='GET':
+            return self.send({'platforms':model_platforms.listing(owner)})
+        action=path.removeprefix(base+'/')
+        if method=='POST' and action in ('save','sync','test','prefer','toggle','remove'):
+            if action in ('save','test','sync'):
+                RATE.check(('model-discovery',u['id']),30)
+                RATE.check(('model-discovery-ip',self.remote_ip),120)
+            return self.send(model_platforms.operate(owner,u['id'],action,data))
+        raise Error('模型平台操作不存在',404)
+
     def admin(self, method, path, data, u, q):
         if u["role"] != "admin":
             raise Error("需要超级管理员权限", 403)
+        if path=='/api/admin/platforms' or path.startswith('/api/admin/platforms/'):
+            return self.platform_api(method,path,data,u,True)
         if path == '/api/admin/user/delete' and method == 'POST':
             account_deletion.delete_user(data.get('user_id'), u['id'], self.request_id)
             return self.send({'ok': True})
@@ -1614,6 +1737,7 @@ class Handler(BaseHTTPRequestHandler):
                 k: setting(k)
                 for k in (
                     "mode",
+                    "studio_prices",
                     "rules",
                     "limits",
                     "provider",
@@ -1662,14 +1786,17 @@ class Handler(BaseHTTPRequestHandler):
                     "tasks": tasks,
                     "skills": skills,
                     "providers": providers,
+                    "platforms": model_platforms.listing(None),
                     "routes": routes,
                     "audit": audit_rows,
                     "usage": usage_rows,
                 }
             )
         if path == "/api/admin/provider" and method == "POST":
+            if data.get('sync') or 'name' not in data:
+                return self.send(model_platforms.operate(None,u['id'],'save',data))
             ident = data.get("id") or uid()
-            if ident == "default" or not re.fullmatch("[a-zA-Z0-9_-]{1,80}", ident):
+            if ident == "default" or not re.fullmatch("[a-zA-Z0-9_-]{1,80}", ident) or ident.startswith('personal-'):
                 raise Error("供应商 ID 无效")
             if not data.get("name") or not data.get("base_url", "").startswith(
                 "https://"
@@ -1677,8 +1804,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise Error("请输入供应商名称与 HTTPS 地址")
             with db() as c:
                 old = c.execute(
-                    "SELECT api_key FROM model_providers WHERE id=?", (ident,)
+                    "SELECT api_key,base_url FROM model_providers WHERE id=?", (ident,)
                 ).fetchone()
+                if str(data.get('api_key','')).startswith(secret_store.PREFIX):
+                    raise Error('API Key 格式无效')
+                if data.get('api_key')==model_platforms.MASK and (not old or old['base_url'].rstrip('/')!=data['base_url'].rstrip('/')):
+                    raise Error('更换服务地址时需要重新填写 API Key')
                 key = (
                     old["api_key"]
                     if old and data.get("api_key") == "••••••••"
@@ -1690,15 +1821,15 @@ class Handler(BaseHTTPRequestHandler):
                         ident,
                         data["name"],
                         data["base_url"],
-                        secret_store.write(secret_store.read(key)),
+                        secret_store.write(key),
                         int(bool(data.get("enabled", True))),
                     ),
                 )
                 self.audit(c,u["id"],"provider.save",ident,{"enabled":bool(data.get("enabled",True))})
             return self.send({"id": ident})
         if path == "/api/admin/routes" and method == "POST":
-            if set(data) != {"analyze", "create", "cover"}:
-                raise Error("需要拆解、创作、封面三条路由")
+            if not {"analyze", "create", "cover"} <= set(data) <= {"analyze", "create", "cover", *REMAKE_ROUTES}:
+                raise Error("模型路由类型无效")
             with db() as c:
                 providers = {"default"} | {
                     r[0] for r in c.execute("SELECT id FROM model_providers")
@@ -1738,6 +1869,7 @@ class Handler(BaseHTTPRequestHandler):
             for key, value in data.items():
                 if key not in (
                     "mode",
+                    "studio_prices",
                     "rules",
                     "limits",
                     "provider",
@@ -1747,6 +1879,8 @@ class Handler(BaseHTTPRequestHandler):
                     "signup",
                 ):
                     raise Error("不支持的配置项")
+                if key == "studio_prices":
+                    value = spending.studio_prices(value)
                 if key == "signup":
                     if not isinstance(value, dict) or not isinstance(
                         value.get("emails", []), list
@@ -1804,12 +1938,15 @@ class Handler(BaseHTTPRequestHandler):
                         raise Error('请先使用管理员动态验证码重新登录', 403)
                 if key == "rules" and (
                     not {"analyze", "create", "cover"} <= set(value)
-                    or not set(value) <= {"analyze", "create", "cover", "original", "search", "rewrite", "facts"}
+                    or not set(value) <= {"analyze", "create", "cover", "original", "search", "rewrite", "facts", *REMAKE_PRICES}
                     or any(
                         type(v) is not int or v < 0 or v > 10000 for v in value.values()
                     )
                 ):
                     raise Error("积分规则无效")
+                if key == "rules":
+                    previous = setting('rules')
+                    value = {**{k: previous.get(k, v) for k, v in REMAKE_PRICES.items()}, **value}
                 if key == "limits" and (
                     any(
                         type(value.get(k, default)) is not int
@@ -1840,9 +1977,17 @@ class Handler(BaseHTTPRequestHandler):
                 if key in ("provider", "tikhub"):
                     if not value.get("base_url", "").startswith("https://"):
                         raise Error("服务地址必须使用 HTTPS")
+                    if str(value.get('api_key','')).startswith(secret_store.PREFIX):
+                        raise Error('API Key 格式无效')
                     if value.get("api_key") == "••••••••":
-                        value["api_key"] = setting(key)["api_key"]
+                        with db() as c:
+                            previous=json.loads(c.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone()[0])
+                        if value['base_url'].rstrip('/')!=previous['base_url'].rstrip('/'):
+                            raise Error('更换服务地址时需要重新填写 API Key')
+                        value["api_key"] = previous['api_key']
                 if key == "tikhub":
+                    if 'endpoints' not in value:
+                        value['endpoints']=setting('tikhub').get('endpoints',ENDPOINTS)
                     if not isinstance(value.get("endpoints"), dict):
                         raise Error("数据源端点映射必须为 JSON 对象")
                     for endpoint in value["endpoints"].values():
@@ -1917,27 +2062,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.audit(c,u["id"],"credits.adjust",data["user_id"],{"amount":amount})
             return self.send({"ok": True})
         if path == "/api/admin/test" and method == "POST":
-            cfg = setting("provider")
-            if data.get("provider_id"):
-                with db() as c:
-                    provider = c.execute(
-                        "SELECT * FROM model_providers WHERE id=?",
-                        (data["provider_id"],),
-                    ).fetchone()
-                if not provider:
-                    raise Error("供应商不存在")
-                cfg = secret_store.unpack("provider",dict(provider))
-            result = adapters.request_json(
-                cfg["base_url"].rstrip("/") + "/models", cfg["api_key"], timeout=20
-            )
-            return self.send(
-                {
-                    "ok": True,
-                    "models": [v["id"] for v in result.get("data", []) if "id" in v],
-                }
-            )
+            return self.send(model_platforms.operate(None,u['id'],'test',{'id':data.get('provider_id') or 'default'}))
         if path == "/api/admin/tikhub-test" and method == "POST":
             text = data.get("url", "")
+            if not text:
+                cfg=setting('tikhub')
+                base=str(data.get('base_url',cfg['base_url'])).strip().rstrip('/')
+                key=data.get('api_key') or model_platforms.MASK
+                if key==model_platforms.MASK:
+                    if base!=cfg['base_url'].rstrip('/'):raise Error('更换服务地址时需要重新填写 API Key')
+                    key=cfg.get('api_key')
+                if not isinstance(key,str) or not key or key.startswith(secret_store.PREFIX):raise Error('请填写 TikHub API Key')
+                try:
+                    result=adapters.request_json(base+'/api/v1/tikhub/user/get_user_info',key,timeout=15)
+                except urllib.error.HTTPError as ex:
+                    raise Error(f'TikHub 凭据测试返回 HTTP {ex.code}') from None
+                if not isinstance(result,dict) or result.get('code')!=200:raise Error('TikHub 未确认账号凭据')
+                return self.send({'ok':True})
             p = adapters.platform(text)
             adapters.TikHubAdapter().getContentDetail(text, p)
             return self.send({"ok": True})

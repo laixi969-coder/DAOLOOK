@@ -1,6 +1,6 @@
 """Conservative daily cost reservations, in integer micro-USD (1 USD = 1,000,000).
 
-Prices are operator supplied upper bounds, not inferred from arbitrary providers.
+Explicit operator rates take precedence over catalog prices and built-in estimates.
 Every attempted paid request consumes its full reservation even after an error.
 Provider usage is kept separately; this is not a provider invoice reconciliation.
 """
@@ -8,6 +8,7 @@ import contextvars
 import datetime
 import json
 import os
+import re
 from contextlib import contextmanager
 from .db import db, uid, now
 
@@ -26,6 +27,22 @@ def model_attempt(retry):
 
 class BudgetExceeded(ValueError):
     pass
+
+
+def studio_prices(value):
+    if not isinstance(value, dict) or len(value) > 200:
+        raise ValueError('复刻模型费率配置无效')
+    allowed = {'per_call', 'per_image', 'input_per_million', 'output_per_million'}
+    for operation, price in value.items():
+        if not re.fullmatch(r'(?:tikhub|transcribe:[^\s]{1,200}|(?:model|image|video):[^/\s]+/[^\s]{1,200})', operation):
+            raise ValueError('费用配置中包含无效的服务或模型名称')
+        if not isinstance(price, dict) or not set(price) <= allowed or any(
+                type(v) is not int or not 0 <= v < 2**53 for v in price.values()):
+            raise ValueError('费用上限必须使用非负整数微美元')
+        required = ('input_per_million','output_per_million','per_image') if operation.startswith('model:') else ('per_call',)
+        if not all(price.get(key) for key in required):
+            raise ValueError('请填写该模型的所有必需费率，或清空整行以停用后台费率')
+    return value
 
 
 @contextmanager
@@ -56,7 +73,13 @@ def reserve(operation, payload):
         prices = json.loads(os.environ.get('DAOLOOK_EXTERNAL_PRICES', '{}'))
         if not isinstance(prices, dict):
             raise ValueError()
-        price = prices[operation]
+        if operation not in prices:
+            from .db import setting
+            prices = setting('studio_prices')
+        price = prices.get(operation)
+        if price is None:
+            from . import model_platforms
+            price = model_platforms.reservation(operation,identity['user'])
         if not isinstance(price, dict):
             raise ValueError()
         numbers = [price.get(k,0) for k in ('per_call','input_per_million','output_per_million','per_image')]
@@ -89,7 +112,7 @@ def reserve(operation, payload):
                 raise ValueError()
         elif not price.get('per_call'):
             raise ValueError()
-        output = payload.get('max_tokens',0) if isinstance(payload,dict) else 0
+        output = payload.get('max_completion_tokens',payload.get('max_tokens',0)) if isinstance(payload,dict) else 0
         if type(output) is not int or not 0 <= output <= resource_limits.MAX_OUTPUT_TOKENS or (inputs and not output):
             raise ValueError()
         # Integer rounding keeps large operator supplied prices conservative.

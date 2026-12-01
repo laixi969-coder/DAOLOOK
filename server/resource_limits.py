@@ -37,6 +37,16 @@ def usage(c, user=None):
                            (user,) if user else ()).fetchone()[0]
     total += c.execute('SELECT COALESCE(SUM(length(CAST(payload AS BLOB))+COALESCE(length(CAST(result AS BLOB)),0)+COALESCE(length(CAST(error AS BLOB)),0)),0) FROM tasks'+(' WHERE user_id=?' if user else ''),
                        (user,) if user else ()).fetchone()[0]
+    for table, size, parent in (
+        ('video_remakes', 'length(t.data)', ''),
+        ('remake_actors', 'length(t.photo)+COALESCE(length(t.voice),0)', ''),
+        ('remake_media', 'length(t.bytes)', ' JOIN video_remakes w ON w.id=t.remake_id'),
+        ('remake_segments', 'COALESCE(length(t.clip),0)', ' JOIN video_remakes w ON w.id=t.remake_id'),
+    ):
+        owner = ('w' if parent else 't') + '.project_id'
+        scope = (f' JOIN projects p ON p.id={owner} WHERE p.user_id=?') if user else ''
+        total += c.execute(f'SELECT COALESCE(SUM({size}),0) FROM {table} t'+parent+scope,
+                           (user,) if user else ()).fetchone()[0]
     return total
 
 

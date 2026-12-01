@@ -486,6 +486,35 @@ class AppTests(unittest.TestCase):
             200,
         )
 
+    def test_video_remake_private_playback_ranges_and_upload(self):
+        raw = (ROOT/'server/resources/remake/sample.mp4').read_bytes()
+        req = urllib.request.Request(self.base+'/api/remakes/upload?project_id='+self.p, data=raw,
+                                     headers={'Content-Type':'video/mp4'})
+        with self.c.http.open(req) as response:
+            ident = json.load(response)['id']
+        path = '/api/remakes/'+ident+'/media/original?project_id='+self.p
+        with sqlite3.connect(self.db) as connection:
+            connection.execute("UPDATE remake_media SET slot='original' WHERE remake_id=? AND slot='upload'", (ident,))
+        for header, expected in [('bytes=10-19',raw[10:20]), ('bytes=-8',raw[-8:]), ('bytes=512-',raw[512:])]:
+            req = urllib.request.Request(self.base+path, headers={'Range':header})
+            with self.c.http.open(req) as response:
+                self.assertEqual(response.status,206)
+                self.assertEqual(response.headers['Content-Type'],'video/mp4')
+                self.assertEqual(response.read(),expected)
+        with self.c.http.open(urllib.request.Request(self.base+path, method='HEAD')) as response:
+            self.assertEqual(int(response.headers['Content-Length']),len(raw))
+            self.assertEqual(response.read(),b'')
+        with self.assertRaises(urllib.error.HTTPError) as failed:
+            self.c.http.open(urllib.request.Request(self.base+path, headers={'Range':'bytes=999999999-'}))
+        self.assertEqual(failed.exception.code,416)
+        other = Client(self.base)
+        other.req('/api/auth/demo','POST',{})
+        other_project = other.req('/api/bootstrap')[1]['projects'][0]['id']
+        self.assertEqual(other.req(path)[0],404)
+        self.assertEqual(other.req(path.replace(self.p, other_project))[0],404)
+        self.assertEqual(self.c.req(path.replace('media/original','media/upload'))[0],404)
+        self.assertEqual(self.c.req('/api/remakes/upload?project_id='+self.p,'POST',{})[0],415)
+
     def test_model_provider_routes_and_key_masking(self):
         status, result = self.admin.req(
             "/api/admin/provider",

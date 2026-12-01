@@ -2,6 +2,9 @@
 Verified against TikHub's official App V2 guide and official SDK on 2026-09-23.
 """
 
+REMAKE_ROUTES = ('remake_vision', 'remake_image', 'remake_video')
+REMAKE_PRICES = {'remake_analyze': 5, 'remake_board': 8, 'remake_render': 24}
+
 ENDPOINTS = {
     "tiktok_search": {"path": "/api/v1/tiktok/web/fetch_search_video", "method": "GET", "params": {"keyword": "{text}", "count": 20, "offset": 0}},
     "instagram_search": {"path": "/api/v1/instagram/v2/search_reels", "method": "GET", "params": {"keyword": "{text}"}},

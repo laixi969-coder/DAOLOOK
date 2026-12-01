@@ -213,8 +213,8 @@ class RemediationTests(unittest.TestCase):
         payload={'source_id':D.uid(),'brief':{'platform':'xhs','topic':'咖啡','goal':'leads'},'temporary':'事实'}
         ident=jobs.submit(self.user,self.project,'original',payload)
         self.setting('mode','demo')
-        with patch.dict(os.environ,{'DAOLOOK_EXTERNAL_PRICES':'{}'}),patch.object(adapters,'fetch_benchmark',return_value={}),patch.object(adapters,'create_original',side_effect=lambda *a,**k:spending.reserve('tikhub',None)):
-            with self.assertRaises(spending.BudgetExceeded):jobs.run(ident)
+        with patch.dict(os.environ,{'DAOLOOK_EXTERNAL_PRICES':'{}','DAOLOOK_USER_DAILY_BUDGET_MICROUSD':'1'}),patch.object(adapters,'fetch_benchmark',return_value={}),patch.object(adapters,'create_original',side_effect=lambda *a,**k:spending.reserve('tikhub',None)):
+            with self.assertRaisesRegex(spending.BudgetExceeded,'今日外部服务费用额度已用完'):jobs.run(ident)
 
     def test_revisions_also_enforce_storage_quota(self):
         from server import editing

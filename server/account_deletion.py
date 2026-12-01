@@ -24,7 +24,7 @@ def delete_user(user_id, actor, request_id=''):
                 identifiers.extend(r[0] for r in c.execute(f'SELECT id FROM {table} WHERE project_id=?', (project,)))
             for table in ('creation_readiness', 'creation_revisions', 'publication_bindings', 'creation_tracking', 'creation_results'):
                 c.execute(f'DELETE FROM {table} WHERE creation_id IN (SELECT id FROM creation_outputs WHERE project_id=?)', (project,))
-            for table in ('question_observations', 'generated_images', 'asset_facts', 'asset_trash', 'overseas_ideas', 'overseas_searches'):
+            for table in ('video_remakes', 'remake_actors', 'question_observations', 'generated_images', 'asset_facts', 'asset_trash', 'overseas_ideas', 'overseas_searches'):
                 c.execute(f'DELETE FROM {table} WHERE project_id=?', (project,))
             c.execute('DELETE FROM analysis_outputs WHERE source_id IN (SELECT id FROM source_contents WHERE project_id=?)', (project,))
             for table in ('creation_outputs', 'source_contents', 'assets', 'tasks'):
@@ -45,5 +45,9 @@ def delete_user(user_id, actor, request_id=''):
         c.execute('UPDATE external_calls SET user_id=?, task_id=NULL WHERE user_id=?', (anonymous, user_id))
         for identifier in identifiers:
             c.execute('DELETE FROM audit_events WHERE actor_id=? OR target=? OR instr(details,?)>0', (identifier, identifier, identifier))
+        personal_keys=[r[0] for r in c.execute('SELECT api_key FROM personal_model_platforms WHERE user_id=?',(user_id,))]
         c.execute('DELETE FROM users WHERE id=?', (user_id,))
         audit.record(c, actor, 'user.deleted', '', {'projects_deleted': len(projects)}, request_id)
+    from . import secret_store
+    for reference in personal_keys:
+        secret_store.forget_personal(reference)

@@ -1,6 +1,6 @@
 import os, sqlite3, json, uuid, datetime
 from contextlib import contextmanager
-from .defaults import ENDPOINTS
+from .defaults import ENDPOINTS, REMAKE_PRICES, REMAKE_ROUTES
 from .skills import RELEASES
 from .config import protect_database
 from . import secret_store
@@ -55,10 +55,30 @@ def init():
         CREATE TABLE IF NOT EXISTS creation_outputs(id TEXT PRIMARY KEY,project_id TEXT REFERENCES projects(id),source_id TEXT REFERENCES source_contents(id),task_id TEXT,data TEXT,skill_version TEXT,saved INTEGER DEFAULT 0,deleted_at TEXT,created_at TEXT);
         CREATE TABLE IF NOT EXISTS generated_images(id TEXT PRIMARY KEY,project_id TEXT REFERENCES projects(id),creation_id TEXT REFERENCES creation_outputs(id),data TEXT,task_id TEXT,created_at TEXT);
         CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),project_id TEXT REFERENCES projects(id),kind TEXT,state TEXT,payload TEXT,result TEXT,error TEXT,cost INTEGER,model TEXT,skill_version TEXT,created_at TEXT,updated_at TEXT);
+        CREATE TABLE IF NOT EXISTS video_remakes(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),title TEXT NOT NULL,
+            mode TEXT NOT NULL,stage TEXT NOT NULL,revision INTEGER NOT NULL,data TEXT NOT NULL,task_id TEXT,updated_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_remakes_project ON video_remakes(project_id,updated_at,id);
+        CREATE TABLE IF NOT EXISTS remake_media(remake_id TEXT NOT NULL REFERENCES video_remakes(id) ON DELETE CASCADE,
+            slot TEXT NOT NULL,bytes BLOB NOT NULL,PRIMARY KEY(remake_id,slot));
+        CREATE TABLE IF NOT EXISTS remake_segments(remake_id TEXT NOT NULL REFERENCES video_remakes(id) ON DELETE CASCADE,
+            shot INTEGER NOT NULL,signature TEXT NOT NULL,handle TEXT,clip BLOB,PRIMARY KEY(remake_id,shot));
+        CREATE TABLE IF NOT EXISTS remake_actors(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),
+            name TEXT NOT NULL,photo BLOB NOT NULL,voice BLOB,portrait_uri TEXT NOT NULL,voice_uri TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_remake_actors_project ON remake_actors(project_id);
         CREATE TABLE IF NOT EXISTS credit_accounts(user_id TEXT PRIMARY KEY REFERENCES users(id),balance INTEGER NOT NULL CHECK(balance>=0),frozen INTEGER NOT NULL DEFAULT 0 CHECK(frozen>=0));
         CREATE TABLE IF NOT EXISTS credit_ledger(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),task_id TEXT,kind TEXT,amount INTEGER,description TEXT,created_at TEXT);
         CREATE TABLE IF NOT EXISTS model_providers(id TEXT PRIMARY KEY,name TEXT,base_url TEXT,api_key TEXT,enabled INTEGER DEFAULT 1);
         CREATE TABLE IF NOT EXISTS model_routes(kind TEXT PRIMARY KEY,config TEXT);
+        CREATE TABLE IF NOT EXISTS personal_model_platforms(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,base_url TEXT NOT NULL,api_key TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);
+        CREATE INDEX IF NOT EXISTS personal_platform_owner ON personal_model_platforms(user_id);
+        CREATE TABLE IF NOT EXISTS platform_catalogs(provider_id TEXT PRIMARY KEY,signature TEXT NOT NULL,models TEXT NOT NULL,synced_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS platform_sync_attempts(provider_id TEXT PRIMARY KEY,at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS preferred_model_platforms(owner TEXT PRIMARY KEY,provider_id TEXT NOT NULL);
+        CREATE TRIGGER IF NOT EXISTS clear_personal_catalog AFTER DELETE ON personal_model_platforms BEGIN
+          DELETE FROM platform_catalogs WHERE provider_id=OLD.id;
+          DELETE FROM platform_sync_attempts WHERE provider_id=OLD.id;
+          DELETE FROM preferred_model_platforms WHERE provider_id=OLD.id;
+        END;
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
         CREATE TABLE IF NOT EXISTS skill_versions(id TEXT PRIMARY KEY,name TEXT,version INTEGER,prompt TEXT,status TEXT,created_at TEXT);
         CREATE TABLE IF NOT EXISTS publication_bindings(creation_id TEXT PRIMARY KEY REFERENCES creation_outputs(id) ON DELETE CASCADE,
@@ -109,6 +129,7 @@ def init():
         c.execute("INSERT OR IGNORE INTO overseas_feed_state VALUES (1,?)",(dumps({'state':'idle','added_count':0,'changed_count':0}),))
         defaults = {
             "mode": os.environ.get("DAOLOOK_MODE", "demo"),
+            "studio_prices": {},
             "rules": {"analyze": 5, "create": 15, "cover": 8, "original": 15, "rewrite": 3, "facts": 0},
             "limits": {
                 "batch": 10,
@@ -192,7 +213,10 @@ def init():
             rules.setdefault("facts", 0)
             c.execute("UPDATE settings SET value=? WHERE key='rules'", (dumps(rules),))
             c.execute("INSERT INTO settings VALUES ('first_priority_rules_v1','1')")
-        for kind in ("analyze", "create", "cover"):
+        rules = json.loads(c.execute("SELECT value FROM settings WHERE key='rules'").fetchone()[0])
+        if not REMAKE_PRICES.keys() <= rules.keys():
+            c.execute("UPDATE settings SET value=? WHERE key='rules'", (dumps({**REMAKE_PRICES, **rules}),))
+        for kind in ("analyze", "create", "cover", *REMAKE_ROUTES):
             c.execute(
                 "INSERT OR IGNORE INTO model_routes VALUES (?,?)",
                 (

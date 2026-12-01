@@ -1,0 +1,3 @@
+# OpenMotion optical-flow runtime (server/resources/openmotion)
+numpy==2.2.6
+opencv-python-headless==4.12.0.88

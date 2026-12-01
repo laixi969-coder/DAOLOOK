@@ -62,6 +62,11 @@ def pack(key, value):
     return value
 
 
+def forget_personal(reference):
+    if isinstance(reference,str) and re.fullmatch(r'secret-file:[a-f0-9]{64}',reference):
+        (directory()/reference[len(PREFIX):]).unlink(missing_ok=True)
+
+
 def unpack(key, value):
     if key in ('mail', 'provider', 'tikhub'):
         value = dict(value)

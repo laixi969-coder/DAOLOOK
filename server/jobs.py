@@ -2,7 +2,7 @@ import hashlib, json, queue, threading
 from .db import db, uid, now, dumps, setting, ledger
 from .result_imports import HAS_GOAL_METRIC
 from . import adapters, covers, discovery, overseas, overseas_library, spending, resource_limits, audit, access, questions, production
-from . import content_quality, delivery_metrics, draft_sources, editing
+from . import content_quality, delivery_metrics, draft_sources, editing, remakes
 
 MAX_USER_ACTIVE = 20
 MAX_GLOBAL_ACTIVE = 200
@@ -207,6 +207,8 @@ def submit_many(user, project, kind, payloads, actor=None, request_id=""):
             payload = dict(payload)
             payload["execution_mode"] = mode
             payload["unit_cost"] = unit
+            if kind in remakes.STAGES:
+                remakes.admit(c, project, kind, payload, mode, ident)
             if kind == "analyze" and payload.get("entry") in DISCOVERY:
                 payload["pick"] = cost // unit if unit else discover_pick()
             if kind in ("create", "original"):
@@ -357,6 +359,8 @@ def _run(ident):
         t = dict(c.execute("SELECT * FROM tasks WHERE id=?", (ident,)).fetchone())
     payload = json.loads(t["payload"])
     kind = t["kind"]
+    if kind in remakes.STAGES:
+        return remakes.run(t, payload)
     if kind == "search":
         return run_search(t, payload)
     demo = payload.get("execution_mode", setting("mode")) == "demo"

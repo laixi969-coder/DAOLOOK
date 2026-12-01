@@ -14,3 +14,4 @@ test-results/
 .finesse/
 
 .venv-translation/
+.venv-motion/

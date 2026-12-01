@@ -2,6 +2,7 @@
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 const paths = {
+  video: "M3 5h13v14H3zM16 10l5-3v10l-5-3",
   home: "M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z",
   spark: "m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
@@ -96,6 +97,7 @@ function showFormError(form, message) {
 }
 const pageNames = {
   discover: "开始创作",
+  remakes: "视频复刻",
   overseas: "海外创作",
   "overseas-ideas": "海外灵感",
   saved: "参考收藏",
@@ -232,6 +234,7 @@ function shell() {
   const user = S.boot.user;
   return `<div class="shell"><aside class="sidebar"><button class="close sidebar-mobile-close" data-action="menu" aria-label="关闭菜单">${icon("close")}</button><a class="brand" href="#discover">DAOLOOK<span class="brand-dot">✳</span></a><button class="project-switch" data-action="projects"><span class="project-symbol">${icon("folder")}</span><span>${esc(project?.name || "选择项目")}</span><span class="chevron">⌄</span></button><div class="nav-label">工作空间</div><nav class="nav" aria-label="工作空间">${[
     ["discover", "spark", "开始创作"],
+    ["remakes", "video", "视频复刻"],
     ["overseas", "trend", "海外创作"],
     ["overseas-ideas", "grid", "海外灵感"],
     ["saved", "grid", "参考收藏"],
@@ -258,7 +261,7 @@ function pageContent() {
   const pending=S.boot.mode==='live' && (user.live_access===false || user.live_access===0);
   const notice=pending?`<div class="notice">${user.demo_account?'演示账号不能使用真实服务，请登录或注册已验证的邮箱账号。':`当前账号需验证邮箱或由管理员开通后使用真实服务。${button('验证邮箱 / 查看开通方式','account','secondary small')}`}</div>`:'';
   const content=notice+pageBody();
-  return content + (S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">当前为已加载内容；筛选与统计基于已加载记录。</span></div>` : "");
+  return content + (S.page !== "remakes" && S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">当前为已加载内容；筛选与统计基于已加载记录。</span></div>` : "");
 }
 async function loadMoreWorkspace() {
   const key=workspaceKey(),cursor=S.workspace.pagination?.cursor,request=workspaceRequestSequence;
@@ -310,6 +313,8 @@ function pageBody() {
   switch (S.page) {
     case "discover":
       return discover();
+    case "remakes":
+      return remakePage();
     case "overseas":
       return overseasPage();
     case "overseas-ideas":
@@ -494,7 +499,7 @@ function detail() {
       "请返回发现灵感页面重新选择。",
       button("返回", "discover", "primary"),
     );
-  return `<button class="back" data-page="discover">${icon("back")}返回发现灵感</button>${heading(esc(s.data.title), "", button(s.saved ? "已保存参考" : "保存参考", "save-source", s.saved ? "secondary" : "primary", s.saved ? "check" : "plus", `data-id="${s.id}"`))}<div class="two-col"><section class="panel"><div class="detail-cover"><img src="${art(s)}" alt="参考主题插画"></div><div class="source-meta"><span>${esc(s.data.author || "未知作者")}</span><span>${fmt(s.data.likes)} 赞</span><span>${fmt(s.data.saves)} 收藏</span>${s.url && /^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">查看原文 ↗</a>` : ""}</div>${s.data.demo ? '<div class="notice">演示拆解：以下内容用于体验产品流程，不是真实平台抓取或模型分析。</div>' : ""}${s.data.transcript_source ? `<div class="hint">口播与字幕依据：${esc(s.data.transcript_source)}</div>` : s.data.transcript_note ? `<div class="notice">${esc(s.data.transcript_note)}；口播、镜头、节奏相关判断仅供参考。</div>` : ""}<h2>内容拆解</h2>${(s.analysis.sections || []).map((a, i) => `<div class="analysis-section"><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(a.name)}</h3><p>${esc(a.text)}</p></div></div>`).join("")}</section><section class="panel composer"><h2>${icon("spark")} 创作我的版本</h2><form id="create-form">${goalPicker("create-goal", S.goal)}${feedbackAccountPicker("create",S.feedbackAccount,s.platform,S.goal)}<label class="field"><span>本次创作要求 <small style="display:inline;font-weight:400">可选</small></span><textarea id="requirements" rows="5" placeholder="比如：改成适合独立咖啡店的日常分享，语气轻松，面向刚接触手冲的年轻人…">${esc(S.requirements)}</textarea></label><div class="field"><span>选择项目资料 <small style="display:inline;font-weight:400">可选，不会自动使用</small></span>${S.workspace.assets.length ? S.workspace.assets.map((a) => `<label class="check-row"><input type="checkbox" name="asset" value="${esc(a.id)}" ${S.selectedAssets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("") : '<p class="muted">还没有长期资料，去「项目资料」添加品牌或产品信息。</p>'}</div><div class="inline-photo-upload"><label class="field"><span>上传产品图 / 个人 IP 形象图</span><input type="file" id="creation-photo-file" accept="image/png,image/jpeg,image/webp" multiple></label>${infoTip("图片上传说明", "每张最多 2 MB，一次最多 6 张。上传后保存到当前项目并自动勾选；封面默认带入一张，可重新选择。") }</div><label class="field"><span>本次临时资料 <small style="display:inline;font-weight:400">可选</small></span><textarea id="temporary" rows="3" placeholder="补充本次需要的真实信息，不会自动存入项目">${esc(S.temporary)}</textarea></label><label class="text-btn" style="cursor:pointer">${icon("plus")}上传文本资料<input type="file" id="temporary-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label>${questionIntake("create", S.observation)}<div class="hint">预计消耗 ${S.boot.rules.create} 积分，失败自动退还</div><button class="btn primary full" type="submit" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}生成 6 到 8 条我的版本 ${icon("arrow")}</button></form><div class="actions" style="margin-top:16px">${button(`查看已有稿件 (${S.workspace.creations.filter((c) => c.source_id === s.id).length})`, "source-creations", "secondary small", "edit")}</div></section></div>`;
+  return `<button class="back" data-page="discover">${icon("back")}返回发现灵感</button>${heading(esc(s.data.title), "", button(s.saved ? "已保存参考" : "保存参考", "save-source", s.saved ? "secondary" : "primary", s.saved ? "check" : "plus", `data-id="${s.id}"`))}<div class="two-col"><section class="panel"><div class="detail-cover"><img src="${art(s)}" alt="参考主题插画"></div><div class="source-meta"><span>${esc(s.data.author || "未知作者")}</span><span>${fmt(s.data.likes)} 赞</span><span>${fmt(s.data.saves)} 收藏</span>${s.url && /^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">查看原文 ↗</a>` : ""}</div>${s.data.demo ? '<div class="notice">演示拆解：以下内容用于体验产品流程，不是真实平台抓取或模型分析。</div>' : ""}${s.data.transcript_source ? `<div class="hint">口播与字幕依据：${esc(s.data.transcript_source)}</div>` : s.data.transcript_note ? `<div class="notice">${esc(s.data.transcript_note)}；口播、镜头、节奏相关判断仅供参考。</div>` : ""}<h2>内容拆解</h2>${(s.analysis.sections || []).map((a, i) => `<div class="analysis-section"><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(a.name)}</h3><p>${esc(a.text)}</p></div></div>`).join("")}</section><section class="panel composer"><h2>${icon("spark")} 创作我的版本</h2>${s.url && !s.data.demo && (s.platform==="douyin" || s.data.media_url) ? button("用这条原片复刻视频","rm-reference","secondary small","video",`data-id="${s.id}"`) : ""}<form id="create-form">${goalPicker("create-goal", S.goal)}${feedbackAccountPicker("create",S.feedbackAccount,s.platform,S.goal)}<label class="field"><span>本次创作要求 <small style="display:inline;font-weight:400">可选</small></span><textarea id="requirements" rows="5" placeholder="比如：改成适合独立咖啡店的日常分享，语气轻松，面向刚接触手冲的年轻人…">${esc(S.requirements)}</textarea></label><div class="field"><span>选择项目资料 <small style="display:inline;font-weight:400">可选，不会自动使用</small></span>${S.workspace.assets.length ? S.workspace.assets.map((a) => `<label class="check-row"><input type="checkbox" name="asset" value="${esc(a.id)}" ${S.selectedAssets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("") : '<p class="muted">还没有长期资料，去「项目资料」添加品牌或产品信息。</p>'}</div><div class="inline-photo-upload"><label class="field"><span>上传产品图 / 个人 IP 形象图</span><input type="file" id="creation-photo-file" accept="image/png,image/jpeg,image/webp" multiple></label>${infoTip("图片上传说明", "每张最多 2 MB，一次最多 6 张。上传后保存到当前项目并自动勾选；封面默认带入一张，可重新选择。") }</div><label class="field"><span>本次临时资料 <small style="display:inline;font-weight:400">可选</small></span><textarea id="temporary" rows="3" placeholder="补充本次需要的真实信息，不会自动存入项目">${esc(S.temporary)}</textarea></label><label class="text-btn" style="cursor:pointer">${icon("plus")}上传文本资料<input type="file" id="temporary-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label>${questionIntake("create", S.observation)}<div class="hint">预计消耗 ${S.boot.rules.create} 积分，失败自动退还</div><button class="btn primary full" type="submit" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}生成 6 到 8 条我的版本 ${icon("arrow")}</button></form><div class="actions" style="margin-top:16px">${button(`查看已有稿件 (${S.workspace.creations.filter((c) => c.source_id === s.id).length})`, "source-creations", "secondary small", "edit")}</div></section></div>`;
 }
 function creations() {
   let items = S.workspace.creations.filter(
@@ -1172,7 +1177,7 @@ function tasks() {
       button("刷新", "refresh", "secondary", "refresh"),
     ) +
     (items.length
-      ? `<div class="table-wrap"><table><thead><tr><th>任务</th><th>状态</th><th>积分</th><th>时间</th><th>结果</th></tr></thead><tbody>${items.map((t) => `<tr><td>${{ analyze: "参考内容拆解", create: "再创作 · 6 到 8 条稿件", original: "内容创作", cover: "封面生成", search: "海外搜索" }[t.kind]}</td><td><span class="status ${t.state === "FAILED" ? "failed" : ["SUCCEEDED", "PARTIAL"].includes(t.state) ? "" : "pending"}" title="${esc(t.state === "PARTIAL" ? t.error || "" : "")}">${states[t.state] || t.state}</span></td><td>${t.cost}</td><td>${date(t.created_at)}</td><td>${t.error && t.state !== "PARTIAL" ? `<span title="${esc(t.error)}">${esc(t.error.slice(0, 40))}</span>` : ["SUCCEEDED", "PARTIAL"].includes(t.state) ? `<button class="text-btn" data-action="task-result" data-id="${t.id}">查看结果 ${icon("arrow")}</button>` : t.state === "CANCELLED" ? "—" : (S.boot.mode==="live"&&t.state!=="PENDING") ? "执行中，无法取消" : button("取消任务", "cancel-task", "secondary small", "close", `data-id="${t.id}"`)}</td></tr>`).join("")}</tbody></table></div>`
+      ? `<div class="table-wrap"><table><thead><tr><th>任务</th><th>状态</th><th>积分</th><th>时间</th><th>结果</th></tr></thead><tbody>${items.map((t) => `<tr><td>${{ analyze: "参考内容拆解", create: "再创作 · 6 到 8 条稿件", original: "内容创作", cover: "封面生成", search: "海外搜索", facts: "资料整理", rewrite: "稿件改写", remake_analyze: "原片逐镜拆解", remake_board: "复刻人物分镜", remake_render: "复刻视频合成" }[t.kind]}</td><td><span class="status ${t.state === "FAILED" ? "failed" : ["SUCCEEDED", "PARTIAL"].includes(t.state) ? "" : "pending"}" title="${esc(t.state === "PARTIAL" ? t.error || "" : "")}">${states[t.state] || t.state}</span></td><td>${t.cost}</td><td>${date(t.created_at)}</td><td>${t.error && t.state !== "PARTIAL" ? `<span title="${esc(t.error)}">${esc(t.error.slice(0, 40))}</span>` : ["SUCCEEDED", "PARTIAL"].includes(t.state) ? `<button class="text-btn" data-action="task-result" data-id="${t.id}">查看结果 ${icon("arrow")}</button>` : t.state === "CANCELLED" ? "—" : (S.boot.mode==="live"&&t.state!=="PENDING") ? "执行中，无法取消" : button("取消任务", "cancel-task", "secondary small", "close", `data-id="${t.id}"`)}</td></tr>`).join("")}</tbody></table></div>`
       : empty("还没有任务", "从一条参考链接开始，任务进度会显示在这里。"))
   );
 }
@@ -1202,7 +1207,7 @@ function admin() {
     ) +
     `<div class="admin-tabs">${[
       ["config", "服务配置"],
-      ["models", "模型路由"],
+      ["models", "模型平台"],
       ["users", "用户与积分"],
       ["tasks", "任务管理"],
       ["skills", "Skill 版本"],
@@ -1217,20 +1222,25 @@ function admin() {
     adminBody()
   );
 }
+const modelRouteLabels = {
+  analyze: "内容拆解", create: "再创作", cover: "封面生成",
+  remake_vision: "复刻画面拆解 · 支持图片输入的文本模型",
+  remake_image: "复刻关键帧 · Seedream 多图生成",
+  remake_video: "复刻有声视频 · Seedance 全模态参考",
+};
 function adminBody() {
   const a = S.admin,
     c = a.config;
   if(S.adminTab==='audit')return `<p class="hint">仅记录操作者、目标和脱敏变更摘要，不保存密码或密钥。</p><div class="table-wrap"><table><thead><tr><th>时间</th><th>操作者</th><th>操作</th><th>目标与摘要</th><th>参考编号</th></tr></thead><tbody>${(a.audit||[]).map(r=>`<tr><td>${date(r.created_at)}</td><td>${esc(r.actor_id)}</td><td>${esc(r.action)}</td><td>${esc(r.target)} ${esc(r.details)}</td><td>${esc(r.request_id)}</td></tr>`).join('')}</tbody></table></div>${a.audit?.length>=100&&!S.auditEnd?button('加载更早审计','older-audit'):''}`;
-  if(S.adminTab==='usage')return `<p>费用按管理员配置的价格上界在每次外部请求开始前预留，失败不释放。下表是保守预算消耗，不是供应商实际账单；价格与每日预算通过服务环境配置。</p><div class="table-wrap"><table><thead><tr><th>UTC 日期</th><th>账号</th><th>请求数</th><th>预留美元</th></tr></thead><tbody>${(a.usage||[]).map(r=>`<tr><td>${esc(r.day)}</td><td>${esc(r.user_id)}</td><td>${r.calls}</td><td>${(r.reserved_microusd/1000000).toFixed(6)}</td></tr>`).join('')}</tbody></table></div>`;
-  if (S.adminTab === "models")
-    return `<div class="admin-grid"><section class="panel"><h2>模型供应商</h2><p class="muted">默认供应商在服务配置中维护；可添加其他供应商作为主模型或备用。</p><div class="actions" style="margin:20px 0">${button("添加供应商", "new-provider", "primary small", "plus")}</div>${a.providers.map((p) => `<div class="asset-card" style="margin-top:12px"><span class="status">${p.enabled ? "已启用" : "已停用"}</span><h3>${esc(p.name)}</h3><p>${esc(p.base_url)}</p><div class="actions">${button("编辑", "edit-provider", "secondary small", "edit", `data-id="${p.id}"`)}${button("测试 / 同步", "test-provider", "secondary small", "refresh", `data-id="${p.id}"`)}</div></div>`).join("")}</section><section class="panel"><h2>按任务配置主备模型</h2><form id="routes-form">${["analyze", "create", "cover"].map((kind) => `<h3 style="font-size:14px;margin:18px 0">${{ analyze: "内容拆解", create: "再创作", cover: "封面生成" }[kind]}</h3>${["primary", "backup"].map((pos) => `<label class="field"><span>${pos === "primary" ? "主" : "备用"}供应商</span><select id="route-${kind}-${pos}-provider">${[{ id: "default", name: "默认供应商" }, ...a.providers].map((p) => `<option value="${p.id}" ${a.routes[kind][pos].provider === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>${field("模型 ID（留空继承默认配置）", `route-${kind}-${pos}-model`, a.routes[kind][pos].model)}`).join("")}`).join("")}<button class="btn primary full" type="submit">保存路由</button></form></section></div>`;
+  if(S.adminTab==='usage')return remakePricesPanel(a)+`<p>系统按配置费率、目录价格或内置估值预留每次调用的预算，失败调用也计入。实际费用以平台账单为准。</p><div class="table-wrap"><table><thead><tr><th>UTC 日期</th><th>账号</th><th>请求数</th><th>预留美元</th></tr></thead><tbody>${(a.usage||[]).map(r=>`<tr><td>${esc(r.day)}</td><td>${esc(r.user_id)}</td><td>${r.calls}</td><td>${(r.reserved_microusd/1000000).toFixed(6)}</td></tr>`).join('')}</tbody></table></div>`;
+  if (S.adminTab === "models") return modelAdminPanel(a);
   if (S.adminTab === "users")
     return `<div class="table-wrap"><table><thead><tr><th>邮箱</th><th>角色</th><th>可用 / 冻结</th><th>操作</th></tr></thead><tbody>${a.users.map((u) => `<tr><td>${esc(u.email)}</td><td>${u.role}</td><td>${u.balance} / ${u.frozen}</td><td>${button("调整积分", "grant", "secondary small", "coin", `data-id="${u.id}" data-balance="${u.balance}" data-email="${esc(u.email)}"`)} ${button("查看流水", "user-ledger", "secondary small", "clock", `data-id="${u.id}"`)} ${button("重置密码", "reset-password", "secondary small", "edit", `data-id="${u.id}"`)} ${u.role !== "admin" ? button("删除账号", "delete-user", "secondary small", "close", `data-id="${u.id}"`) : ""} ${u.demo_account?'<span class="hint">演示账号</span>':(u.live_access===false || u.live_access===0)?button("开通真实服务", "activate-access", "secondary small", "check", `data-id="${u.id}"`):'<span class="hint">已开通真实服务</span>'}</td></tr>`).join("")}</tbody></table></div>`;
   if (S.adminTab === "tasks")
     return `<div class="table-wrap"><table><thead><tr><th>任务 ID</th><th>类型</th><th>状态 / 错误</th><th>操作</th></tr></thead><tbody>${a.tasks.map((t) => `<tr><td>${t.id.slice(0, 10)}</td><td>${t.kind}</td><td>${states[t.state]} ${esc(t.error || "")}</td><td>${t.state === "FAILED" ? button("重试（重新计费）", "retry", "secondary small", "refresh", `data-id="${t.id}"`) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
   if (S.adminTab === "skills")
     return `<div class="actions" style="margin-bottom:20px">${button("创建 Skill 草稿", "new-skill", "primary", "plus")}</div><div class="notice">每类任务只有一条「生效中」的 Prompt，真实拆解与创作只读它。要改 Prompt 就点「编辑为新版本」：保存草稿 → 测试 → 发布，发布即替换生效版本（旧版转为已归档）。</div><div class="asset-grid">${a.skills.map((s) => `<article class="asset-card"><span class="status">${skillStates[s.status] || s.status}</span><h3>${esc(s.name)} · v${s.version}</h3><details class="skill-prompt"><summary>查看完整 Prompt</summary><pre>${esc(s.prompt)}</pre></details><div class="actions">${button("编辑为新版本", "edit-skill", "secondary small", "edit", `data-id="${s.id}"`)}${button("复制", "copy-skill", "secondary small", "copy", `data-id="${s.id}"`)}${s.status === "Draft" ? button("测试", "test-skill", "secondary small", "check", `data-id="${s.id}"`) : s.status === "Test" ? button("发布", "publish-skill", "primary small", "check", `data-id="${s.id}"`) : s.status === "Archived" ? button("回滚至此版本", "publish-skill", "primary small", "check", `data-id="${s.id}"`) : ""}</div></article>`).join("")}</div>`;
-  return `<form id="config-form"><div class="admin-grid"><section class="panel"><h2>模型供应商</h2>${field("Base URL", "provider-base", c.provider.base_url)}${field("API Key", "provider-key", c.provider.api_key, "password")}${field("主文本模型", "provider-model", c.provider.model)}${field("备用文本模型", "provider-backup", c.provider.backup_model)}${field("封面模型", "provider-image", c.provider.image_model)}${field("口播转写模型（可选，兼容 /audio/transcriptions）", "provider-transcribe", c.provider.transcribe_model || "")}<label class="check-row"><input type="checkbox" id="provider-enabled" ${c.provider.enabled ? "checked" : ""}>启用模型服务</label><div class="actions" style="margin-top:15px">${button("连接测试 / 同步模型", "test-model", "secondary small", "refresh")}</div><div id="model-list" class="hint" hidden></div></section><section class="panel"><h2>TikHub 数据源</h2>${field("Base URL", "tikhub-base", c.tikhub.base_url)}${field("API Key", "tikhub-key", c.tikhub.api_key, "password")}<label class="field"><span>平台端点映射（JSON）</span><textarea id="endpoints" rows="12">${esc(JSON.stringify(c.tikhub.endpoints, null, 2))}</textarea></label><div class="hint">小红书使用 App V2 系列；请按账号实际可用接口配置抖音端点。服务保存后再测试。</div>${button("测试参考链接", "test-tikhub", "secondary small", "link")}</section><section class="panel"><h2>积分与系统</h2><label class="field"><span>运行模式</span><select id="run-mode"><option value="demo" ${c.mode === "demo" ? "selected" : ""}>演示模式</option><option value="live" ${c.mode === "live" ? "selected" : ""}>真实服务</option></select></label>${field("拆解积分", "cost-analyze", c.rules.analyze, "number")}${field("再创作积分", "cost-create", c.rules.create, "number")}${field("封面积分", "cost-cover", c.rules.cover, "number")}${field("自主创作积分", "cost-original", c.rules.original ?? c.rules.create, "number")}${field("海外搜索积分（缓存命中退回）", "cost-search", c.rules.search ?? 1, "number")}${field("定向重写积分（单条稿件）", "cost-rewrite", c.rules.rewrite ?? 3, "number")}${field("资料整理积分（默认 0 不收费）", "cost-facts", c.rules.facts ?? 0, "number")}${field("批量上限", "batch-limit", c.limits.batch, "number")}${field("请求超时（秒）", "timeout", c.limits.timeout, "number")}${field("模型重试次数", "retries", c.limits.retries ?? 1, "number")}${field("临时资料保留时长（小时）", "temporary-ttl", c.limits.temporary_ttl_hours ?? 24, "number")}${field("博主/关键词精选条数", "discover-pick", c.limits.discover_pick ?? 3, "number")}</section><section class="panel"><h2>邮件服务（验证码）</h2><label class="check-row"><input type="checkbox" id="mail-enabled" ${c.mail?.enabled ? "checked" : ""}>启用：注册需验证邮箱，支持找回密码</label>${field("SMTP 地址", "mail-host", c.mail?.host || "")}${field("端口", "mail-port", c.mail?.port ?? 465, "number")}<label class="field"><span>加密方式</span><select id="mail-security"><option value="ssl" ${c.mail?.security !== "starttls" ? "selected" : ""}>SSL（通常 465）</option><option value="starttls" ${c.mail?.security === "starttls" ? "selected" : ""}>STARTTLS（通常 587）</option></select></label>${field("用户名", "mail-user", c.mail?.username || "")}${field("密码 / 授权码", "mail-password", c.mail?.password || "", "password")}${field("发件人", "mail-sender", c.mail?.sender || "")}<div class="actions" style="margin-top:15px">${button("发送测试邮件", "test-mail", "secondary small", "check")}</div><div class="hint">真实服务注册必须验证邮箱，需启用邮件；白名单只限制可注册邮箱。已有账号也可由管理员明确开通。</div></section><section class="panel"><h2>注册与白名单</h2><label class="check-row"><input type="checkbox" id="signup-whitelist" ${c.signup?.whitelist ? "checked" : ""}>开启注册白名单：只有名单内邮箱可以注册</label><label class="field"><span>白名单邮箱 <small style="display:inline;font-weight:400">每行一个，也可用逗号分隔</small></span><textarea id="signup-emails" rows="8" placeholder="name@example.com">${esc((c.signup?.emails || []).join("\n"))}</textarea></label>${field("新用户赠送积分", "signup-welcome", c.signup?.welcome_credits ?? 100, "number")}<div class="hint">白名单只限制新注册，已注册的用户不受影响；.env 管理员凭证仅用于首次引导，不会在重启时覆盖后台设置。赠送积分只对之后注册的新用户生效，设为 0 则不赠送。</div></section><section class="panel"><h2>内容排序权重</h2><label class="field"><span>评分权重（JSON）</span><textarea id="ranking" rows="10">${esc(JSON.stringify(c.ranking, null, 2))}</textarea></label><div class="hint">缺少真实账号近期样本和赛道中位数时，不展示未经验证的异常爆款结论。正式排序需用真实样本校准。</div></section></div><button class="btn primary" type="submit" style="margin-top:25px">${icon("check")}保存配置</button></form>`;
+  return `<form id="config-form"><div class="admin-grid"><section class="panel"><h2>模型平台</h2>${button("管理模型平台", "manage-model-platforms", "secondary", "settings")}</section><section class="panel"><h2>TikHub 数据源</h2>${field("Base URL", "tikhub-base", c.tikhub.base_url)}${field("API Key", "tikhub-key", c.tikhub.api_key, "password")}<div class="actions">${button("测试连接", "test-tikhub-key", "secondary small", "refresh")}</div><details class="platform-options"><summary>高级数据接口</summary><label class="field"><span>平台端点映射（JSON）</span><textarea id="endpoints" rows="8">${esc(JSON.stringify(c.tikhub.endpoints, null, 2))}</textarea></label>${button("测试参考链接", "test-tikhub", "secondary small", "link")}</details></section><section class="panel"><h2>积分与系统</h2><label class="field"><span>运行模式</span><select id="run-mode"><option value="demo" ${c.mode === "demo" ? "selected" : ""}>演示模式</option><option value="live" ${c.mode === "live" ? "selected" : ""}>真实服务</option></select></label>${field("拆解积分", "cost-analyze", c.rules.analyze, "number")}${field("再创作积分", "cost-create", c.rules.create, "number")}${field("封面积分", "cost-cover", c.rules.cover, "number")}${field("自主创作积分", "cost-original", c.rules.original ?? c.rules.create, "number")}${field("海外搜索积分（缓存命中退回）", "cost-search", c.rules.search ?? 1, "number")}${field("定向重写积分（单条稿件）", "cost-rewrite", c.rules.rewrite ?? 3, "number")}${field("资料整理积分（默认 0 不收费）", "cost-facts", c.rules.facts ?? 0, "number")}${field("原片逐镜拆解积分", "cost-remake-analyze", c.rules.remake_analyze ?? 5, "number")}${field("复刻人物分镜积分", "cost-remake-board", c.rules.remake_board ?? 8, "number")}${field("复刻视频合成积分", "cost-remake-render", c.rules.remake_render ?? 24, "number")}${field("批量上限", "batch-limit", c.limits.batch, "number")}${field("请求超时（秒）", "timeout", c.limits.timeout, "number")}${field("模型重试次数", "retries", c.limits.retries ?? 1, "number")}${field("临时资料保留时长（小时）", "temporary-ttl", c.limits.temporary_ttl_hours ?? 24, "number")}${field("博主/关键词精选条数", "discover-pick", c.limits.discover_pick ?? 3, "number")}</section><section class="panel"><h2>邮件服务（验证码）</h2><label class="check-row"><input type="checkbox" id="mail-enabled" ${c.mail?.enabled ? "checked" : ""}>启用：注册需验证邮箱，支持找回密码</label>${field("SMTP 地址", "mail-host", c.mail?.host || "")}${field("端口", "mail-port", c.mail?.port ?? 465, "number")}<label class="field"><span>加密方式</span><select id="mail-security"><option value="ssl" ${c.mail?.security !== "starttls" ? "selected" : ""}>SSL（通常 465）</option><option value="starttls" ${c.mail?.security === "starttls" ? "selected" : ""}>STARTTLS（通常 587）</option></select></label>${field("用户名", "mail-user", c.mail?.username || "")}${field("密码 / 授权码", "mail-password", c.mail?.password || "", "password")}${field("发件人", "mail-sender", c.mail?.sender || "")}<div class="actions" style="margin-top:15px">${button("发送测试邮件", "test-mail", "secondary small", "check")}</div><div class="hint">真实服务注册必须验证邮箱，需启用邮件；白名单只限制可注册邮箱。已有账号也可由管理员明确开通。</div></section><section class="panel"><h2>注册与白名单</h2><label class="check-row"><input type="checkbox" id="signup-whitelist" ${c.signup?.whitelist ? "checked" : ""}>开启注册白名单：只有名单内邮箱可以注册</label><label class="field"><span>白名单邮箱 <small style="display:inline;font-weight:400">每行一个，也可用逗号分隔</small></span><textarea id="signup-emails" rows="8" placeholder="name@example.com">${esc((c.signup?.emails || []).join("\n"))}</textarea></label>${field("新用户赠送积分", "signup-welcome", c.signup?.welcome_credits ?? 100, "number")}<div class="hint">白名单只限制新注册，已注册的用户不受影响；.env 管理员凭证仅用于首次引导，不会在重启时覆盖后台设置。赠送积分只对之后注册的新用户生效，设为 0 则不赠送。</div></section><section class="panel"><h2>内容排序权重</h2><label class="field"><span>评分权重（JSON）</span><textarea id="ranking" rows="10">${esc(JSON.stringify(c.ranking, null, 2))}</textarea></label><div class="hint">缺少真实账号近期样本和赛道中位数时，不展示未经验证的异常爆款结论。正式排序需用真实样本校准。</div></section></div><button class="btn primary" type="submit" style="margin-top:25px">${icon("check")}保存配置</button></form>`;
 }
 function field(label, id, value = "", type = "text") {
   return `<label class="field"><span>${label}</span><input id="${id}" type="${type}" value="${esc(value)}" ${type === "number" ? 'min="0" step="any"' : ""}></label>`;
@@ -1450,13 +1460,19 @@ async function loadPublic() {
   S.whitelist = pub.whitelist;
   S.mail = !!pub.mail;
 }
+function selectAdminTab(tab) {
+  S.adminTab=tab;
+  history.replaceState(null,"",tab==="models"?"#admin/models":"#admin");
+  render();
+}
 async function navigate(page) {
   const key = workspaceKey();
   S.page = page;
   S.creationSource = null;
   S.focusCreation = null;
-  location.hash = page;
+  location.hash = page==="admin" && S.adminTab==="models" ? "admin/models" : page;
   render();
+  if (page === "remakes") {remakeState().target=""; await loadRemakes("");}
   if (page === "overseas-ideas") await loadOverseasIdeas();
   if (page === "credits") {
     const ledger = await api("/api/credits");
@@ -1464,7 +1480,7 @@ async function navigate(page) {
     S.ledger = ledger; S.ledgerEnd = ledger.length < 200;
     render();
   }
-  if (page === "admin") {
+  if (page === "admin" && S.boot.user.role==="admin") {
     const admin = await api("/api/admin");
     if (key !== workspaceKey() || S.page !== page) return;
     S.admin = admin; S.auditEnd = (admin.audit?.length||0) < 100;
@@ -1645,14 +1661,6 @@ async function mutate(path, method, data) {
   await refresh();
   render();
 }
-function providerModal(id) {
-  const p = S.admin.providers.find((x) => x.id === id) || {};
-  S.providerId = p.id;
-  modal(
-    p.id ? "编辑供应商" : "添加供应商",
-    `<form id="provider-form">${field("供应商名称", "extra-provider-name", p.name || "")}${field("Base URL", "extra-provider-base", p.base_url || "https://")}${field("API Key", "extra-provider-key", p.api_key || "", "password")}<label class="check-row"><input type="checkbox" id="extra-provider-enabled" ${p.enabled !== 0 ? "checked" : ""}>启用供应商</label><button class="btn primary full" style="margin-top:20px" type="submit">保存供应商</button></form>`,
-  );
-}
 const actions = {
   "question-library": () => questionLibrary(),
   "question-page": (el) => questionLibrary(Number(el.dataset.offset)),
@@ -1816,20 +1824,6 @@ const actions = {
     S.onlyFavorites = !S.onlyFavorites;
     render();
   },
-  "new-provider": () => providerModal(),
-  "edit-provider": (el) => providerModal(el.dataset.id),
-  "test-provider": async (el) => {
-    el.disabled = true;
-    try {
-      const r = await post("/api/admin/test", { provider_id: el.dataset.id });
-      modal(
-        "可用模型",
-        `<p class="subtext">供应商连接成功，可用模型如下，可复制到任务路由。</p><textarea rows="12" readonly>${esc(r.models.join("\n"))}</textarea>`,
-      );
-    } finally {
-      el.disabled = false;
-    }
-  },
   "cancel-task": async (el) => {
     await post("/api/tasks/cancel", { id: el.dataset.id });
     await refresh();
@@ -1877,7 +1871,7 @@ const actions = {
     const pending=user.live_access===false || user.live_access===0;
     const access=user.demo_account?'<p class="notice">演示身份不能开通真实服务。请退出后使用自己的邮箱登录或注册。</p>':pending?
       `<p class="notice">开通真实服务时会清零此前未经验证的赠送积分，管理员可重新调整积分。</p>${S.mail?`<form id="verify-access-form"><label class="field"><span>邮箱验证码</span><div class="code-row"><input id="verify-access-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required><button class="btn secondary small" type="button" data-action="send-access-code">发送验证码</button></div></label><button class="btn primary" type="submit">验证邮箱并开通</button></form>`:'<p class="hint">邮件服务尚未启用，请联系管理员开通真实服务。</p>'}`:'<p class="hint">账号已开通真实服务。</p>';
-    modal("账号与工作空间",`<p class="subtext">${esc(user.email)}</p>${access}<div class="actions">${button("项目设置", "project-settings", "secondary", "settings")}${button("退出其他设备", "logout-others", "secondary", "logout")}${button(user.demo_account ? "登录 / 注册" : "退出账号", "logout", "secondary", "logout")}</div>`);
+    modal("账号与工作空间",`<p class="subtext">${esc(user.email)}</p>${access}<div class="actions">${button("项目设置", "project-settings", "secondary", "settings")}${button("我的模型平台", "personal-model-platforms", "secondary", "settings")}${button("退出其他设备", "logout-others", "secondary", "logout")}${button(user.demo_account ? "登录 / 注册" : "退出账号", "logout", "secondary", "logout")}</div>`);
   },
   "logout-others": async () => {
     await post('/api/auth/logout-others', {});
@@ -2179,7 +2173,8 @@ const actions = {
   "task-result": async (el) => {
     const t = S.tasks.find((t) => t.id === el.dataset.id),
       r = JSON.parse(t.result);
-    if (t.kind === "analyze" && r.pending_references?.length) showReferenceCandidates(r.source_ids || [], r.pending_references);
+    if (t.kind.startsWith("remake_") && r.remake_id) await openRemake(r.remake_id);
+    else if (t.kind === "analyze" && r.pending_references?.length) showReferenceCandidates(r.source_ids || [], r.pending_references);
     else if (t.kind === "analyze" && r.source_ids?.length === 1)
       await openSource(r.source_ids[0]);
     else if(t.kind==="search") {await navigate("overseas-ideas");}
@@ -2210,17 +2205,7 @@ const actions = {
       `<p class="subtext">${esc(el.dataset.email || "")} · 当前可用 ${esc(el.dataset.balance || "0")} 积分。正数为发放，负数为扣减；扣减只动可用积分，不动任务冻结中的积分。</p><form id="grant-form"><label class="field"><span>调整数量</span><input id="grant-amount" type="number" step="1" min="-100000" max="100000" value="100" required></label>${field("备注（可选，记入流水）", "grant-note", "")}<button class="btn primary full" type="submit">确认调整</button></form>`,
     );
   },
-  "test-model": async (el) => {
-    el.disabled = true;
-    try {
-      const r = await post("/api/admin/test", {});
-      $("#model-list").hidden = false;
-      $("#model-list").textContent =
-        "连接成功，可用模型：" + (r.models.join("、") || "服务未提供模型列表");
-    } finally {
-      el.disabled = false;
-    }
-  },
+
   "test-tikhub": () =>
     modal(
       "测试 TikHub 连接",
@@ -2308,8 +2293,7 @@ document.addEventListener("click", async (e) => {
       S.direction = el.dataset.direction;
       $$(".direction").forEach((b) => b.classList.toggle("active", b === el));
     } else if (el.dataset.adminTab) {
-      S.adminTab = el.dataset.adminTab;
-      render();
+      selectAdminTab(el.dataset.adminTab);
     }
   } catch (error) {
     toast(error.message);
@@ -2326,6 +2310,10 @@ document.addEventListener("submit", async (e) => {
     if (e.target.id === "original-form") return await startOriginal();
     if (submit) submit.disabled = true;
     switch (e.target.id) {
+      case "rm-prices-form": await saveRemakePrices(); break;
+      case "rm-source-form": await rmBeginCreate(false); break;
+      case "rm-actor-form": await rmSaveActor(); break;
+      case "rm-actor-select": await rmPrepareBoard(); break;
       case "verify-access-form": {
         const key=workspaceKey();
         await post('/api/auth/verify',{code:$('#verify-access-code').value.trim()});
@@ -2376,22 +2364,10 @@ document.addEventListener("submit", async (e) => {
         toast("效果已记录");
         break;
       }
-      case "provider-form":
-        await post("/api/admin/provider", {
-          id: S.providerId,
-          name: $("#extra-provider-name").value,
-          base_url: $("#extra-provider-base").value,
-          api_key: $("#extra-provider-key").value,
-          enabled: $("#extra-provider-enabled").checked,
-        });
-        close();
-        S.admin = await api("/api/admin");
-        render();
-        toast("供应商已保存");
-        break;
+      case "platform-form": await saveModelPlatform(); break;
       case "routes-form": {
         const routes = {};
-        for (const kind of ["analyze", "create", "cover"]) {
+        for (const kind of Object.keys(modelRouteLabels)) {
           routes[kind] = {};
           for (const pos of ["primary", "backup"])
             routes[kind][pos] = {
@@ -2500,16 +2476,6 @@ document.addEventListener("submit", async (e) => {
         const c = S.admin.config;
         await post("/api/admin/config", {
           mode: $("#run-mode").value,
-          provider: {
-            ...c.provider,
-            base_url: $("#provider-base").value,
-            api_key: $("#provider-key").value,
-            model: $("#provider-model").value,
-            backup_model: $("#provider-backup").value,
-            image_model: $("#provider-image").value,
-            transcribe_model: $("#provider-transcribe").value.trim(),
-            enabled: $("#provider-enabled").checked,
-          },
           mail: {
             enabled: $("#mail-enabled").checked,
             host: $("#mail-host").value.trim(),
@@ -2533,6 +2499,9 @@ document.addEventListener("submit", async (e) => {
             search: Number($("#cost-search").value),
             rewrite: Number($("#cost-rewrite").value),
             facts: Number($("#cost-facts").value),
+            remake_analyze: Number($("#cost-remake-analyze").value),
+            remake_board: Number($("#cost-remake-board").value),
+            remake_render: Number($("#cost-remake-render").value),
           },
           limits: {
             ...c.limits,
@@ -2822,7 +2791,16 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("hashchange", () => {
   if (!S.boot) return;
   const hash = location.hash.slice(1);
-  if (hash.startsWith("detail/")) {
+  if (hash === "admin/models") {
+    S.adminTab="models";
+    if (S.page!=="admin") navigate("admin").catch(error=>toast(error.message));
+    else render();
+  } else if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
+    const id = hash.slice(8);
+    if (S.page !== "remakes" || remakeState().target !== id) openRemake(id);
+  } else if (hash === "remakes" && S.page === "remakes" && remakeState().target) {
+    openRemake("");
+  } else if (hash.startsWith("detail/")) {
     openSource(hash.slice(7)).catch(error=>toast(error.message));
   } else if (pageNames[hash] && S.page !== hash) navigate(hash);
 });
@@ -2841,10 +2819,16 @@ window.addEventListener("hashchange", () => {
       }
     }
     const hash = location.hash.slice(1);
-    if (hash.startsWith("detail/")) {
+    if (hash==="admin/models") {
+      S.page="admin";
+      S.adminTab="models";
+    } else if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
+      await openRemake(hash.slice(8));
+    } else if (hash.startsWith("detail/")) {
       await openSource(hash.slice(7));
     } else if (pageNames[hash]) S.page = hash;
     render();
+    if (hash === "remakes") await openRemake("");
     if (["credits","admin","overseas-ideas"].includes(S.page)) await navigate(S.page);
     const pending = S.tasks.filter(
       (t) => !["SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"].includes(t.state),
