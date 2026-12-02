@@ -99,10 +99,16 @@ class MailFlowTests(unittest.TestCase):
         )
         self.assertEqual(self.sent, [])
         self.c.req("/api/auth/code", "POST", {"email": "r@x.com", "purpose": "reset"})
+        self.assertEqual(self.c.req("/api/auth/code", "POST", {"email": "r@x.com", "purpose": "reset"}),
+                         self.c.req("/api/auth/code", "POST", {"email": "nobody@x.com", "purpose": "reset"}))
+        self.assertEqual(len(self.sent), 1)
+        reset = {"email": "r@x.com", "code": self.code(), "password": "new-password-1"}
+        with patch.object(app.Handler, "session", side_effect=ValueError("模拟会话写入失败")):
+            self.assertEqual(self.c.req("/api/auth/reset", "POST", reset)[0], 400)
+        with D.db() as c:
+            self.assertIsNotNone(c.execute("SELECT 1 FROM email_codes WHERE email=?", (reset["email"],)).fetchone())
         status, _ = self.c.req(
-            "/api/auth/reset",
-            "POST",
-            {"email": "r@x.com", "code": self.code(), "password": "new-password-1"},
+            "/api/auth/reset", "POST", reset,
         )
         self.assertEqual(status, 200)
         fresh = Client(self.c.base)
@@ -142,6 +148,21 @@ class MailFlowTests(unittest.TestCase):
         self.patch.start()
         with D.db() as c:
             self.assertIsNone(c.execute("SELECT 1 FROM email_codes").fetchone())
+
+    def test_delayed_send_failure_preserves_newer_code(self):
+        self.enable()
+        email = "resend@x.com"
+        def delayed_failure(*_):
+            with D.db() as c:
+                c.execute("UPDATE email_codes SET created=0 WHERE email=?", (email,))
+            with patch.object(mailer, "send_mail", return_value=None):
+                mailer.issue(email, "register")
+            raise OSError("old delivery failed")
+        with patch.object(mailer.secrets, "randbelow", side_effect=[111111, 222222]), \
+             patch.object(mailer, "send_mail", side_effect=delayed_failure):
+            with self.assertRaisesRegex(ValueError, "发送失败"):
+                mailer.issue(email, "register")
+        mailer.verify(email, "register", "222222")
 
 
 if __name__ == "__main__":

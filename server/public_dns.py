@@ -9,15 +9,29 @@ import urllib.parse
 
 BENCHMARK = ipaddress.ip_network('198.18.0.0/15')
 TRANSLATED = ipaddress.ip_network('::ffff:0:0:0/96')
+NAT64 = ipaddress.ip_network('64:ff9b::/96')
 _cache = {}
 _lock = threading.Lock()
 
 
+def embedded_ipv4(ip):
+    if ip.version == 4:
+        return ip
+    if ip in TRANSLATED or ip in NAT64:
+        return ipaddress.IPv4Address(int(ip) & 0xffffffff)
+    return ip.ipv4_mapped or ip.sixtofour
+
+
 def synthetic(value):
-    ip=ipaddress.ip_address(value)
-    if ip.version==6:
-        ip=ip.ipv4_mapped or (ipaddress.IPv4Address(int(ip)&0xffffffff) if ip in TRANSLATED else ip)
-    return ip.version==4 and ip in BENCHMARK
+    ipv4 = embedded_ipv4(ipaddress.ip_address(value))
+    return ipv4 is not None and ipv4 in BENCHMARK
+
+
+def is_public(value):
+    ip = ipaddress.ip_address(value)
+    ipv4 = embedded_ipv4(ip)
+    return (ip.is_global and not ip.is_multicast
+            and (ipv4 is None or (ipv4.is_global and not ipv4.is_multicast and ipv4 not in BENCHMARK)))
 
 
 def query(host, query_type, timeout, resolver, address):
@@ -36,7 +50,7 @@ def query(host, query_type, timeout, resolver, address):
         if doc.get('Status')!=0:raise OSError('DNS answer unavailable')
         answers=[a for a in doc.get('Answer',[]) if a.get('type') in (1,28)]
         ips=[ipaddress.ip_address(a['data']) for a in answers]
-        if any(not ip.is_global or ip.is_multicast or synthetic(str(ip)) for ip in ips):
+        if any(not is_public(ip) for ip in ips):
             raise ValueError('外部服务地址解析到了内网或保留地址')
         return ips,min([60]+[int(a.get('TTL',0)) for a in answers])
     finally:

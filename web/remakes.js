@@ -112,7 +112,7 @@ function remakeActorModal() {
   modal("添加出镜人物",`<form id="rm-actor-form">${field("人物名称","rm-actor-name")}<label class="field"><span>项目人物照片</span><select id="rm-existing-photo"><option value="">选择照片</option>${photos.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
     <label class="field"><span>或上传人物照片 <small>JPG、PNG、WebP，最多 2 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" id="rm-new-photo"></label>
     <label class="field"><span>本人声音样本（选填）<small>2–15 秒 WAV 或 MP3，最多 2 MB</small></span><input type="file" accept=".wav,.mp3,audio/mpeg,audio/wav" id="rm-voice-file"></label>
-    <details class="rm-more"><summary>方舟认证真人素材</summary><p>使用方舟认证真人时，填入该人物的素材库 ID。</p>${field("已认证人像 ID","rm-portrait-uri")}${field("已认证声音 ID（可替代声音样本）","rm-voice-uri")}</details>
+    <details class="rm-more"><summary>方舟认证真人素材</summary><p>填写当前方舟账号有权使用的素材 ID。普通成员需在「我的模型平台」配置自己的视频平台。</p>${field("已认证人像 ID","rm-portrait-uri")}${field("已认证声音 ID（可替代声音样本）","rm-voice-uri")}</details>
     <button class="btn primary full" type="submit">保存人物</button></form>`);
 }
 function remakeBoard(s,w) {

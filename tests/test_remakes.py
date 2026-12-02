@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from server import adapters, app, db as database, jobs, remakes, remake_media, remake_models, remake_motion, spending
+from server import adapters, app, db as database, jobs, model_platforms, remakes, remake_media, remake_models, remake_motion, resource_limits, spending
 
 
 class RemakeTests(unittest.TestCase):
@@ -39,6 +39,73 @@ class RemakeTests(unittest.TestCase):
     def submit(self, work, kind, **args):
         revision = remakes.detail(self.project, work)['revision']
         return jobs.submit(self.user, self.project, 'remake_'+kind, {'remake_id':work, 'revision':revision, **args})
+
+    def test_board_edit_counts_utf8_bytes_and_preserves_revision_at_quota(self):
+        work = remakes.create(self.user, self.project, {'sample': True})
+        shot = {'prompt': '短', 'dialogue': '原台词', 'seconds': 4}
+        serialized = database.dumps({'shots': [shot]})
+        with database.db() as c:
+            c.execute("UPDATE video_remakes SET stage='board',data=? WHERE id=?", (serialized, work))
+            size = resource_limits.usage(c, self.user)
+            self.assertEqual(size, len(serialized.encode()))
+        edit = {'revision': 0, 'shots': [{**shot, 'prompt': '短句'}]}
+        with patch.dict(os.environ, {'DAOLOOK_USER_STORAGE_BYTES': str(size + 2)}):
+            with self.assertRaisesRegex(ValueError, '存储'):
+                remakes.update_board(self.project, work, edit)
+        unchanged = remakes.detail(self.project, work)
+        self.assertEqual((unchanged['revision'], unchanged['shots']), (0, [shot]))
+        with patch.dict(os.environ, {'DAOLOOK_USER_STORAGE_BYTES': str(size + 3)}):
+            remakes.update_board(self.project, work, edit)
+        self.assertEqual(remakes.detail(self.project, work)['shots'], edit['shots'])
+
+    def test_remote_actor_assets_require_the_callers_video_platform(self):
+        self.set_option('mode', 'live')
+        member = app.new_user('member@example.test', verified=True)
+        base = 'https://video.example/v1'
+        def save(owner, key):
+            with patch.object(adapters, 'request_json', return_value={'data': ['seedance-2']}):
+                return model_platforms.operate(owner, owner or self.user, 'save', {'base_url': base, 'api_key': key})['id']
+        shared = save(None, 'site-key')
+        save(self.user, 'other-personal-key')
+        with database.db() as c:
+            project = c.execute('SELECT id FROM projects WHERE user_id=?', (member,)).fetchone()[0]
+            c.execute('INSERT INTO remake_actors VALUES (?,?,?,?,?,?,?)',
+                      ('person', project, '人物', b'photo', None, '', 'asset://studio-voice'))
+        work = remakes.create(member, project, {'url': 'https://media.example/sample.mp4'})
+        shot = {'seconds': 4, 'dialogue': '拍摄台词'}
+        with database.db() as c:
+            c.execute("UPDATE video_remakes SET stage='board',data=? WHERE id=?",
+                      (database.dumps({'actor_id': 'person', 'has_voice': True, 'shots': [shot]}), work))
+        payload = {'remake_id': work, 'revision': 0, 'sound': 'actor'}
+        with spending.scope(self.user), self.assertRaisesRegex(ValueError, '我的模型平台'):
+            jobs.submit(member, project, 'remake_render', payload, actor=self.user)
+        with database.db() as c:
+            self.assertEqual(c.execute('SELECT frozen FROM credit_accounts WHERE user_id=?', (member,)).fetchone()[0], 0)
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM tasks').fetchone()[0], 0)
+
+        handle = {'id': 'movie', 'base': base, 'provider': shared, 'model': 'seedance-2'}
+        with spending.scope(member), patch.object(adapters, 'request_json', return_value={'id': 'movie'}) as transport:
+            for kind in ('image_url', 'audio_url'):
+                media = [{'type': kind, kind: {'url': 'asset://studio-reference'}}]
+                with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, '我的模型平台'):
+                    remake_models.start_video(media, 4, 'actor')
+            with self.assertRaisesRegex(ValueError, '我的模型平台'):
+                remake_models.video_result(handle, library=True)
+            transport.assert_not_called()
+            local = [{'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,aW1n'}}]
+            self.assertEqual(remake_models.start_video(local, 4, 'silent')['provider'], shared)
+            private = save(member, 'member-key')
+            self.assertEqual(remake_models.start_video(media, 4, 'actor')['provider'], private)
+            self.assertEqual(transport.call_args.args[1], 'member-key')
+            task = jobs.submit(member, project, 'remake_render', payload)
+            signature = hashlib.sha256(database.dumps([shot, 'person', 'actor', False]).encode()).hexdigest()
+            with database.db() as c:
+                c.execute('INSERT INTO remake_segments VALUES (?,?,?,?,?)',
+                          (work, 0, signature, database.dumps(handle), b'previous clip'))
+            transport.reset_mock()
+            with self.assertRaisesRegex(ValueError, '我的模型平台'):
+                jobs.run(task)
+            transport.assert_not_called()
 
     def test_missing_optical_flow_runtime_keeps_intervals_and_no_verdict(self):
         with patch.dict(os.environ, {'DAOLOOK_MOTION_PYTHON':str(Path(self.folder.name)/'missing-python')}):

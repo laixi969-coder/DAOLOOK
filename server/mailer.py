@@ -5,6 +5,7 @@
 """
 
 import hashlib, hmac, secrets, smtplib, ssl, time
+from contextlib import nullcontext
 from email.message import EmailMessage
 from .db import db, setting
 
@@ -12,6 +13,10 @@ CODE_TTL = 600
 RESEND_SECONDS = 60
 MAX_ATTEMPTS = 5
 PURPOSES = {"register": "注册 DAOLOOK", "reset": "重置 DAOLOOK 密码", "verify": "验证 DAOLOOK 账号邮箱"}
+
+
+class DeliveryError(ValueError):
+    pass
 
 
 def enabled():
@@ -59,18 +64,15 @@ def issue(email, purpose):
             "SELECT created FROM email_codes WHERE email=? AND purpose=?",
             (email, purpose),
         ).fetchone()
-        if row and row["created"] > time.time() - RESEND_SECONDS:
+        created = time.time()
+        if row and row["created"] > created - RESEND_SECONDS:
+            if purpose == "reset":
+                return
             raise ValueError("验证码已发送，请 60 秒后再试")
+        digest = _digest(email, purpose, code)
         c.execute(
             "INSERT OR REPLACE INTO email_codes VALUES (?,?,?,?,?,?)",
-            (
-                email,
-                purpose,
-                _digest(email, purpose, code),
-                time.time() + CODE_TTL,
-                0,
-                time.time(),
-            ),
+            (email, purpose, digest, created + CODE_TTL, 0, created),
         )
     try:
         send_mail(
@@ -81,16 +83,18 @@ def issue(email, purpose):
     except Exception:
         with db() as c:
             c.execute(
-                "DELETE FROM email_codes WHERE email=? AND purpose=?", (email, purpose)
+                "DELETE FROM email_codes WHERE email=? AND purpose=? AND created=? AND code_hash=?",
+                (email, purpose, created, digest),
             )
-        raise ValueError("验证码邮件发送失败，请稍后重试或联系管理员")
+        raise DeliveryError("验证码邮件发送失败，请稍后重试或联系管理员")
 
 
-def verify(email, purpose, code):
-    """校验并消费验证码；失败计数，超过次数作废。"""
+def verify(email, purpose, code, *, connection=None):
+    """Verify before making any protected writes. Wrong guesses must persist even on rejection."""
     code = str(code or "").strip()
-    with db() as c:
-        c.execute("BEGIN IMMEDIATE")
+    with (db() if connection is None else nullcontext(connection)) as c:
+        if not c.in_transaction:
+            c.execute("BEGIN IMMEDIATE")
         row = c.execute(
             "SELECT * FROM email_codes WHERE email=? AND purpose=?", (email, purpose)
         ).fetchone()

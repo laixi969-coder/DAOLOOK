@@ -99,6 +99,20 @@ class AdapterTests(unittest.TestCase):
                 ),
             )
 
+    def test_legacy_tikhub_paths_stay_on_the_configured_service(self):
+        base = "https://source.example/v1"
+        cfg = {"base_url": base, "api_key": "test-key", "endpoints": {"douyin_search": "/search"}}
+        with patch.object(adapters, "setting", side_effect=lambda key: cfg if key == "tikhub" else {"timeout": 10}), \
+             patch.object(adapters, "request_json", return_value={}) as transport:
+            adapters.TikHubAdapter().searchContents("咖啡", "douyin")
+            self.assertTrue(transport.call_args.args[0].startswith(base + "/search?"))
+            transport.reset_mock()
+            for path in ("relative", "//other.example/search", "https://other.example/search"):
+                cfg["endpoints"]["douyin_search"] = path
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    adapters.TikHubAdapter().searchContents("咖啡", "douyin")
+            transport.assert_not_called()
+
     def test_invalid_primary_output_falls_back(self):
         options = [
             ("one", {"base_url": "https://one.example", "api_key": "a"}, "primary"),

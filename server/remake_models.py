@@ -6,7 +6,7 @@ import time
 import urllib.error
 
 from . import adapters, remake_motion, spending
-from .db import setting
+from .db import db, setting
 
 SHOT_FIELDS = ('title', 'purpose', 'camera', 'action', 'scene', 'dialogue', 'prompt')
 STYLE_FIELDS = {
@@ -159,9 +159,32 @@ def video_content(shot, approved_frame, actor, sound, scene_plate=None, motion=N
     return content
 
 
+def uses_asset_library(actor, sound):
+    return bool(actor['portrait_uri'] or (sound == 'actor' and actor['voice_uri']))
+
+
+def require_asset_provider(provider):
+    """A vendor asset ID grants no access to the site's shared media library."""
+    if not isinstance(provider, str) or not provider:
+        raise ValueError('分镜缺少原视频平台记录，请创建新版本后重试')
+    user = (spending.IDENTITY.get() or {}).get('user')
+    with db() as c:
+        if provider.startswith('personal-'):
+            allowed = c.execute('SELECT 1 FROM personal_model_platforms WHERE id=? AND user_id=? AND enabled',
+                                (provider, user)).fetchone()
+        else:
+            allowed = c.execute("SELECT 1 FROM users WHERE id=? AND role='admin'", (user,)).fetchone()
+    if not allowed:
+        raise ValueError('使用方舟人像或声音素材 ID，请先在「我的模型平台」配置有权使用该素材的视频平台')
+
+
 def start_video(content, seconds, sound):
     options = candidates('remake_video')
+    library = any(part[part['type']]['url'].startswith('asset://') for part in content
+                  if part['type'] in ('image_url', 'audio_url', 'video_url'))
     for i, (pid, cfg, model) in enumerate(options):
+        if library:
+            require_asset_provider(pid)
         base = cfg['base_url'].rstrip('/')
         try:
             reply = adapters.request_json(base + '/contents/generations/tasks', cfg['api_key'],
@@ -183,9 +206,11 @@ class RemoteFailed(ValueError):
     pass
 
 
-def video_result(handle, deadline_seconds=1200):
+def video_result(handle, deadline_seconds=1200, *, library=False):
     # Reuse the key of the original provider even if the model route changes while waiting.
     from . import model_platforms
+    if library:
+        require_asset_provider(handle['provider'])
     cfg = model_platforms.runtime(handle['provider'])
     if not cfg.get('enabled') or cfg.get('base_url', '').rstrip('/') != handle['base'] or not cfg.get('api_key'):
         raise ValueError('原视频供应商配置已变化，请恢复原供应商后继续此任务')

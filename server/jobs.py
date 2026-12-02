@@ -58,6 +58,21 @@ def discover_pick():
 FACT_KINDS = ("品牌资料", "产品信息", "受众画像", "账号", "其他")
 
 
+def selected_assets(c, project, ids, *, text_only=False):
+    if not isinstance(ids, list) or any(not isinstance(i, str) for i in ids):
+        raise ValueError("资料选择格式不正确")
+    if len(ids) > resource_limits.MAX_ASSETS_PER_TASK:
+        raise ValueError("一次最多选择 12 份资料")
+    if not ids:
+        return []
+    text_filter = " AND kind!='图片'" if text_only else ""
+    rows = c.execute(
+        "SELECT id,name,kind,content FROM assets WHERE project_id=? AND id IN (SELECT value FROM json_each(?))"
+        + text_filter + " ORDER BY created_at,id", (project, dumps(ids)),
+    )
+    return [dict(r) for r in rows]
+
+
 def facts_source(c, project, asset_id):
     row = c.execute("SELECT id,name,kind,content FROM assets WHERE project_id=? AND id=?", (project, asset_id)).fetchone()
     if not row or row["kind"] not in FACT_KINDS or not row["content"].strip():
@@ -208,19 +223,12 @@ def submit_many(user, project, kind, payloads, actor=None, request_id=""):
             payload["execution_mode"] = mode
             payload["unit_cost"] = unit
             if kind in remakes.STAGES:
-                remakes.admit(c, project, kind, payload, mode, ident)
+                remakes.admit(c, user, project, kind, payload, mode, ident)
             if kind == "analyze" and payload.get("entry") in DISCOVERY:
                 payload["pick"] = cost // unit if unit else discover_pick()
             if kind in ("create", "original"):
                 wanted = payload.get("assets", [])
-                rows = [
-                    dict(r)
-                    for r in c.execute(
-                        "SELECT id,name,kind,content FROM assets WHERE project_id=?",
-                        (project,),
-                    )
-                    if r["id"] in wanted
-                ]
+                rows = selected_assets(c, project, wanted)
                 if set(wanted) != {r["id"] for r in rows}:
                     raise ValueError("所选资料已删除或不属于当前项目")
                 payload["asset_snapshot"] = rows
@@ -494,22 +502,12 @@ def _run(ident):
         if not state(ident, "GENERATING"):
             return
         with db() as c:
-            assets = [
-                dict(r)
-                for r in c.execute(
-                    "SELECT id,name,kind,content FROM assets WHERE project_id=?",
-                    (t["project_id"],),
-                )
-                if r["id"] in payload.get("assets", [])
-            ]
-            prior = sum(
-                1
-                for row in c.execute(
-                    "SELECT payload FROM tasks WHERE project_id=? AND kind='create' AND state='SUCCEEDED'",
-                    (t["project_id"],),
-                )
-                if json.loads(row["payload"]).get("source_id") == payload["source_id"]
-            )
+            assets = (list(payload["asset_snapshot"]) if "asset_snapshot" in payload
+                      else selected_assets(c, t["project_id"], payload.get("assets", [])))
+            prior = c.execute(
+                "SELECT count(*) FROM tasks WHERE project_id=? AND kind='create' AND state='SUCCEEDED' "
+                "AND json_extract(payload,'$.source_id')=?", (t["project_id"], payload["source_id"]),
+            ).fetchone()[0]
             batch = prior + 1
             row = c.execute(
                 "SELECT data FROM analysis_outputs WHERE source_id=? ORDER BY created_at DESC LIMIT 1",
@@ -530,7 +528,6 @@ def _run(ident):
                     )
                 )
             ]
-            assets = list(payload.get("asset_snapshot", assets))
             facts = selected_facts(c, assets)
         if payload.get("temporary"):
             assets.append({"id": "temporary", "name": "临时资料", "content": payload["temporary"]})

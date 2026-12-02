@@ -7,7 +7,7 @@ import tempfile
 import urllib.parse
 from pathlib import Path
 
-from . import adapters, remake_media as media, remake_models as models, remake_motion, remake_package, resource_limits
+from . import adapters, remake_media as media, remake_models as models, remake_motion, remake_package, resource_limits, spending
 from .db import db, dumps, ledger, now, setting, uid
 
 RESOURCES = Path(__file__).parent / 'resources' / 'remake'
@@ -246,7 +246,7 @@ def snapshot_garment(c, project, row, payload):
     return payload['garment_hash']
 
 
-def admit(c, project, kind, payload, mode, task_id):
+def admit(c, user, project, kind, payload, mode, task_id):
     row = editable(c, project, payload.get('remake_id'), payload.get('revision'))
     if row['stage'] != STAGES[kind] and not (kind == 'remake_board' and row['stage'] == 'board'):
         raise ValueError('请从作品当前所处的步骤继续')
@@ -278,6 +278,13 @@ def admit(c, project, kind, payload, mode, task_id):
             raise ValueError('演示分镜样片使用静音')
         if payload['sound'] == 'actor' and not data.get('has_voice'):
             raise ValueError('此人物还没有声音样本')
+        if mode == 'live':
+            actor = c.execute('SELECT portrait_uri,voice_uri FROM remake_actors WHERE id=? AND project_id=?',
+                              (data.get('actor_id'), project)).fetchone()
+            if actor and models.uses_asset_library(actor, payload['sound']):
+                # An administrator retrying a member's task still acts on that member's library.
+                with spending.scope(user):
+                    models.require_asset_provider(models.candidates('remake_video')[0][0])
     c.execute('UPDATE video_remakes SET task_id=?,updated_at=? WHERE id=?', (task_id, now(), row['id']))
 
 
@@ -304,6 +311,8 @@ def update_board(project, ident, args):
                 raise ValueError('每镜成片时长须为 4–15 秒')
             shot['seconds'] = seconds
         c.execute('UPDATE video_remakes SET data=?,revision=revision+1,updated_at=? WHERE id=?', (dumps(data), now(), ident))
+        owner = c.execute('SELECT user_id FROM projects WHERE id=?', (project,)).fetchone()[0]
+        resource_limits.check_storage(c, owner)
 
 
 def delete(project, ident, revision):
@@ -470,6 +479,7 @@ def checkpoint(task, index, signature, handle=None, clip=None):
 def render_movie(task, data, folder, actor, sound, demo, use_motion):
     clips, used = [], set()
     style = data.get('visual_style')
+    library = not demo and models.uses_asset_library(actor, sound)
     garment = blob(task['work'],'garment') if data.get('garment_asset_id') else None
     wardrobe_hash = hashlib.sha256(garment).hexdigest() if garment else None
     for i, shot in enumerate(data['shots']):
@@ -485,6 +495,8 @@ def render_movie(task, data, folder, actor, sound, demo, use_motion):
                              (task['work'], i, sig)).fetchone()
         handle = json.loads(prev['handle']) if prev and prev['handle'] else None
         clip = prev['clip'] if prev else None
+        if clip and library:
+            models.require_asset_provider((handle or {}).get('provider'))
         if not clip:
             frame = blob(task['work'], f'board-{i}')
             if demo:
@@ -497,7 +509,7 @@ def render_movie(task, data, folder, actor, sound, demo, use_motion):
                     handle = models.start_video(content, shot['seconds'], sound)
                     checkpoint(task, i, sig, handle)
                 try:
-                    clip = models.video_result(handle)
+                    clip = models.video_result(handle, library=library)
                     check = folder / 'check.mp4'
                     check.write_bytes(clip)
                     try:

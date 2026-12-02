@@ -1,11 +1,12 @@
 import json
+import os
 import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from server import adapters, app, db as database, model_catalog, model_platforms as platforms, public_dns, secret_store, spending
+from server import adapters, app, db as database, model_catalog, model_platforms as platforms, public_dns, resource_limits, secret_store, spending
 
 
 class PlatformTests(unittest.TestCase):
@@ -87,6 +88,36 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(model_catalog.endpoint('api.deepseek.com'),'https://api.deepseek.com/v1')
         self.assertEqual(model_catalog.endpoint('https://ark.cn-beijing.volces.com'),'https://ark.cn-beijing.volces.com/api/v3')
 
+    def test_catalog_quota_is_scoped_counts_bytes_and_rolls_back_failed_sync(self):
+        def save(owner, key):
+            return platforms.operate(owner, owner or self.admin, 'save', {'base_url': self.base, 'api_key': key})['id']
+        with patch.object(adapters, 'request_json', return_value={'data': ['模型一']}) as network:
+            shared = save(None, 'shared-key')
+            private = save(self.user, 'user-key')
+            with database.db() as c:
+                size = c.execute('SELECT length(CAST(models AS BLOB)) FROM platform_catalogs WHERE provider_id=?',
+                                 (private,)).fetchone()[0]
+                self.assertEqual(resource_limits.usage(c, self.user), size)
+                self.assertEqual(resource_limits.usage(c, self.other), 0)
+                self.assertEqual(resource_limits.usage(c), size * 2)
+            with patch.dict(os.environ, {'DAOLOOK_USER_STORAGE_BYTES': str(size)}):
+                platforms.operate(self.user, self.user, 'sync', {'id': private})
+                files = set(secret_store.directory().iterdir())
+                network.return_value = {'data': ['模型一', '模型二']}
+                with self.assertRaisesRegex(ValueError, '账号资料存储'):
+                    platforms.operate(self.user, self.user, 'save', {'id': private, 'api_key': 'replacement-key'})
+                self.assertEqual(set(secret_store.directory().iterdir()), files)
+                self.assertEqual([m['id'] for m in platforms.listing(self.user)[0]['models']], ['模型一'])
+                with spending.scope(self.user):
+                    self.assertEqual(platforms.runtime(private)['api_key'], 'user-key')
+                platforms.operate(None, self.admin, 'sync', {'id': shared})
+            with database.db() as c:
+                total = resource_limits.usage(c)
+            with patch.dict(os.environ, {'DAOLOOK_TOTAL_STORAGE_BYTES': str(total)}):
+                with self.assertRaisesRegex(ValueError, '服务存储'):
+                    save(self.other, 'other-key')
+                self.assertEqual(platforms.listing(self.other), [])
+
     def test_ark_modalities_and_public_dns_resolution(self):
         info={'id':'deployment-42','domain':'VLM','modalities':{'input_modalities':['Text','Image'],'output_modalities':['Text']}}
         self.assertEqual(model_catalog.clean(info)['roles'],['text','vision'])
@@ -143,6 +174,9 @@ class PlatformTests(unittest.TestCase):
         config=dict(base_url=url,api_key='source-only')
         app.Handler.admin(handler,'POST','/api/admin/config',{'tikhub':config},admin,{})
         self.assertIn('douyin_search',database.setting('tikhub')['endpoints'])
+        with self.assertRaises(ValueError):
+            app.Handler.admin(handler, 'POST', '/api/admin/config',
+                              {'tikhub': {**config, 'endpoints': {'douyin_search': 'relative'}}}, admin, {})
         with patch.object(adapters,'request_json',return_value={'code':200,'data':{'email':'hidden'}}) as get:
             result=app.Handler.admin(handler,'POST','/api/admin/tikhub-test',{'base_url':url},admin,{})
             self.assertEqual(result,{'ok':True})

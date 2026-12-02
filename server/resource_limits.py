@@ -38,7 +38,7 @@ def usage(c, user=None):
     total += c.execute('SELECT COALESCE(SUM(length(CAST(payload AS BLOB))+COALESCE(length(CAST(result AS BLOB)),0)+COALESCE(length(CAST(error AS BLOB)),0)),0) FROM tasks'+(' WHERE user_id=?' if user else ''),
                        (user,) if user else ()).fetchone()[0]
     for table, size, parent in (
-        ('video_remakes', 'length(t.data)', ''),
+        ('video_remakes', 'length(CAST(t.data AS BLOB))', ''),
         ('remake_actors', 'length(t.photo)+COALESCE(length(t.voice),0)', ''),
         ('remake_media', 'length(t.bytes)', ' JOIN video_remakes w ON w.id=t.remake_id'),
         ('remake_segments', 'COALESCE(length(t.clip),0)', ' JOIN video_remakes w ON w.id=t.remake_id'),
@@ -47,6 +47,10 @@ def usage(c, user=None):
         scope = (f' JOIN projects p ON p.id={owner} WHERE p.user_id=?') if user else ''
         total += c.execute(f'SELECT COALESCE(SUM({size}),0) FROM {table} t'+parent+scope,
                            (user,) if user else ()).fetchone()[0]
+    catalog_scope = (' JOIN personal_model_platforms p ON p.id=t.provider_id WHERE p.user_id=?'
+                     if user else '')
+    total += c.execute('SELECT COALESCE(SUM(length(CAST(t.models AS BLOB))),0) FROM platform_catalogs t'
+                       + catalog_scope, (user,) if user else ()).fetchone()[0]
     return total
 
 
@@ -54,7 +58,14 @@ def check_storage(c, user, extra=0):
     from . import db as database
     if shutil.disk_usage(os.path.dirname(os.path.abspath(database.DB_PATH))).free < int(os.environ.get('DAOLOOK_MIN_FREE_BYTES', 128*1024*1024)):
         raise ValueError('存储空间不足，请联系管理员；未提交新任务')
-    if usage(c, user) + max(0,extra) > int(os.environ.get('DAOLOOK_USER_STORAGE_BYTES',100*1024*1024)):
+    if user is not None and usage(c, user) + extra > int(os.environ.get('DAOLOOK_USER_STORAGE_BYTES',100*1024*1024)):
         raise ValueError('账号资料存储额度已满，请清理资料或联系管理员')
-    if usage(c) + max(0,extra) > int(os.environ.get('DAOLOOK_TOTAL_STORAGE_BYTES',1024*1024*1024)):
+    if usage(c) + extra > int(os.environ.get('DAOLOOK_TOTAL_STORAGE_BYTES',1024*1024*1024)):
         raise ValueError('服务存储额度已满，请联系管理员')
+
+
+def check_asset_capacity(c, user):
+    count = c.execute('SELECT COUNT(*) FROM assets a JOIN projects p ON p.id=a.project_id WHERE p.user_id=?',
+                      (user,)).fetchone()[0]
+    if count >= 500:
+        raise ValueError('账号最多保存 500 份资料，请先清理')

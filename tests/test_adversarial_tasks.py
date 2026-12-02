@@ -156,6 +156,23 @@ class AdversarialTransport(unittest.TestCase):
             sock.return_value.connect.assert_called_once_with(('8.8.8.8', 443))
             context.wrap_socket.assert_called_once_with(sock.return_value, server_hostname='cdn.example')
 
+    def test_translated_addresses_use_the_embedded_ipv4_scope(self):
+        for address in ('64:ff9b::a00:1', '::ffff:0:a00:1', '::ffff:e000:1'):
+            with self.subTest(address=address):
+                with self.assertRaises(ValueError):
+                    adapters.public_https_url(f'https://[{address}]/')
+                answers = [(socket.AF_INET6, socket.SOCK_STREAM, socket.IPPROTO_TCP, '', (address, 443, 0, 0))]
+                with patch('socket.getaddrinfo', return_value=answers), patch('socket.socket') as sock:
+                    with self.assertRaises(ValueError):
+                        adapters.public_connection(('studio.example', 443))
+                    sock.assert_not_called()
+        public = '64:ff9b::808:808'
+        target = (public, 443, 0, 0)
+        with patch('socket.getaddrinfo', return_value=[(socket.AF_INET6, socket.SOCK_STREAM, 0, '', target)]), \
+             patch('socket.socket') as sock:
+            adapters.public_connection(('studio.example', 443))
+            sock.return_value.connect.assert_called_once_with(target)
+
     def test_transport_closes_socket_on_connect_failure(self):
         addresses = [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, '', ('8.8.8.8', 443))]
         with patch('socket.getaddrinfo', return_value=addresses), patch('socket.socket') as sock:

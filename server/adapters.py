@@ -3,7 +3,7 @@ import http.client, ipaddress, socket, time
 import contextvars
 from contextlib import contextmanager
 from .db import setting, db
-from . import discovery, spending, secret_store, resource_limits, questions, editing
+from . import discovery, spending, secret_store, resource_limits, questions, editing, public_dns
 
 # 单次创作的批量是 6 到 8 篇，不是每日上限。
 CREATION_MIN = 6
@@ -84,7 +84,7 @@ def public_https_url(url):
         raise ValueError("外部服务必须使用公开的 HTTPS 地址")
     if parsed.port is not None and not 1 <= parsed.port <= 65535:
         raise ValueError("外部服务端口无效")
-    if _is_ip(host) and not ipaddress.ip_address(host).is_global:
+    if _is_ip(host) and not public_dns.is_public(host):
         raise ValueError("外部服务地址不能指向内网")
 
 
@@ -97,11 +97,9 @@ def public_connection(address, timeout=60, source_address=None, **kwargs):
     host, port = address
     deadline = time.monotonic() + timeout
     addresses = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
-    from . import public_dns
     if addresses and not _is_ip(host) and all(public_dns.synthetic(item[4][0]) for item in addresses):
         addresses=public_dns.public_answers(host,port,max(.1,deadline-time.monotonic()))
-    if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global or ipaddress.ip_address(item[4][0]).is_multicast
-                            or public_dns.synthetic(item[4][0]) for item in addresses):
+    if not addresses or any(not public_dns.is_public(item[4][0]) for item in addresses):
         raise ValueError("外部服务地址解析到了内网或保留地址")
     error = None
     for family, kind, proto, _, target in addresses:
@@ -193,8 +191,6 @@ class HttpsOnlyRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _is_ip(host):
-    import ipaddress
-
     try:
         ipaddress.ip_address(host.strip("[]"))
         return True
@@ -530,6 +526,17 @@ def content_links(raw, p, limit=3):
     return links
 
 
+def tikhub_url(base, path):
+    public_https_url(base)
+    if urllib.parse.urlsplit(base).query:
+        raise ValueError("TikHub Base URL 不能包含查询参数")
+    if not isinstance(path, str) or not path.startswith("/") or path.startswith("//") or "\\" in path:
+        raise ValueError("TikHub 端点需要使用当前服务下的绝对路径")
+    url = base.rstrip("/") + path
+    public_https_url(url)
+    return url
+
+
 class TikHubAdapter:
     def resolveShareLink(self, text):
         p = platform(text)
@@ -557,7 +564,7 @@ class TikHubAdapter:
             )
             for k, v in endpoint.get("params", {}).items()
         }
-        url = cfg["base_url"].rstrip("/") + endpoint["path"]
+        url = tikhub_url(cfg["base_url"], endpoint["path"])
         if endpoint.get("method", "GET") == "POST":
             result = request_json(
                 url, cfg["api_key"], params, setting("limits")["timeout"], billing="tikhub"

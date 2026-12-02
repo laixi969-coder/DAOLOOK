@@ -62,6 +62,76 @@ class RemediationTests(unittest.TestCase):
         with patch.dict(os.environ,{'DAOLOOK_ADMIN_EMAIL':'reader+one@audit.test','DAOLOOK_ADMIN_PASSWORD':'initial-password-123'}):
             with self.assertRaises(RuntimeError):app.bootstrap_admin()
 
+    def test_password_rotation_revokes_inflight_login_and_issued_reset_code(self):
+        from tests.test_mail import MAIL
+        email = 'reader+one@audit.test'
+        self.setting('mail', MAIL)
+        with patch.object(mailer, 'send_mail') as send:
+            self.assertEqual(self.client.req('/api/auth/code', 'POST', {'email': email, 'purpose': 'reset'})[0], 200)
+            code = send.call_args.args[2].split('验证码是 ')[1][:6]
+
+        checked, resume = threading.Event(), threading.Event()
+        original_hash = app.password_hash
+        def slow_check(password, salt=None):
+            digest = original_hash(password, salt)
+            if salt and password == 'user-password-123':
+                checked.set()
+                self.assertTrue(resume.wait(5))
+            return digest
+
+        fresh = Client(self.client.base)
+        with patch.object(app, 'password_hash', side_effect=slow_check), ThreadPoolExecutor(1) as pool:
+            login = pool.submit(fresh.req, '/api/auth/login', 'POST', {'email': email, 'password': 'user-password-123'})
+            try:
+                self.assertTrue(checked.wait(5))
+                self.assertEqual(self.admin.req('/api/admin/password', 'POST',
+                                                {'user_id': self.user, 'password': 'rotated-password'})[0], 200)
+            finally:
+                resume.set()
+            self.assertEqual(login.result(timeout=5)[0], 401)
+        self.assertEqual(fresh.req('/api/bootstrap')[0], 401)
+        self.assertEqual(self.client.req('/api/bootstrap')[0], 401)
+        self.assertEqual(fresh.req('/api/auth/reset', 'POST',
+                                   {'email': email, 'code': code, 'password': 'another-password'})[0], 400)
+        self.assertEqual(fresh.req('/api/auth/login', 'POST', {'email': email, 'password': 'rotated-password'})[0], 200)
+
+    def test_mail_mask_is_bound_to_smtp_destination_and_login(self):
+        from tests.test_mail import MAIL
+        def configure(mail):
+            return self.admin.req('/api/admin/config', 'POST', {'mail': mail})[0]
+        def stored():
+            with D.db() as c:
+                return json.loads(c.execute("SELECT value FROM settings WHERE key='mail'").fetchone()[0])
+
+        self.assertEqual(configure(MAIL), 200)
+        original = stored()
+        masked = {**MAIL, 'password': app.model_platforms.MASK}
+        for change in ({'host': 'other.example'}, {'port': 587}, {'security': 'starttls'},
+                       {'username': 'another'}, {'password': original['password']}):
+            with self.subTest(change=list(change)):
+                self.assertEqual(configure({**masked, **change}), 400)
+                self.assertEqual(stored(), original)
+        self.assertEqual(configure({**masked, 'sender': 'changed@example.test'}), 200)
+        self.assertEqual(stored()['password'], original['password'])
+        self.assertEqual(configure({**MAIL, 'host': 'other.example', 'password': 'new-test-password'}), 200)
+        self.assertEqual(D.setting('mail')['password'], 'new-test-password')
+
+    def test_restore_respects_account_wide_asset_limit_and_preserves_trash_on_failure(self):
+        status, saved = self.post('/api/assets', {'name': '待恢复', 'kind': '禁用词', 'content': '词'})
+        self.assertEqual(status, 200)
+        path = '/api/assets/' + saved['id']
+        self.assertEqual(self.client.req(path, 'DELETE', {'project_id': self.project})[0], 200)
+        other_project = self.client.req('/api/projects', 'POST', {'name': '第二项目'})[1]['id']
+        with D.db() as c:
+            c.executemany('INSERT INTO assets VALUES (?,?,?,?,?,?)',
+                          [(D.uid(), other_project, '资料', '禁用词', '词', D.now()) for _ in range(500)])
+        self.assertEqual(self.post(path + '/restore', {})[0], 400)
+        with D.db() as c:
+            self.assertIsNotNone(c.execute('SELECT id FROM asset_trash WHERE id=?', (saved['id'],)).fetchone())
+            c.execute('DELETE FROM assets WHERE rowid IN (SELECT rowid FROM assets WHERE project_id=? LIMIT 1)',
+                      (other_project,))
+        self.assertEqual(self.post(path + '/restore', {})[0], 200)
+
     @unittest.skipIf(os.name=='nt','POSIX permissions')
     def test_private_files_and_sidecar_secret_survive_restart(self):
         env=Path(self.temp.name)/'.env';env.write_text('AUDIT_TEST_FLAG=ok');env.chmod(0o644)
@@ -245,18 +315,27 @@ class RemediationTests(unittest.TestCase):
         anonymous=Client(self.client.base);self.assertEqual(anonymous.req('/api/admin/audit')[0],401)
 
     def test_registration_mode_race_does_not_invent_mailbox_proof(self):
-        calls=[]
-        def changed_configuration():
-            calls.append(True)
-            self.setting('mode','live')
-            return len(calls)>1
-        fresh=Client(self.client.base)
-        with patch.object(mailer,'enabled',side_effect=changed_configuration),patch.object(mailer,'verify') as verify:
-            status,result=fresh.req('/api/auth/register','POST',{'email':'race@audit.test','password':'test-password-123'})
-            self.assertEqual(status,200,result)
-            verify.assert_not_called()
+        checking, switching = threading.Event(), threading.Event()
+        allowed = app.signup_allowed
+        def check_signup(email):
+            checking.set()
+            self.assertTrue(switching.wait(5))
+            return allowed(email)
+        def change_mode():
+            self.assertTrue(checking.wait(5))
+            with D.db() as c:
+                c.set_trace_callback(lambda statement: switching.set() if statement == 'BEGIN IMMEDIATE' else None)
+                c.execute('BEGIN IMMEDIATE')
+                c.execute("UPDATE settings SET value=? WHERE key='mode'", (D.dumps('live'),))
+        fresh = Client(self.client.base)
+        with ThreadPoolExecutor(1) as pool, patch.object(app, 'signup_allowed', side_effect=check_signup):
+            switch = pool.submit(change_mode)
+            status, result = fresh.req('/api/auth/register', 'POST', {'email': 'race@audit.test', 'password': 'test-password-123'})
+            self.assertEqual(status, 200, result)
+            switch.result(timeout=5)
         boot=fresh.req('/api/bootstrap')[1]
         self.assertFalse(boot['user']['live_access'])
+        self.assertEqual(fresh.req('/api/auth/register', 'POST', {'email': 'after@audit.test', 'password': 'test-password-123'})[0], 403)
         with self.assertRaisesRegex(ValueError,'验证'):
             jobs.submit(boot['user']['id'],boot['projects'][0]['id'],'search',{'platform':'tiktok','query':'coffee'})
 

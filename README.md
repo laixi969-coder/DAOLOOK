@@ -33,7 +33,7 @@
 - Docker 已安装光流依赖。直接运行源码时，在项目根目录执行 `python3.12 -m venv .venv-motion`，再执行 `.venv-motion/bin/python -m pip install -r requirements-motion.txt`。也可以通过 `DAOLOOK_MOTION_PYTHON` 指定已安装依赖的解释器。测量在本机执行，无需 API Key。
 - 超级管理员在「管理后台 → 模型平台」填写 Base URL 和 API Key。保存后自动读取模型目录，为视觉拆解、多图关键帧、有声视频、文本、封面和口播转写选择已识别的可用模型。方舟支持 Seedream 多图与 Seedance 全模态参考，使用账号已开通的模型。[方舟模型目录](https://console.volcengine.com/ark/region:cn-beijing/docs/models-api)
 - 分享链接解析使用「服务配置」里的 TikHub。无法转写时可手动提供口播。账户自带平台优先用于本人任务，作业模式和积分规则沿用工作空间配置。
-- 「出镜人物」可使用项目照片、新传照片、本人声音样本或方舟已认证的人像及声音素材 ID。真人使用方舟人像库时，视频请求引用认证素材并使用已确认分镜的空景、服装与动作描述。生成页可选择人物声音、模型配音或静音，也可选择发送原片的无声动作参考。[方舟真人素材说明](https://docs.volcengine.com/docs/ark/upload-real-person-portrait-assets)
+- 「出镜人物」可使用项目照片、新传照片、本人声音样本或方舟已认证的人像及声音素材 ID。使用方舟素材 ID 时，普通成员需在「我的模型平台」连接有权访问该素材的视频账号，管理员也可使用站点平台。真人使用方舟人像库时，视频请求引用认证素材并使用已确认分镜的空景、服装与动作描述。生成页可选择人物声音、模型配音或静音，也可选择发送原片的无声动作参考。[方舟真人素材说明](https://docs.volcengine.com/docs/ark/upload-real-person-portrait-assets)
 - 在人物选择页可以保留原片人物或换成项目人物，再选填服装商品图。商品图同时用于准备分镜、生成视频和导出分镜包。演示模式把输入图排成对照样张，真实模式根据商品图生成试穿分镜。[素材替换模式参考](https://github.com/dingtom336-gif/viral-video-replicator)
 - 点击成片页的「用这套分镜做新版本」可保留原片、逐镜分析、已审分镜及其素材，直接修改台词、时长、人物或衣服。创建版本不收取积分，继续生成按相应步骤计费。多版本功能由 Daolook 实现。[Hypit 工作流与授权范围](https://github.com/hypit-ai/hypit/blob/9b52efd476be3f68111fcb6addb149cf934d896b/LICENSE)
 - 原片、分镜和成片随作品保存在当前项目，可在复刻记录删除。任务失败退还本次用户积分；重试成片时复用已完成的分镜，并继续查询已获得编号的远端任务。作品的运行模式在导入时确定。

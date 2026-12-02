@@ -5,7 +5,7 @@ import json
 import re
 import urllib.parse
 
-from . import audit, model_catalog as catalog, secret_store
+from . import audit, model_catalog as catalog, resource_limits, secret_store
 from .db import db, dumps, now, uid
 
 MASK = '••••••••'
@@ -127,6 +127,7 @@ def operate(owner, actor, action, data):
     if action=='test':
         return {'ok':True,'count':len(models),'models':[m['id'] for m in models]}
     ident=ident or ('personal-' if owner else 'platform-')+uid()
+    serialized = dumps(models)
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
         current=record(c,owner,ident)
@@ -144,6 +145,9 @@ def operate(owner, actor, action, data):
                     break
             if not current and len(rows(c,owner))>=50:
                 raise ValueError('平台数量已达上限')
+        old_size = c.execute('SELECT length(CAST(models AS BLOB)) FROM platform_catalogs WHERE provider_id=?',
+                             (ident,)).fetchone()
+        resource_limits.check_storage(c, owner, len(serialized.encode()) - (old_size[0] if old_size else 0))
         secret=saved['api_key'] if reuse_secret else secret_store.write(key)
         name=str(data.get('name') or saved.get('name') or urllib.parse.urlsplit(base).hostname)[:120]
         enabled=(current or {}).get('enabled',1)
@@ -159,7 +163,7 @@ def operate(owner, actor, action, data):
                       'name=excluded.name,base_url=excluded.base_url,api_key=excluded.api_key',(ident,owner,name,base,secret,enabled))
         timestamp=now()
         c.execute('INSERT OR REPLACE INTO platform_catalogs VALUES (?,?,?,?)',
-                  (ident,signature({'base_url':base,'api_key':secret}),dumps(models),timestamp))
+                  (ident,signature({'base_url':base,'api_key':secret}),serialized,timestamp))
         audit.record(c,actor,'platform.'+action,ident,{'count':len(models)})
     if owner and previous and previous['api_key']!=secret:
         secret_store.forget_personal(previous['api_key'])

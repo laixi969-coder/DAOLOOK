@@ -1,6 +1,7 @@
 import base64
 import urllib.error
 import os, json, re, time, secrets, hashlib, hmac, csv, io, zipfile, html, urllib.parse, socket, threading, http.client, datetime
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -79,16 +80,19 @@ def signup_allowed(email):
     return not rule.get("whitelist") or email in rule.get("emails", []) or email == admin
 
 
-def new_user(email, password=None, role="user", demo=False, verified=False, bootstrap=False):
+def new_user(email, password=None, role="user", demo=False, verified=False, bootstrap=False, *, connection=None):
     ident = uid()
     project = uid()
+    digest = password_hash(password) if password else None
     welcome = 300 if demo else setting("signup").get("welcome_credits", 100)
-    with db() as c:
-        c.execute("BEGIN IMMEDIATE")
-        c.execute(
-            "INSERT INTO users VALUES (?,?,?,?,?)",
-            (ident, email, password_hash(password) if password else None, role, now()),
-        )
+    with (db() if connection is None else nullcontext(connection)) as c:
+        if not c.in_transaction:
+            c.execute("BEGIN IMMEDIATE")
+        if not c.execute(
+            "INSERT INTO users VALUES (?,?,?,?,?) ON CONFLICT(email) DO NOTHING",
+            (ident, email, digest, role, now()),
+        ).rowcount:
+            raise ValueError("该邮箱已注册，请直接登录")
         if welcome and not demo and role != 'admin' and setting('mode') == 'live':
             day=now()[:10]
             daily=c.execute('SELECT COALESCE(SUM(amount),0) FROM signup_grants WHERE created_at>=?',(day,)).fetchone()[0]
@@ -214,19 +218,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD" and status != 304:
             self.wfile.write(body)
 
-    def session(self, user, mfa_verified=False):
+    def session(self, c, user, mfa_verified=False):
         token = secrets.token_urlsafe(32)
-        with db() as c:
-            c.execute(
-                "INSERT INTO sessions(token,user_id,expires,mfa_verified,mfa_fingerprint) VALUES (?,?,?,?,?)",
-                (
-                    hashlib.sha256(token.encode()).hexdigest(),
-                    user,
-                    time.time() + 604800,
-                    int(mfa_verified),
-                    mfa.fingerprint() if mfa_verified else "",
-                ),
-            )
+        c.execute(
+            "INSERT INTO sessions(token,user_id,expires,mfa_verified,mfa_fingerprint) VALUES (?,?,?,?,?)",
+            (hashlib.sha256(token.encode()).hexdigest(), user, time.time() + 604800,
+             int(mfa_verified), mfa.fingerprint() if mfa_verified else ""),
+        )
         secure = "; Secure" if os.environ.get("DAOLOOK_SECURE_COOKIE") == "1" else ""
         return {
             "Set-Cookie": f"daolook_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800{secure}"
@@ -368,10 +366,13 @@ class Handler(BaseHTTPRequestHandler):
                 audit.event("health.database_unavailable",error_type=type(exc).__name__)
             return self.send({"ok":healthy,"name":"DAOLOOK","version":"1.1"},200 if healthy else 503)
         if path == "/api/auth/demo" and method == "POST":
-            if setting("mode") != "demo":
-                raise Error("演示入口已关闭", 403)
-            ident = new_user("demo-" + uid()[:12] + "@daolook.local", demo=True)
-            return self.send({"ok": True}, headers=self.session(ident))
+            with db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                if setting("mode") != "demo":
+                    raise Error("演示入口已关闭", 403)
+                ident = new_user("demo-" + uid()[:12] + "@daolook.local", demo=True, connection=c)
+                headers = self.session(c, ident)
+            return self.send({"ok": True}, headers=headers)
         if path in (
             "/api/auth/login",
             "/api/auth/register",
@@ -403,9 +404,14 @@ class Handler(BaseHTTPRequestHandler):
                 if purpose == "register" and not signup_allowed(email):
                     raise Error("该邮箱不在注册白名单内，请联系管理员开通", 403)
                 # 找回密码时不暴露邮箱是否注册：未注册也返回成功，但不发信。
-                if purpose == "reset" and not exists:
+                if purpose == "reset":
                     if not mailer.enabled():
                         raise Error("管理员尚未配置邮件服务，请联系管理员重置密码")
+                    if exists:
+                        try:
+                            mailer.issue(email, purpose)
+                        except mailer.DeliveryError:
+                            audit.event('mail.reset_delivery_failed', request_id=self.request_id)
                     return self.send({"ok": True})
                 mailer.issue(email, purpose)
                 return self.send({"ok": True})
@@ -413,8 +419,8 @@ class Handler(BaseHTTPRequestHandler):
                 password = str(data.get("password", ""))
                 if len(password) < 8:
                     raise Error("新密码至少 8 位")
-                mailer.verify(email, "reset", data.get("code"))
                 with db() as c:
+                    mailer.verify(email, "reset", data.get("code"), connection=c)
                     u = c.execute(
                         "SELECT id,role FROM users WHERE email=?", (email,)
                     ).fetchone()
@@ -425,9 +431,11 @@ class Handler(BaseHTTPRequestHandler):
                         (password_hash(password), u["id"]),
                     )
                     c.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],))
-                if u["role"] == "admin" and (mfa.configured() or setting("mode") == "live"):
+                    require_login = u["role"] == "admin" and (mfa.configured() or setting("mode") == "live")
+                    headers = {} if require_login else self.session(c, u["id"])
+                if require_login:
                     return self.send({"ok": True, "login_required": True})
-                return self.send({"ok": True}, headers=self.session(u["id"]))
+                return self.send({"ok": True}, headers=headers)
             password = str(data.get("password", ""))
             if (
                 not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
@@ -439,15 +447,17 @@ class Handler(BaseHTTPRequestHandler):
             if path.endswith("register"):
                 if u:
                     raise Error("该邮箱已注册，请直接登录")
-                if not signup_allowed(email):
-                    raise Error("该邮箱不在注册白名单内，请联系管理员开通", 403)
-                if setting('mode') == 'live' and not mailer.enabled():
-                    raise Error('真实服务注册需验证邮箱，请联系管理员配置邮件服务',403)
-                verified=False
-                if mailer.enabled():
-                    mailer.verify(email, "register", data.get("code"))
-                    verified=True
-                ident = new_user(email, password, verified=verified)
+                with db() as c:
+                    c.execute("BEGIN IMMEDIATE")
+                    if not signup_allowed(email):
+                        raise Error("该邮箱不在注册白名单内，请联系管理员开通", 403)
+                    verified = mailer.enabled()
+                    if setting('mode') == 'live' and not verified:
+                        raise Error('真实服务注册需验证邮箱，请联系管理员配置邮件服务', 403)
+                    if verified:
+                        mailer.verify(email, "register", data.get("code"), connection=c)
+                    ident = new_user(email, password, verified=verified, connection=c)
+                    headers = self.session(c, ident)
             else:
                 if (
                     not u
@@ -459,13 +469,18 @@ class Handler(BaseHTTPRequestHandler):
                 ):
                     raise Error("邮箱或密码不正确", 401)
                 ident = u["id"]
-                if u['role'] == 'admin' and (mfa.configured() or setting('mode') == 'live'):
-                    with db() as c:
-                        c.execute('BEGIN IMMEDIATE')
-                        if not mfa.verify(c, ident, data.get('totp', '')):
-                            raise Error('管理员动态验证码不正确或已使用', 401)
-                    return self.send({"ok": True}, headers=self.session(ident, mfa_verified=True))
-            return self.send({"ok": True}, headers=self.session(ident))
+                with db() as c:
+                    c.execute('BEGIN IMMEDIATE')
+                    # A reset may have committed while the password hash was being checked.
+                    current = c.execute('SELECT role FROM users WHERE id=? AND password=?',
+                                        (ident, u['password'])).fetchone()
+                    if not current:
+                        raise Error("邮箱或密码不正确", 401)
+                    require_mfa = current['role'] == 'admin' and (mfa.configured() or setting('mode') == 'live')
+                    if require_mfa and not mfa.verify(c, ident, data.get('totp', '')):
+                        raise Error('管理员动态验证码不正确或已使用', 401)
+                    headers = self.session(c, ident, mfa_verified=require_mfa)
+            return self.send({"ok": True}, headers=headers)
         if path == "/api/auth/logout" and method == "POST":
             token = SimpleCookie(self.headers.get("Cookie", "")).get("daolook_session")
             if token:
@@ -498,9 +513,8 @@ class Handler(BaseHTTPRequestHandler):
             RATE.check(("expensive-account", u["id"]), 30)
             RATE.check(("expensive-ip", self.remote_ip), 120)
         if path == "/api/auth/verify" and method == "POST":
-            mailer.verify(u['email'], 'verify', data.get('code'))
             with db() as c:
-                c.execute('BEGIN IMMEDIATE')
+                mailer.verify(u['email'], 'verify', data.get('code'), connection=c)
                 access.approve(c,u['id'],u['id'],'mailbox_verified',request_id=self.request_id)
             return self.send({'ok':True})
         if path == '/api/auth/logout-others' and method == 'POST':
@@ -672,6 +686,7 @@ class Handler(BaseHTTPRequestHandler):
                 c.execute('BEGIN IMMEDIATE')
                 row = c.execute('SELECT data FROM asset_trash WHERE id=? AND project_id=? AND deleted_at>=?', (restore_asset[1], project_id, cutoff)).fetchone()
                 if not row: raise Error('资料不存在或已超过保留期限', 404)
+                resource_limits.check_asset_capacity(c, u['id'])
                 saved = json.loads(row['data'])
                 a = saved['asset']
                 c.execute('INSERT INTO assets(id,project_id,name,kind,content,created_at) VALUES (?,?,?,?,?,?)', (a['id'],project_id,a['name'],a['kind'],a['content'],a['created_at']))
@@ -893,11 +908,7 @@ class Handler(BaseHTTPRequestHandler):
             question = None
             if not data.get("skip_question"):
                 with db() as c:
-                    rows = [
-                        dict(r)
-                        for r in c.execute("SELECT id,content FROM assets WHERE project_id=? AND kind!='图片'", (project_id,))
-                        if r["id"] in selected
-                    ]
+                    rows = jobs.selected_assets(c, project_id, selected, text_only=True)
                 question = intake.blocking_question(payload["goal"], rows, payload["temporary"])
             if question:
                 if data.get("answer") is None:
@@ -1003,11 +1014,7 @@ class Handler(BaseHTTPRequestHandler):
             question = None
             if brief["platform"] in ("xhs", "douyin") and not data.get("skip_question"):
                 with db() as c:
-                    rows = [
-                        dict(r)
-                        for r in c.execute("SELECT id,content FROM assets WHERE project_id=? AND kind!='图片'", (project_id,))
-                        if r["id"] in selected
-                    ]
+                    rows = jobs.selected_assets(c, project_id, selected, text_only=True)
                 question = intake.blocking_question(brief["goal"], rows, temporary)
             if question:
                 if data.get("answer") is None:
@@ -1107,8 +1114,7 @@ class Handler(BaseHTTPRequestHandler):
             with db() as c:
                 c.execute('BEGIN IMMEDIATE')
                 resource_limits.check_storage(c,u['id'],len(content.encode()))
-                if c.execute('SELECT COUNT(*) FROM assets a JOIN projects p ON p.id=a.project_id WHERE p.user_id=?',(u['id'],)).fetchone()[0]>=500:
-                    raise Error('账号最多保存 500 份资料，请先清理')
+                resource_limits.check_asset_capacity(c, u['id'])
                 c.execute(
                     "INSERT INTO assets VALUES (?,?,?,?,?,?)",
                     (
@@ -1793,11 +1799,11 @@ class Handler(BaseHTTPRequestHandler):
             ident = data.get("id") or uid()
             if ident == "default" or not re.fullmatch("[a-zA-Z0-9_-]{1,80}", ident) or ident.startswith('personal-'):
                 raise Error("供应商 ID 无效")
-            if not data.get("name") or not data.get("base_url", "").startswith(
-                "https://"
-            ):
-                raise Error("请输入供应商名称与 HTTPS 地址")
+            if not data.get("name"):
+                raise Error("请输入供应商名称")
+            adapters.public_https_url(data.get("base_url"))
             with db() as c:
+                c.execute("BEGIN IMMEDIATE")
                 old = c.execute(
                     "SELECT api_key,base_url FROM model_providers WHERE id=?", (ident,)
                 ).fetchone()
@@ -1907,7 +1913,7 @@ class Handler(BaseHTTPRequestHandler):
                         "port": value.get("port", 465),
                         "security": value.get("security", "ssl"),
                         "username": str(value.get("username", "")).strip(),
-                        "password": str(value.get("password", "")),
+                        "password": value.get("password", ""),
                         "sender": str(value.get("sender", "")).strip(),
                     }
                     if (
@@ -1918,8 +1924,6 @@ class Handler(BaseHTTPRequestHandler):
                         raise Error("邮件服务端口或加密方式无效")
                     if value["enabled"] and (not value["host"] or not value["sender"]):
                         raise Error("启用邮件服务需要填写 SMTP 地址和发件人")
-                    if value["password"] == "••••••••":
-                        value["password"] = setting("mail").get("password", "")
                 if key != "mode" and not isinstance(value, dict):
                     raise Error("配置项必须为 JSON 对象")
                 if key == "mode" and value not in ("demo", "live"):
@@ -1970,16 +1974,7 @@ class Handler(BaseHTTPRequestHandler):
                 ):
                     raise Error("排序权重需在 0–1 之间且总和大于 0")
                 if key in ("provider", "tikhub"):
-                    if not value.get("base_url", "").startswith("https://"):
-                        raise Error("服务地址必须使用 HTTPS")
-                    if str(value.get('api_key','')).startswith(secret_store.PREFIX):
-                        raise Error('API Key 格式无效')
-                    if value.get("api_key") == "••••••••":
-                        with db() as c:
-                            previous=json.loads(c.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone()[0])
-                        if value['base_url'].rstrip('/')!=previous['base_url'].rstrip('/'):
-                            raise Error('更换服务地址时需要重新填写 API Key')
-                        value["api_key"] = previous['api_key']
+                    adapters.public_https_url(value.get("base_url", ""))
                 if key == "tikhub":
                     if 'endpoints' not in value:
                         value['endpoints']=setting('tikhub').get('endpoints',ENDPOINTS)
@@ -1987,17 +1982,41 @@ class Handler(BaseHTTPRequestHandler):
                         raise Error("数据源端点映射必须为 JSON 对象")
                     for endpoint in value["endpoints"].values():
                         if isinstance(endpoint, str):
+                            adapters.tikhub_url(value["base_url"], endpoint)
                             continue
                         if (
                             not isinstance(endpoint, dict)
-                            or not endpoint.get("path", "").startswith("/api/")
+                            or not isinstance(endpoint.get("path"), str)
+                            or not endpoint["path"].startswith("/api/")
                             or endpoint.get("method", "GET") not in ("GET", "POST")
                             or not isinstance(endpoint.get("params", {}), dict)
                         ):
                             raise Error("端点需要有效的 path、method 与 params")
-                changes[key] = secret_store.pack(key,value) if key in ("provider","tikhub","mail") else value
+                        adapters.tikhub_url(value["base_url"], endpoint["path"])
+                changes[key] = value
             with db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                for key in changes.keys() & {"provider", "tikhub", "mail"}:
+                    value = changes[key]
+                    field = "password" if key == "mail" else "api_key"
+                    credential = value.get(field, "")
+                    if not isinstance(credential, str) or credential.startswith(secret_store.PREFIX):
+                        raise Error("服务凭证格式无效")
+                    if credential != model_platforms.MASK:
+                        continue
+                    previous = json.loads(c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()[0])
+                    if key == "mail":
+                        if previous.get(field) and (
+                            previous.get("host", "").lower() != value["host"].lower()
+                            or any(previous.get(k) != value[k] for k in ("port", "security", "username"))
+                        ):
+                            raise Error("更换 SMTP 地址、端口、加密方式或用户名时需要重新填写邮件密码")
+                    elif previous["base_url"].rstrip("/") != value["base_url"].rstrip("/"):
+                        raise Error("更换服务地址时需要重新填写 API Key")
+                    value[field] = previous.get(field, "")
                 for key, value in changes.items():
+                    if key in ("provider", "tikhub", "mail"):
+                        value = secret_store.pack(key, value)
                     c.execute(
                         "UPDATE settings SET value=? WHERE key=?", (dumps(value), key)
                     )
@@ -2024,6 +2043,8 @@ class Handler(BaseHTTPRequestHandler):
                 ).rowcount:
                     raise Error("用户不存在")
                 c.execute("DELETE FROM sessions WHERE user_id=?", (data.get("user_id"),))
+                c.execute("DELETE FROM email_codes WHERE purpose='reset' AND email=(SELECT email FROM users WHERE id=?)",
+                          (data.get("user_id"),))
                 self.audit(c,u["id"],"user.password_reset",data.get("user_id"))
             return self.send({"ok": True})
         if path == "/api/admin/grant" and method == "POST":
@@ -2069,7 +2090,8 @@ class Handler(BaseHTTPRequestHandler):
                     key=cfg.get('api_key')
                 if not isinstance(key,str) or not key or key.startswith(secret_store.PREFIX):raise Error('请填写 TikHub API Key')
                 try:
-                    result=adapters.request_json(base+'/api/v1/tikhub/user/get_user_info',key,timeout=15)
+                    url = adapters.tikhub_url(base, '/api/v1/tikhub/user/get_user_info')
+                    result=adapters.request_json(url,key,timeout=15)
                 except urllib.error.HTTPError as ex:
                     raise Error(f'TikHub 凭据测试返回 HTTP {ex.code}') from None
                 if not isinstance(result,dict) or result.get('code')!=200:raise Error('TikHub 未确认账号凭据')
