@@ -85,9 +85,15 @@ function rmSourceMotion(shot) {
   const m=shot.source_motion;
   return m ? `<p>特征位移幅度 ${rmMotionValue(m)} · ${timeMark(m.start)}–${timeMark(m.end)} 秒${m.requestedWindow?"（连续跟踪片段）":""}</p>` : "";
 }
+function remakeStyle(work) {
+  const fields = Object.entries(work.visual_style || {}).filter(([,value]) => value);
+  if (!fields.length) return "";
+  return `<details class="rm-more"><summary>全片视觉风格</summary><dl>${fields.map(([label,value]) =>
+    `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl></details>`;
+}
 function remakeAnalysis(w) {
   return `<section class="panel rm-panel"><h2>原片怎么拍</h2><p class="rm-summary">${esc(w.summary)}</p><ol class="rm-shots">${w.shots.map((shot,i)=>`<li><button data-action="rm-seek" data-time="${Number(shot.at)}" aria-label="播放原片第 ${i+1} 镜"><img src="${esc(remakeURL(w.id,"/media/frame-"+i))}" alt=""><span>${timeMark(shot.start)}–${timeMark(shot.end)} 秒</span></button><div><h3>${esc(shot.title)}</h3><p>${esc(shot.purpose)}</p><details><summary>镜头与动作</summary><p>${esc(shot.camera)}。${esc(shot.action)}</p><p>${esc(shot.scene)}</p>${rmSourceMotion(shot)}</details></div></li>`).join("")}</ol>
-    <details class="rm-more"><summary>口播依据 · ${esc(w.transcript_source)}</summary><p>${esc(w.transcript || "本次按画面拆解。")}</p></details>
+    ${remakeStyle(w)}<details class="rm-more"><summary>口播依据 · ${esc(w.transcript_source)}</summary><p>${esc(w.transcript || "本次按画面拆解。")}</p></details>
     ${button("选择出镜人物","rm-choose","primary","user")}</section>`;
 }
 function remakeActors(s,w) {
@@ -122,7 +128,7 @@ function remakeBoard(s,w) {
       <label class="field"><span>台词</span><textarea id="rm-dialogue" maxlength="500" rows="2">${esc(shot.dialogue)}</textarea></label>
       <label class="field"><span>本镜时长（4–15 秒）</span><input id="rm-seconds" type="number" min="4" max="15" value="${shot.seconds}"></label>
       ${button("保存分镜","rm-save","secondary small","check")}</details>
-    <div class="rm-generate"><label class="field"><span>成片声音</span><select id="rm-sound">${(demo?[["silent","演示样片 · 静音"]]:[...(w.has_voice?[["actor","所选人物的声音"]]:[]),["native","模型配音"],["silent","静音"]]).map(([v,l])=>`<option value="${v}" ${sound===v?"selected":""}>${l}</option>`).join("")}</select></label>
+    ${remakeStyle(w)}<div class="rm-generate"><label class="field"><span>成片声音</span><select id="rm-sound">${(demo?[["silent","演示样片 · 静音"]]:[...(w.has_voice?[["actor","所选人物的声音"]]:[]),["native","模型配音"],["silent","静音"]]).map(([v,l])=>`<option value="${v}" ${sound===v?"selected":""}>${l}</option>`).join("")}</select></label>
     ${demo?"":`<label class="check-row"><input id="rm-motion" type="checkbox" ${s.motion?"checked":""}>同时发送原片无声动作片段</label>${infoTip("动作参考说明","默认按已拆解的动作和分镜图生成。勾选后向视频模型发送本镜无声音轨的画面。方舟对含真人的参考视频有素材权限要求。")}`}
     <p class="hint" id="rm-runtime">${seconds} 秒 · 9:16 · ${shots.length} 镜</p><div class="actions">${button((demo?"生成分镜样片":"确认并生成成片")+" · "+remakeCost("render")+" 积分","rm-render","primary","video")}${button("下载分镜包","rm-pack","secondary","download")}</div></div></section>`;
 }

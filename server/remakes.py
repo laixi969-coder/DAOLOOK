@@ -326,6 +326,12 @@ def sample_shots(edges, sample):
     lines = ('同一件外套，你会怎么搭？', '换个颜色，再看整体轮廓。', '拉近一点，看领口和衣摆。', '把镜头拉远，两种搭法都看清了。')
     return {'summary': '同一布景依次展示造型、颜色与局部细节，最后回到全身对照。' if sample else
             '已从上传原片提取实际画面，以下是演示用的分镜草稿。',
+            'visual_style': {
+                '媒介': '平面插画，以整块颜色塑形。', '配色': '背景用低饱和米灰色，深色集中于画面中央。',
+                '光线': '整体明暗过渡少，底部有一小块椭圆投影。', '构图': '竖幅，主体居中，两侧保留背景空间。',
+                '材质与形状': '轮廓简化，色块边缘清楚，内部纹理少。', '排版': None,
+                '复用要点': '维持平涂色块和低饱和背景，使中央轮廓清晰。',
+            } if sample else dict.fromkeys(models.STYLE_FIELDS),
             'shots': [
                 {'title': titles[i] if sample else f'分镜 {i+1}', 'keyframe': 1,
                  'purpose': ('建立对照，给观众一个观察重点' if sample else '核对本段画面再决定拍法'),
@@ -385,7 +391,8 @@ def analyze(task, data, folder, demo):
         files[f'motion-{i}'] = media.motion_clip(folder, source, start, end)
         shots.append({**{key: shot[key] for key in models.SHOT_FIELDS}, 'seconds': shot['seconds'],
                       'start': start, 'end': end, 'at': at, 'source_motion': movement[i]})
-    data.update(duration=duration, summary=plan['summary'], shots=shots, transcript=transcript, transcript_source=basis)
+    data.update(duration=duration, summary=plan['summary'], visual_style=plan['visual_style'],
+                shots=shots, transcript=transcript, transcript_source=basis)
     return title, model, files
 
 
@@ -425,7 +432,7 @@ def board(task, data, folder, actor, demo, payload):
                 prompt += f'服装完全以图{len(refs)}的商品为准，保持其廓形、颜色、纹理和细节，服装替换优先于镜头描述中的原衣着。'
             else:
                 prompt += '沿用图1中的服装。'
-            result, model = models.keyframe(refs, prompt+'去掉贴纸与文字。\n'+models.visual_prompt(shot))
+            result, model = models.keyframe(refs, prompt+'去掉贴纸与文字。\n'+models.visual_prompt(shot, data.get('visual_style')))
             raw = media.photo(folder, result, 'board')
             shot_models = [model]
             prepared = {'board': raw}
@@ -462,11 +469,14 @@ def checkpoint(task, index, signature, handle=None, clip=None):
 
 def render_movie(task, data, folder, actor, sound, demo, use_motion):
     clips, used = [], set()
+    style = data.get('visual_style')
     garment = blob(task['work'],'garment') if data.get('garment_asset_id') else None
     wardrobe_hash = hashlib.sha256(garment).hexdigest() if garment else None
     for i, shot in enumerate(data['shots']):
         progress(task, f'正在生成第 {i+1} / {len(data["shots"])} 镜', i, len(data['shots']))
         inputs = [shot, actor['id'], sound, use_motion]
+        if style and any(style.values()):
+            inputs.append(style)
         if wardrobe_hash:
             inputs.append(wardrobe_hash)
         sig = hashlib.sha256(dumps(inputs).encode()).hexdigest()
@@ -483,7 +493,7 @@ def render_movie(task, data, folder, actor, sound, demo, use_motion):
                 if not handle:
                     plate = blob(task['work'], f'plate-{i}') if actor['portrait_uri'] else None
                     motion = blob(task['work'], f'motion-{i}') if use_motion else None
-                    content = models.video_content(shot, frame, actor, sound, plate, motion, garment)
+                    content = models.video_content(shot, frame, actor, sound, plate, motion, garment, style=style)
                     handle = models.start_video(content, shot['seconds'], sound)
                     checkpoint(task, i, sig, handle)
                 try:

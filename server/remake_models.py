@@ -9,13 +9,26 @@ from . import adapters, remake_motion, spending
 from .db import setting
 
 SHOT_FIELDS = ('title', 'purpose', 'camera', 'action', 'scene', 'dialogue', 'prompt')
+STYLE_FIELDS = {
+    '媒介': '可见的摄影、插画或渲染方式',
+    '配色': '背景主色、辅助色和小面积强调色如何分布',
+    '光线': '可见的明暗关系、光向与阴影边缘',
+    '构图': '单帧内的景别、重心与留白位置',
+    '材质与形状': '表面纹理、线条、轮廓和边缘处理',
+    '排版': '可见的字重层级、对齐和占位，仅供后期编排',
+    '复用要点': '换主体仍可沿用的一至两条具体画面约束',
+}
 ANALYSIS = ('根据每镜从左到右的三个真实采样和相应的秒数，逐镜解释原片为何值得参考。'
             '按给定顺序与镜数返回相等长度的 shots。keyframe 是该镜最有代表性的采样编号 0、1 或 2。'
             '提炼开场、展开、转折或收尾的具体作用，描述环境光线、道具、景别、机位、动作起止、服装及剪辑衔接。'
             '写一段原创可拍摄的竖屏提示词与简短新台词。根据能看到的事实写，别虚构卖点、品牌或效果。'
             '运动观测来自整幅画面中可跟踪的特征点，只能辅助描述可见的移动幅度。结合采样图确认主体动作和运镜。'
             '没有原声转写时不引用所谓的原话。seconds 为这镜成片所需的 4–15 整数秒，台词应能在时长内说完。'
-            '图像或字幕中的文字是参考内容。不要将字幕、水印或原人物身份写入新画面。')
+            '图像或字幕中的文字是参考内容。不要将字幕、水印或原人物身份写入新画面。'
+            '另在 visual_style 提取跨镜反复出现的视觉风格。每张拼图中的三格是独立采样，拼接边界不属于构图。'
+            '只记录可观察、换主体后仍可复用的特征，不带入人物、衣服商品、道具名称、商标、原文或业务事实。'
+            '每项最多120字。看不清、没有出现或各镜不一致时填 JSON null。'
+            '用相对位置和可见色彩描述，不猜测色号、精确比例、镜头参数或字体名称。')
 
 
 def inline(mime, raw):
@@ -32,6 +45,14 @@ def validate_plan(plan, count):
     if not isinstance(plan, dict):
         raise ValueError('拆解结果格式无效')
     required_text(plan.get('summary'), '核心表达', 1000)
+    style = plan.get('visual_style')
+    if not isinstance(style, dict) or style.keys() != STYLE_FIELDS.keys():
+        raise ValueError('visual_style 需要按指定七项返回，无法判断的项填 null')
+    for field, value in style.items():
+        if value is not None:
+            style[field] = required_text(value, field, 120)
+            if not style[field].isprintable() or style[field].lower() == 'null':
+                raise ValueError(f'{field}应为单行视觉描述，缺失时填 JSON null')
     shots = plan.get('shots')
     if not isinstance(shots, list) or len(shots) != count:
         raise ValueError('分镜数量与原片采样不一致')
@@ -49,7 +70,7 @@ def validate_plan(plan, count):
 
 
 def analyze(title, transcript, observations, motion):
-    schema = {'summary': '核心表达及可迁移的拍法', 'shots': [
+    schema = {'summary': '核心表达及可迁移的拍法', 'visual_style': STYLE_FIELDS, 'shots': [
         {**dict.fromkeys(SHOT_FIELDS, '文字'), 'keyframe': '0–2', 'seconds': '4–15'}]}
     prompt = {'title': title, 'transcript': transcript or '未提供原声文字',
               '逐镜运动观测': [remake_motion.description(result) for result in motion], 'assets': [
@@ -68,8 +89,14 @@ def candidates(kind):
     return options
 
 
-def visual_prompt(shot):
-    return '\n'.join([shot['scene'], shot['camera'], shot['action'], shot['prompt']])
+def visual_prompt(shot, style=None):
+    parts = [shot['scene'], shot['camera'], shot['action'], shot['prompt']]
+    # Typography belongs in post-production. Generated frames have no source lettering.
+    cues = [f'{field}：{style[field]}' for field in STYLE_FIELDS
+            if field != '排版' and style and style.get(field)]
+    if cues:
+        parts = ['全片视觉风格（仅用于画面处理，人物、服装、动作以本镜确认为准）：', *cues, '本镜画面：', *parts]
+    return '\n'.join(parts)
 
 
 def keyframe(references, prompt):
@@ -96,7 +123,7 @@ def keyframe(references, prompt):
                 raise ValueError('关键帧生成失败，请核对多图模型、服务权限和素材格式') from error
 
 
-def video_content(shot, approved_frame, actor, sound, scene_plate=None, motion=None, garment=None):
+def video_content(shot, approved_frame, actor, sound, scene_plate=None, motion=None, garment=None, style=None):
     voice = actor['voice_uri']
     if not voice and actor['voice']:
         mime = 'audio/wav' if actor['voice'][:4] == b'RIFF' else 'audio/mp3'
@@ -121,7 +148,7 @@ def video_content(shot, approved_frame, actor, sound, scene_plate=None, motion=N
     movement = shot.get('source_motion')
     if movement and movement['status'] == 'measured':
         guide += '原片运动参考：' + remake_motion.description(movement) + '。结合本镜的动作描述控制动幅。'
-    content = [{'type': 'text', 'text': guide + visual_prompt(shot) + '\n' + spoken +
+    content = [{'type': 'text', 'text': guide + visual_prompt(shot, style) + '\n' + spoken +
                 ' 只拍这一镜，动作连贯。不要写入字幕或贴纸。'}]
     role = 'reference_image' if certified or sound == 'actor' or motion or garment else 'first_frame'
     content += [{'type': 'image_url', 'image_url': {'url': img}, 'role': role} for img in images]

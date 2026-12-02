@@ -1263,8 +1263,9 @@ async function coverStudio(id, saved) {
   if(key!==workspaceKey() || request!==workspaceRequestSequence)return;
   S.coverId = id;
   S.coverBrief = structuredClone(saved || plan.brief);
+  S.coverPaletteSample = null;
   const b = S.coverBrief;
-  const photos = S.workspace.assets.filter((a) => a.kind === "图片");
+  const photos = plan.photos || S.workspace.assets.filter((a) => a.kind === "图片");
   modal(
     "封面工作台",
     `<p class="subtext">免费预览 · 保存 ${S.boot.rules.cover} 积分</p>
@@ -1287,7 +1288,10 @@ async function coverStudio(id, saved) {
     )
     .join("")}</select></label></div>
   <label class="field"><span>直接上传产品图 / 个人 IP 图</span><input type="file" id="cover-photo-file" accept="image/png,image/jpeg,image/webp"><small>上传后保存到项目并用于当前封面，每张最多 2 MB。</small></label>
-  <p class="muted">图片保持原貌，只做版式裁切；文字与照片分开排版。真人方向请使用本人或已获授权的照片，当前不自动抠图。</p>
+  <details class="field" ${b.reference_colors?.length ? "open" : ""}><summary>参考图配色</summary>
+    <label class="field"><span>取色来源</span><select id="cover-palette-source"><option value="">模板默认配色</option>${b.reference_colors?.length ? '<option value="saved" selected>已保存的封面配色</option>' : ""}${photos.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>上传配色参考图到项目 <small>最多 2 MB</small></span><input type="file" id="cover-palette-file" accept="image/png,image/jpeg,image/webp"></label>
+  </details>
   </div><div class="cover-preview-pane"><div class="cover-preview-label"><span>实时预览</span><button class="text-btn" data-action="cover-thumbnail">查看信息流缩略图</button></div><div id="cover-preview" aria-live="polite">正在排版…</div><div id="cover-validation" aria-live="polite"></div>
   ${button("保存新封面", "generate-cover", "primary full", "image", "disabled")}<p class="muted">不覆盖已有版本。所有中文直接排版，无需图像模型。</p></div></div>`,
     true,
@@ -1295,8 +1299,8 @@ async function coverStudio(id, saved) {
   $(".dialog").classList.add("cover-dialog");
   await previewCover();
 }
-function readCoverBrief() {
-  return {
+async function readCoverBrief() {
+  const brief = {
     ...S.coverBrief,
     title: $("#cover-title").value,
     subtitle: $("#cover-subtitle").value,
@@ -1307,36 +1311,50 @@ function readCoverBrief() {
     asset_id: $("#cover-asset").value,
     crop: $("#cover-crop").value,
   };
+  const source = $("#cover-palette-source").value;
+  if (!source || source === "saved") {
+    brief.reference_colors = source ? S.coverBrief.reference_colors : [];
+    return brief;
+  }
+  if (S.coverPaletteSample?.id !== source) {
+    const url = "/api/media/assets/" + encodeURIComponent(source) + "?project_id=" + encodeURIComponent(S.project);
+    S.coverPaletteSample = {id: source, colors: CoverPalette.fromImage(url)};
+  }
+  const sample = S.coverPaletteSample;
+  try { brief.reference_colors = await sample.colors; }
+  catch (error) {
+    if (S.coverPaletteSample === sample) S.coverPaletteSample = null;
+    throw error;
+  }
+  return brief;
 }
 let coverPreviewSequence = 0,
   coverPreviewTimer;
 async function previewCover() {
   if (!$("#cover-preview")) return;
   const seq = ++coverPreviewSequence;
-  const brief = readCoverBrief();
   const creation = S.coverId;
+  const workspace = workspaceKey();
   const save = $('[data-action="generate-cover"]');
+  const current = () => save.isConnected && seq === coverPreviewSequence && S.coverId === creation && workspaceKey() === workspace;
   save.disabled = true;
   try {
+    const brief = await readCoverBrief();
+    if (!current()) return;
     const p = await post(
       "/api/cover/preview",
       body({ creation_id: creation, brief }),
     );
-    if (
-      seq !== coverPreviewSequence ||
-      !$("#cover-preview") ||
-      S.coverId !== creation
-    )
-      return;
+    if (!current()) return;
     $("#cover-preview").innerHTML =
       `<img src="${esc(p.url)}" alt="封面预览：${esc(brief.title)}">`;
     $("#cover-validation").innerHTML =
       `<p class="cover-checks">${p.validation.checks.map(esc).join(" · ")}</p>${p.validation.warnings.map((w) => `<p class="muted">${esc(w)}</p>`).join("")}${p.demo ? '<p class="notice">当前使用演示稿件，请替换为真实内容后发布。</p>' : ""}`;
     save.disabled = !p.validation.ready;
   } catch (e) {
-    if (seq === coverPreviewSequence && $("#cover-validation")) {
+    if (current()) {
       $("#cover-preview").innerHTML =
-        '<div class="cover-invalid">调整文案后将重新预览</div>';
+        '<div class="cover-invalid">请调整后重新预览</div>';
       $("#cover-validation").innerHTML =
         `<p class="inline-error">${esc(e.message)}</p>`;
     }
@@ -2080,9 +2098,12 @@ const actions = {
     if (S.imageUploading) throw new Error("图片正在上传，请完成后再保存");
     el.disabled = true;
     try {
+      const workspace = workspaceKey(), creation = S.coverId, seq = coverPreviewSequence;
+      const brief = await readCoverBrief();
+      if (!el.isConnected || workspace !== workspaceKey() || creation !== S.coverId || seq !== coverPreviewSequence) return;
       const r = await post(
         "/api/cover",
-        body({ creation_id: S.coverId, brief: readCoverBrief() }),
+        body({ creation_id: creation, brief }),
       );
       close();
       toast("封面生成中…");
@@ -2611,7 +2632,8 @@ async function uploadProjectPhotos(input) {
     if (f.size > 2 * 1024 * 1024) throw new Error("每张图片最大 2 MB");
   }
   const isOriginal = input.id === "original-photo-file";
-  const isCover = input.id === "cover-photo-file",
+  const forPalette = input.id === "cover-palette-file";
+  const isCover = input.id === "cover-photo-file" || forPalette,
     project = S.project;
   const creation = S.coverId;
   if (!isCover && !isOriginal) {
@@ -2652,14 +2674,13 @@ async function uploadProjectPhotos(input) {
     input.value = "";
     if (project === S.project && submitted.length) {
       S.workspace.assets.push(...submitted);
-      if (isCover && $("#cover-asset") && S.coverId === creation) {
+      if (isCover && input.isConnected && S.coverId === creation) {
         for (const a of submitted) {
-          const option = document.createElement("option");
-          option.value = a.id;
-          option.textContent = a.name;
-          $("#cover-asset").append(option);
+          for (const select of [$("#cover-asset"), $("#cover-palette-source")]) {
+            select.append(new Option(a.name, a.id));
+          }
         }
-        $("#cover-asset").value = submitted.at(-1).id;
+        $(forPalette ? "#cover-palette-source" : "#cover-asset").value = submitted.at(-1).id;
         await previewCover();
       } else if (isOriginal) {
         S.original.assets.push(...submitted.map((a) => a.id));
@@ -2670,7 +2691,7 @@ async function uploadProjectPhotos(input) {
         render();
       }
       toast(
-        `已保存 ${submitted.length} 张图片到项目${isCover ? "并用于封面" : "，已选入本次创作"}`,
+        forPalette ? "配色参考图已保存到项目" : `已保存 ${submitted.length} 张图片到项目${isCover ? "并用于封面" : "，已选入本次创作"}`,
       );
     }
   }
@@ -2701,7 +2722,7 @@ document.addEventListener("change", async (e) => {
     }
     if (e.target.dataset.action === "check-item")
       return await actions["check-item"](e.target);
-    if (["creation-photo-file", "cover-photo-file", "original-photo-file"].includes(e.target.id))
+    if (["creation-photo-file", "cover-photo-file", "cover-palette-file", "original-photo-file"].includes(e.target.id))
       return await uploadProjectPhotos(e.target);
     if (e.target.id === "source-kind-filter") {
       S.sourceKind = e.target.value;

@@ -41,6 +41,11 @@ def build(row, data, materials):
                   f'出镜人物为 {md(actor)}。制作方式为{production}，成片声音为{sound}。',
                   '构图与用色参见 [DESIGN.md](DESIGN.md)。逐镜测量见 [运动记录](motion-evidence.json)。']
         design = [f'# {md(title)} · 视觉设定', '', f'竖屏 9:16，交付尺寸 720 × 1280。出镜人物为 {md(actor)}。']
+        style = data.get('visual_style')
+        if style and any(style.values()):
+            add('style.json', 'design', json_bytes(style))
+            design.extend(['', '## 全片视觉风格', '', '[复用这份风格记录](style.json)', ''])
+            design.extend(f'- {field}　{md(style[field])}' for field in remake_models.STYLE_FIELDS if style.get(field))
         garment = data.get('garment_name') if materials.get('garment') else None
         if garment:
             add('wardrobe/garment.jpg', 'asset', materials['garment'])
@@ -55,7 +60,7 @@ def build(row, data, materials):
             end, prefix = at + shot['seconds'], f'shot-{i+1:02d}'
             heading = f'{i+1:02d}  {at}–{end}s  {shot["title"]}'
             source_range = f'原片 {shot["start"]:g}–{shot["end"]:g} 秒，取帧 {shot["at"]:g} 秒'
-            text.extend(['', heading, source_range, remake_models.visual_prompt(shot), '台词  ' + shot['dialogue']])
+            text.extend(['', heading, source_range, remake_models.visual_prompt(shot, style), '台词  ' + shot['dialogue']])
             links = []
             for slot, ext, role, label in (('frame', 'jpg', 'reference', '原片关键帧'),
                                            ('board', 'jpg', 'asset', '人物分镜图'), ('motion', 'mp4', 'reference', '无声动作参考')):

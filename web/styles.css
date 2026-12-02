@@ -2551,6 +2551,9 @@ tr:last-child td {
 .rm-panel summary,.rm-more summary { cursor:pointer; color:var(--green); }
 .rm-shots p,.rm-more p { margin:6px 0; line-height:1.6; }
 .rm-more { margin:12px 0 16px; }
+.rm-more dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 14px; margin:12px 0; }
+.rm-more dt { font-weight:600; }
+.rm-more dd { margin:0; }
 .rm-more .field { margin:10px 0; }
 .rm-actors { border:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:10px; margin:14px 0; }
 .rm-actor { cursor:pointer; }

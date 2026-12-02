@@ -5,7 +5,7 @@ import unittest
 import zipfile
 
 from tests import test_rewrite as fixture
-from server import db as D, publish_pack
+from server import db as D, jobs, publish_pack
 
 
 class PublishPackTests(unittest.TestCase):
@@ -62,6 +62,24 @@ class PublishPackTests(unittest.TestCase):
         with D.db() as c:
             c.execute("UPDATE source_contents SET platform='douyin' WHERE id=?", ("a"*32,))
         self.assertEqual(self.get()[0], 400)
+
+    def test_latest_saved_colors_reach_every_page_and_invalidate_a_stale_export(self):
+        self.post(self.route + "/ready", {"revision": 0})
+        previous = self.get()[1]
+        colors = ["#fff0db", "#152839", "#963d48"]
+        status, task = self.post("/api/cover", {"creation_id": "b"*32, "brief": {
+            "title": "另一个封面标题", "reference_colors": colors}})
+        self.assertEqual(status, 202, task)
+        jobs.run(task["task_ids"][0])
+        self.assertEqual(self.get("&check=" + previous["state"])[0], 409)
+        pack = self.get()[1]
+        for page in pack["pages"]:
+            self.assertIn(colors[0], page["svg"])
+            self.assertIn(colors[1], page["svg"])
+            self.assertIn(colors[2], page["svg"])
+            self.assertNotIn("另一个封面标题", page["svg"])
+        self.assertEqual(pack["copy"]["body"], self.content["body"])
+        self.assertEqual(self.get("&check=" + pack["state"])[1], {"ok": True})
 
     def test_single_paragraph_drafts_keep_restrictions_and_never_export_empty_pages(self):
         for body in ("挂耳咖啡199元。仅限到店会员。温水冲开即可。",

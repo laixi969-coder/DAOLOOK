@@ -44,4 +44,11 @@ store.clearUser('alice');
 assert.equal(store.read('alice:project-a:draft'),null);
 assert.notEqual(store.read('bob:project-a:draft'),null);
 assert.equal(tools.createEditStore({setItem(){throw Error('full')}}).save('x',0,changes),false);
-console.log('Creation workflow: batch scope, selection diversity, full retention, copy, edit recovery and isolation passed');
+const {swatches} = require('../web/cover-palette.js');
+const sample = [[248, 245, 233, 255], [248, 245, 233, 255], [250, 246, 234, 255],
+  [26, 28, 30, 255], [180, 25, 55, 255], [0, 255, 0, 0]];
+assert.deepEqual(swatches(sample.flat()), ['#f9f5e9', '#1a1c1e', '#b41937']);
+assert.throws(() => swatches([255,255,255,0]), /全透明/);
+const grays = [245, 195, 145, 95, 45].flatMap(v => Array(50).fill([v,v,v,255]).flat());
+assert.ok(swatches([...grays, 190,24,30,255]).includes('#be181e'));
+console.log('Creation workflow and reference color sampling passed');

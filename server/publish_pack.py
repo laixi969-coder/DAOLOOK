@@ -11,9 +11,11 @@ from . import covers, draft_sources, editing
 PHOTO_MARKER = "daolook-pack-photo"
 
 
-def inner_svg(text, index):
+def inner_svg(text, index, palette=None):
     backgrounds = ("#f4efdf", "#253e37")
     foregrounds = ("#282b24", "#fff8e8")
+    if palette:
+        backgrounds, foregrounds = palette[:2], (palette[1], palette[0])
     bg, fg = backgrounds[index % 2], foregrounds[index % 2]
     lines = covers.wrap(text, 23)
     font_size = 40
@@ -31,9 +33,10 @@ def inner_svg(text, index):
     text_y = (photo_top + photo_height + 58 if index % 2 == 0 else 110)
     words = "".join(f'<text x="76" y="{text_y + i * line_height}">{html.escape(line)}</text>'
                     for i, line in enumerate(lines))
+    accent = f'<rect x="66" y="46" width="72" height="5" fill="{palette[2]}"/>' if palette else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
             f'width="1080" height="1440" viewBox="0 0 1080 1440"><rect width="1080" height="1440" fill="{bg}"/>'
-            f'<image x="66" y="{photo_top}" width="948" height="{photo_height}" preserveAspectRatio="xMidYMid slice" '
+            f'{accent}<image x="66" y="{photo_top}" width="948" height="{photo_height}" preserveAspectRatio="xMidYMid slice" '
             f'xlink:href="{PHOTO_MARKER}"/><g fill="{fg}" font-family="PingFang SC,Microsoft YaHei,sans-serif" '
             f'font-size="{font_size}" font-weight="600">{words}</g></svg>')
 
@@ -113,17 +116,19 @@ def info_pages(data):
     return []
 
 
-def layouts(data, pages):
+def layouts(data, pages, reference_colors=None):
+    colors = reference_colors or []
+    palette = covers.reference_palette(colors)
     title = (data.get("cover_text") or "").strip() or (data.get("title") or "").strip()
     if not title:
         raise editing.EditError("请补充封面文字或标题并确认新版")
     if len(title) <= 36 and len(covers.wrap(title, 10)) <= 4 and title.strip():
-        prepared = covers.prepare(data, {"title": title, "style": "brand"}, [])
+        prepared = covers.prepare(data, {"title": title, "style": "brand", "reference_colors": colors}, [])
         rendered = covers.render({**prepared, "photo": PHOTO_MARKER})
         cover = base64.b64decode(rendered["url"].partition(",")[2]).decode()
     else:
-        cover = inner_svg(title, 0)
-    return [cover, inner_svg(pages[0], 0), inner_svg(pages[1], 1)]
+        cover = inner_svg(title, 0, palette)
+    return [cover, inner_svg(pages[0], 0, palette), inner_svg(pages[1], 1, palette)]
 
 
 def manifest(c, project, ident, revision, photo, expected):
@@ -160,13 +165,17 @@ def manifest(c, project, ident, revision, photo, expected):
             raise editing.EditError("项目照片已变更，请重新预览", 409)
         # Reuse the same size, format and signature validation as the cover studio.
         images[aid] = covers.prepare({"title": "照片"}, {"asset_id": aid}, [asset])["photo"]
-    state = hashlib.sha256(json.dumps([project, ident, revision, digest, row["data"], list(images.items())],
+    latest = c.execute("SELECT json_extract(data,'$.brief.reference_colors') FROM generated_images "
+                       "WHERE project_id=? AND creation_id=? ORDER BY created_at DESC,id DESC LIMIT 1",
+                       (project, ident)).fetchone()
+    colors = covers.checked_colors(json.loads(latest[0])) if latest and latest[0] else []
+    state = hashlib.sha256(json.dumps([project, ident, revision, digest, row["data"], list(images.items()), colors],
                                       ensure_ascii=False).encode()).hexdigest()
     if expected:
         if expected != state:
-            raise editing.EditError("稿件或照片已变更，请重新预览", 409)
+            raise editing.EditError("稿件、照片或封面配色已变更，请重新预览", 409)
         return {"ok": True}
     return {"choices": choices, "state": state, "images": images, "demo": bool(data.get("demo")),
             "copy": {k: data.get(k) for k in ("title", "body", "tags")},
             "pages": [{"svg": svg, "photo": selected[index % len(selected)]}
-                      for index, svg in enumerate(layouts(data, paragraphs))]}
+                      for index, svg in enumerate(layouts(data, paragraphs, colors))]}

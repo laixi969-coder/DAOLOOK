@@ -117,6 +117,16 @@ class RemakeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             remake_models.video_content(shot, b'reviewed', {**self.actor,'voice_uri':''}, 'actor')
 
+    def test_style_evidence_requires_known_fields_and_allows_unknown_layers(self):
+        plan = remakes.sample_shots([(0,4)], False)
+        remake_models.validate_plan(plan, 1)
+        self.assertFalse(any(plan['visual_style'].values()))
+        shot = plan['shots'][0]
+        self.assertEqual(remake_models.visual_prompt(shot, plan['visual_style']), remake_models.visual_prompt(shot))
+        for change in ({'主体': '不属于风格的字段'}, {'构图': ['近景']}, {'光线': '字' * 121}, {'排版': 'null'}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                remake_models.validate_plan({**plan, 'visual_style': {**plan['visual_style'], **change}}, 1)
+
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'local media runtime required')
     def test_variant_is_independent_and_garment_snapshot_survives_asset_deletion(self):
         self.set_option('mode','live')
@@ -228,13 +238,18 @@ class RemakeTests(unittest.TestCase):
                 self.assertEqual(len(prompt['逐镜运动观测']),len(images))
                 self.assertTrue(all(p['image_url']['url'].startswith('data:image/jpeg;') for p in images))
                 plan = remakes.sample_shots([(0,4)]*len(images),False)
+                plan['visual_style'].update({'光线':'柔和的侧光', '排版':'原字粗体右齐'})
                 return {'choices':[{'message':{'content':json.dumps(plan)}}]}
             if url.endswith('/images/generations'):
                 self.assertEqual(len(payload['image']), 2)
+                self.assertIn('柔和的侧光', payload['prompt'])
+                self.assertNotIn('原字粗体右齐', payload['prompt'])
                 return {'data':[{'b64_json':base64.b64encode(photo).decode()}]}
             if url.endswith('/contents/generations/tasks'):
                 posted.append(payload)
                 self.assertTrue(payload['generate_audio'])
+                self.assertIn('柔和的侧光', payload['content'][0]['text'])
+                self.assertNotIn('原字粗体右齐', payload['content'][0]['text'])
                 self.assertEqual(payload['content'][-1]['role'], 'reference_video')
                 return {'id':'remote-'+str(len(posted))}
             polls.append(url.rsplit('/',1)[1])
@@ -257,6 +272,10 @@ class RemakeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 remakes.update_board(self.project,work,{'revision':board['revision'],'shots':edited})
             with zipfile.ZipFile(io.BytesIO(remakes.prompt_pack(self.project,work))) as pack:
+                self.assertEqual(json.loads(pack.read('style.json')), analysis['visual_style'])
+                self.assertIsNone(analysis['visual_style']['材质与形状'])
+                self.assertIn('原字粗体右齐', pack.read('DESIGN.md').decode())
+                self.assertEqual(pack.read('分镜提示词.txt').decode().count('柔和的侧光'), len(edited))
                 self.assertIn('已确认的新台词', pack.read('分镜提示词.txt').decode())
                 self.assertIn('已确认的新台词', pack.read('MOTION.md').decode())
                 inventory = json.loads(pack.read('motion-package.json'))
@@ -278,6 +297,9 @@ class RemakeTests(unittest.TestCase):
             jobs.run(self.submit(work,'render',sound='actor',motion=True))
         result = remakes.detail(self.project,work)
         self.assertEqual(result['stage'],'complete')
+        version = remakes.variant(self.user, self.project, work, {'revision': result['revision'], 'request_id': 'b'*32})
+        self.assertEqual(remakes.detail(self.project, version)['visual_style'], analysis['visual_style'])
+        remakes.delete(self.project, version, 0)
         self.assertEqual(len(result['output_motion']),len(edited))
         with zipfile.ZipFile(io.BytesIO(remakes.prompt_pack(self.project,work))) as pack:
             comparisons = json.loads(pack.read('motion-evidence.json'))['shots']

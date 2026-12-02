@@ -1035,13 +1035,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/cover/plan":
                 plan = covers.plan(output_data)
                 with db() as c:
-                    available = {
-                        r["id"]
-                        for r in c.execute(
-                            "SELECT id FROM assets WHERE project_id=? AND kind='图片'",
-                            (project_id,),
-                        )
-                    }
+                    plan["photos"] = [dict(row) for row in c.execute(
+                        "SELECT id,name FROM assets WHERE project_id=? AND kind='图片' ORDER BY created_at DESC,id DESC",
+                        (project_id,),
+                    )]
+                available = {photo["id"] for photo in plan["photos"]}
                 plan["brief"]["asset_id"] = next(
                     (
                         i
@@ -1051,18 +1049,15 @@ class Handler(BaseHTTPRequestHandler):
                     "",
                 )
                 return self.send(plan)
-            with db() as c:
-                assets = [
-                    dict(r)
-                    for r in c.execute(
-                        "SELECT * FROM assets WHERE project_id=?", (project_id,)
-                    )
-                ]
             brief = data.get("brief")
             if brief is None:
                 if data.get("direction") not in covers.LEGACY:
                     raise Error("请选择封面方向")
                 brief = {"style": covers.LEGACY[data["direction"]]}
+            photo_id = brief.get("asset_id") if isinstance(brief, dict) else None
+            with db() as c:
+                assets = c.execute("SELECT * FROM assets WHERE project_id=? AND id=? AND kind='图片'",
+                                   (project_id, photo_id)).fetchall() if isinstance(photo_id, str) and photo_id else []
             prepared = covers.prepare(output_data, brief, assets)
             preview = covers.render(prepared, final=path == "/api/cover")
             if path == "/api/cover/preview":

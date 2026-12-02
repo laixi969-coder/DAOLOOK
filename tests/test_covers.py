@@ -29,6 +29,23 @@ class CoverTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             covers.render(p, final=True)
 
+    def test_reference_colors_only_style_the_cover_and_survive_reopening(self):
+        colors = ["#F8F6EF", "#282828", "#A32537"]
+        prepared = covers.prepare({"title": "另一种内容"}, {"reference_colors": colors}, [])
+        first = covers.render(prepared, final=True)
+        root = ET.fromstring(base64.b64decode(first["url"].partition(",")[2]))
+        self.assertEqual(root.find("{*}rect").get("fill"), "#f8f6ef")
+        self.assertEqual(root.find("{*}g").get("fill"), "#282828")
+        self.assertTrue(root.findall(".//{*}rect[@fill='#a32537']"))
+        self.assertFalse(root.findall(".//{*}image"))
+        reopened = covers.prepare({"title": "新的稿件"}, first["brief"], [])
+        self.assertEqual(covers.render(reopened)["url"], first["url"])
+        self.assertEqual(covers.reference_palette(["#999999"]), ("#999999", "#000000", "#000000"))
+        self.assertEqual(covers.reference_palette(["#151515", "#171717"])[1], "#ffffff")
+        for invalid in (None, "#ffffff", ["#123"], ["#ffffff"] * 7, ['" onload="x']):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                covers.prepare({"title": "测试"}, {"reference_colors": invalid}, [])
+
     def test_reject_overflow_and_unowned_or_unsafe_assets(self):
         for brief in (
             {"title": "字" * 37},

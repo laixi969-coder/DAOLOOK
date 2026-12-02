@@ -5,7 +5,7 @@ import html
 import re
 import unicodedata
 
-VERSION = "daolook-cover-1.1"
+VERSION = "daolook-cover-1.2"
 STYLES = [
     {
         "id": "brand",
@@ -56,6 +56,7 @@ def plan(output):
             "brand": "",
             "asset_id": "",
             "crop": "center",
+            "reference_colors": [],
         },
         "version": VERSION,
         "notice": "标题沿用稿件；请核实数字和效果承诺。方向建议不代表流量预测。",
@@ -79,11 +80,50 @@ def wrap(text, capacity):
     return lines
 
 
+def checked_colors(colors):
+    if not isinstance(colors, list) or len(colors) > 6 or any(
+        not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color) for color in colors
+    ):
+        raise ValueError("参考配色最多支持 6 个六位色值")
+    return list(dict.fromkeys(color.lower() for color in colors))
+
+
+def rgb(color):
+    return tuple(int(color[i:i+2], 16) for i in (1, 3, 5))
+
+
+def luminance(color):
+    channels = [value / 255 for value in rgb(color)]
+    linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+    return sum(v * weight for v, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+
+def readable_ink(background, candidates):
+    base = luminance(background)
+    for color in candidates:
+        light, dark = sorted((base, luminance(color)), reverse=True)
+        if (light + 0.05) / (dark + 0.05) >= 4.5:
+            return color
+    black_contrast = (base + 0.05) / 0.05
+    white_contrast = 1.05 / (base + 0.05)
+    return "#000000" if black_contrast >= white_contrast else "#ffffff"
+
+
+def reference_palette(colors):
+    if not colors:
+        return None
+    background = colors[0]
+    ink = readable_ink(background, colors[1:])
+    accent = max(colors[1:], key=lambda color: max(rgb(color)) - min(rgb(color)), default=ink)
+    return background, ink, accent
+
+
 def prepare(output, requested, assets):
     if not isinstance(requested, dict):
         raise ValueError("封面参数格式不正确")
     brief = plan(output)["brief"]
     brief.update({k: requested[k] for k in brief if k in requested})
+    brief["reference_colors"] = checked_colors(brief["reference_colors"])
     if not isinstance(brief["style"], str) or brief["style"] not in {
         s["id"] for s in STYLES
     }:
@@ -157,7 +197,8 @@ def render(prepared, final=False):
         if final:
             raise ValueError("真人方向需要选择一张真实照片，请先在项目资料上传图片")
         warnings.append("真人方向尚未选图，生成前请补充真实照片。")
-    bg, fg, accent = {
+    palette = reference_palette(b.get("reference_colors"))
+    bg, fg, accent = palette or {
         "brand": ("#f3eee5", "#302d28", "#aa543d"),
         "method": ("#eff2df", "#20281d", "#d4fa47"),
         "portrait": ("#fdffa7", "#22251d", "#f5a6bf"),
@@ -187,7 +228,11 @@ def render(prepared, final=False):
                 f'<svg x="{x}" y="{y}" width="{w}" height="{h}" viewBox="0 0 {w} {h}" overflow="hidden"><image width="{w}" height="{h}" xlink:href="{esc(photo, quote=True)}" preserveAspectRatio="{align} slice"/></svg>'
             )
         else:
-            rect(x, y, w, h, accent)
+            if palette:
+                parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fg}" opacity=".06"/>')
+                rect(x, y, 8, h, accent)
+            else:
+                rect(x, y, w, h, accent)
             parts.append(
                 f'<circle cx="{x + w * 0.72}" cy="{y + h * 0.48}" r="{min(w, h) * 0.32}" fill="{bg}" opacity=".6"/>'
             )
@@ -195,7 +240,7 @@ def render(prepared, final=False):
                 text("选择你的真实照片", x + 56, y + h / 2, 40)
 
     text(b["brand"], 76, 100, 28, 600)
-    rect(76, 134, 928, 2, fg)
+    rect(76, 134, 928, 2, accent if palette else fg)
     lines = wrap(b["title"], 10)
     size = 86 if style == "brand" else 90
     for i, line in enumerate(lines):
@@ -215,14 +260,14 @@ def render(prepared, final=False):
             for i, point in enumerate(b["points"]):
                 y = 866 + i * 154
                 rect(76 + offset, y - 48, 70, 70, accent, 16)
-                text(str(i + 1).zfill(2), 87 + offset, y, 34, 700)
+                text(str(i + 1).zfill(2), 87 + offset, y, 34, 700, readable_ink(accent, [fg, bg]))
                 for j, line in enumerate(wrap(point, 14 if photo else 21)):
                     text(line, 175 + offset, y + j * 40, 34, 600)
         else:
             image(76, photo_y, 928, 1308 - photo_y)
     else:
         image(76, photo_y, 928, 1308 - photo_y)
-        rect(76, 1316, 928, 12, fg)
+        rect(76, 1316, 928, 12, accent if palette else fg)
     parts.append("</g></svg>")
     return {
         "url": "data:image/svg+xml;base64,"
