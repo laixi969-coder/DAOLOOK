@@ -81,6 +81,32 @@ class PublishPackTests(unittest.TestCase):
         self.assertEqual(pack["copy"]["body"], self.content["body"])
         self.assertEqual(self.get("&check=" + pack["state"])[1], {"ok": True})
 
+    def test_saved_direction_and_crop_follow_the_approved_cover_only(self):
+        from xml.etree import ElementTree
+
+        self.post(self.route + "/ready", {"revision": 0})
+        previous = self.get()[1]
+        inner_pages = previous["pages"][1:]
+        for style, crop, align in (("portrait", "center", "xMidYMid"), ("portrait", "bottom", "xMidYMax"),
+                                   ("method", "bottom", "xMidYMax")):
+            with self.subTest(style=style, crop=crop):
+                status, task = self.post("/api/cover", {"creation_id": "b"*32, "brief": {
+                    "style": style, "crop": crop, "asset_id": self.photo,
+                    "title": "试排标题", "subtitle": "未确认副标题", "brand": "试排署名", "points": ["试排清单"]}})
+                self.assertEqual(status, 202, task)
+                jobs.run(task["task_ids"][0])
+                self.assertEqual(self.get("&check=" + previous["state"])[0], 409)
+                pack = self.get()[1]
+                svg = ElementTree.fromstring(pack["pages"][0]["svg"])
+                self.assertEqual("".join(svg.itertext()), self.content["cover_text"])
+                self.assertEqual(svg.find(".//{*}image").get("preserveAspectRatio"), align + " slice")
+                frame = svg.find(".//{*}svg")
+                self.assertEqual(int(frame.get("x")) == 0, style == "portrait")
+                self.assertEqual(pack["pages"][0]["photo"], self.photo)
+                self.assertEqual(pack["pages"][1:], inner_pages)
+                self.assertEqual(self.get("&check=" + pack["state"])[0], 200)
+                previous = pack
+
     def test_single_paragraph_drafts_keep_restrictions_and_never_export_empty_pages(self):
         for body in ("挂耳咖啡199元。仅限到店会员。温水冲开即可。",
                      "挂耳咖啡199元。\n仅限到店会员。\n温水冲开即可。"):
@@ -168,8 +194,11 @@ class PublishPackTests(unittest.TestCase):
             pages = publish_pack.info_pages({"body": body})
             self.assertEqual(len(pages),2)
             self.assertIn("仅限会员",pages[0])
-        title = "\n".join(["会员","专享"]*9)
+        title = "\r\n".join(["会员","专享"]*9)
         from xml.etree import ElementTree
-        cover = ElementTree.fromstring(publish_pack.layouts({"title":title},["内页一","内页二"])[0])
-        visible = "".join(node.text or "" for node in cover.findall(".//{*}text"))
-        self.assertEqual("".join(visible.split()),"".join(title.split()))
+        for style in ("brand", "method", "portrait"):
+            svg = publish_pack.layouts({"title": title}, ["内页一", "内页二"], style=style, crop="bottom")[0]
+            cover = ElementTree.fromstring(svg)
+            visible = "".join(node.text or "" for node in cover.findall(".//{*}text"))
+            self.assertEqual("".join(visible.split()), "".join(title.split()))
+            self.assertEqual(cover.find(".//{*}image").get("preserveAspectRatio"), "xMidYMax slice")

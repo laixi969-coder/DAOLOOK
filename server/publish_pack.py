@@ -1,5 +1,4 @@
 """Version-bound, local Xiaohongshu publication artwork; all copy comes from the approved draft."""
-import base64
 import hashlib
 import html
 import json
@@ -116,18 +115,20 @@ def info_pages(data):
     return []
 
 
-def layouts(data, pages, reference_colors=None):
+def layouts(data, pages, reference_colors=None, *, style="brand", crop="center"):
     colors = reference_colors or []
     palette = covers.reference_palette(colors)
     title = (data.get("cover_text") or "").strip() or (data.get("title") or "").strip()
     if not title:
         raise editing.EditError("请补充封面文字或标题并确认新版")
-    if len(title) <= 36 and len(covers.wrap(title, 10)) <= 4 and title.strip():
-        prepared = covers.prepare(data, {"title": title, "style": "brand", "reference_colors": colors}, [])
-        rendered = covers.render({**prepared, "photo": PHOTO_MARKER})
-        cover = base64.b64decode(rendered["url"].partition(",")[2]).decode()
-    else:
-        cover = inner_svg(title, 0, palette)
+    title = title.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    if any(ord(c) < 32 and c != "\n" for c in title):
+        raise editing.EditError("封面文字含有无效字符，请调整后确认新版")
+    brief = {**covers.plan(data)["brief"], "style": style, "crop": crop, "title": title, "reference_colors": colors}
+    try:
+        cover = covers.cover_svg(brief, PHOTO_MARKER)
+    except ValueError as error:
+        raise editing.EditError(str(error)) from error
     return [cover, inner_svg(pages[0], 0, palette), inner_svg(pages[1], 1, palette)]
 
 
@@ -165,17 +166,21 @@ def manifest(c, project, ident, revision, photo, expected):
             raise editing.EditError("项目照片已变更，请重新预览", 409)
         # Reuse the same size, format and signature validation as the cover studio.
         images[aid] = covers.prepare({"title": "照片"}, {"asset_id": aid}, [asset])["photo"]
-    latest = c.execute("SELECT json_extract(data,'$.brief.reference_colors') FROM generated_images "
+    latest = c.execute("SELECT json_extract(data,'$.brief.style') AS style, json_extract(data,'$.brief.crop') AS crop, "
+                       "json_extract(data,'$.brief.reference_colors') AS colors FROM generated_images "
                        "WHERE project_id=? AND creation_id=? ORDER BY created_at DESC,id DESC LIMIT 1",
                        (project, ident)).fetchone()
-    colors = covers.checked_colors(json.loads(latest[0])) if latest and latest[0] else []
-    state = hashlib.sha256(json.dumps([project, ident, revision, digest, row["data"], list(images.items()), colors],
+    style = latest["style"] if latest and latest["style"] in {s["id"] for s in covers.STYLES} else "brand"
+    crop = latest["crop"] if latest and latest["crop"] in covers.CROP_ALIGN else "center"
+    colors = covers.checked_colors(json.loads(latest["colors"])) if latest and latest["colors"] else []
+    state = hashlib.sha256(json.dumps([project, ident, revision, digest, row["data"], list(images.items()),
+                                       covers.VERSION, style, crop, colors],
                                       ensure_ascii=False).encode()).hexdigest()
     if expected:
         if expected != state:
-            raise editing.EditError("稿件、照片或封面配色已变更，请重新预览", 409)
+            raise editing.EditError("稿件、照片或封面样式已变更，请重新预览", 409)
         return {"ok": True}
     return {"choices": choices, "state": state, "images": images, "demo": bool(data.get("demo")),
             "copy": {k: data.get(k) for k in ("title", "body", "tags")},
             "pages": [{"svg": svg, "photo": selected[index % len(selected)]}
-                      for index, svg in enumerate(layouts(data, paragraphs, colors))]}
+                      for index, svg in enumerate(layouts(data, paragraphs, colors, style=style, crop=crop))]}

@@ -83,3 +83,23 @@ class CoverTests(unittest.TestCase):
         self.assertIn("xMidYMin slice", svg)
         self.assertTrue(result["validation"]["ready"])
         self.assertFalse(result["demo"])
+
+    def test_same_photo_copy_and_palette_produce_three_distinct_compositions(self):
+        title = "用毛线搭一棵树"
+        boxes = {}
+        for style in ("brand", "method", "portrait"):
+            brief = {**covers.plan({"title": title})["brief"], "style": style,
+                     "reference_colors": ["#ffffff", "#101010"]}
+            svg = ET.fromstring(covers.cover_svg(brief, "photo"))
+            frame = svg.find(".//{*}svg")
+            x, y, w, h = (int(frame.get(key)) for key in ("x", "y", "width", "height"))
+            headline = svg.find(f".//{{*}}text[.='{title}']")
+            self.assertIsNotNone(headline)
+            boxes[style] = (x, y, w, h, int(headline.get("x")), int(headline.get("y")))
+        x, y, w, h, tx, ty = boxes["brand"]
+        self.assertTrue(x > 0 and w < 1080 and ty < y)
+        x, y, w, h, tx, ty = boxes["method"]
+        self.assertTrue(tx < x and y < ty < y + h)
+        x, y, w, h, tx, ty = boxes["portrait"]
+        self.assertEqual((x, y, w), (0, 0, 1080))
+        self.assertGreater(ty, y + h)

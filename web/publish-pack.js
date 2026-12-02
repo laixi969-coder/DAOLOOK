@@ -115,7 +115,7 @@
             }
             entries.push(['正文.txt', utf8.encode(copy)]);
             const checked = await api(url + '&check=' + encodeURIComponent(pack.state));
-            if (!checked.ok) throw new Error('稿件、照片或封面配色已变更，请重新预览');
+            if (!checked.ok) throw new Error('稿件、照片或封面样式已变更，请重新预览');
             if (!current(token)) return;
             const href = URL.createObjectURL(zip(entries));
             const link = document.createElement('a');

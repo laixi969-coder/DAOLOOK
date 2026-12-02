@@ -28,6 +28,9 @@ const paths = {
   copy: "M9 9h12v12H9zM15 5V2H2v13h3",
   trash: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7",
   image: "M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5M16 7h.01",
+  "cover-brand": "M4 2h16v20H4zM7 6h10M7 10h10v9H7z",
+  "cover-method": "M4 2h16v20H4zM7 8h4M7 12h4M7 16h4M14 6h6v12h-6z",
+  "cover-portrait": "M4 2h16v20H4zM4 14h16M7 18h8",
   help: "M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
   settings:
     "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
@@ -1268,10 +1271,15 @@ async function coverStudio(id, saved) {
   const photos = plan.photos || S.workspace.assets.filter((a) => a.kind === "图片");
   modal(
     "封面工作台",
-    `<p class="subtext">免费预览 · 保存 ${S.boot.rules.cover} 积分</p>
-  <div class="cover-studio"><div class="cover-controls">
-  <div class="cover-options">${plan.styles.map((s) => `<button type="button" class="cover-option ${b.style === s.id ? "selected" : ""}" data-action="cover-style" data-style="${s.id}"><small>0${plan.styles.indexOf(s) + 1}${plan.recommended === s.id ? " · 推荐" : ""}</small><strong>${esc(s.name)}</strong><span>${esc(s.reason)}</span></button>`).join("")}</div>
-  <p class="muted">${esc(plan.reason)} 当前标题切入点：${esc(plan.hook)}。</p>
+    `<div class="cover-studio"><div>
+  <div class="cover-direction-label"><strong id="cover-direction-label">封面方向</strong>${infoTip("查看推荐依据", `${plan.reason} 当前标题切入点为${plan.hook}。`)}</div>
+  <div class="cover-options" role="group" aria-labelledby="cover-direction-label">${plan.styles.map(s => `
+    <button type="button" class="cover-option" aria-pressed="${b.style === s.id}" data-action="cover-style" data-style="${esc(s.id)}">
+      ${icon("cover-" + s.id)}<strong>${esc(s.name)}</strong>${plan.recommended === s.id ? "<small>推荐</small>" : ""}
+    </button>`).join("")}</div>
+  <div class="cover-preview-pane"><div class="cover-preview-label"><span>免费预览</span><button type="button" class="text-btn" data-action="cover-thumbnail" aria-controls="cover-preview" aria-pressed="false">信息流缩略图</button></div>
+  <div id="cover-preview" aria-live="polite">正在排版…</div><div id="cover-validation" aria-live="polite"></div></div>
+  </div><div class="cover-controls">
   <label class="field"><span>主标题 <small>最多 36 字</small></span><textarea id="cover-title" rows="2" maxlength="36">${esc(b.title)}</textarea></label>
   <label class="field"><span>副标题 · 可选</span><textarea id="cover-subtitle" rows="2" maxlength="48">${esc(b.subtitle)}</textarea></label>
   <label class="field" id="cover-points-field" ${b.style !== "method" ? "hidden" : ""}><span>方法清单 · 可选，每行一项，最多 3 项</span><textarea id="cover-points" rows="3" placeholder="填写稿件里已经验证的方法">${esc((b.points || []).join("\n"))}</textarea></label>
@@ -1292,8 +1300,7 @@ async function coverStudio(id, saved) {
     <label class="field"><span>取色来源</span><select id="cover-palette-source"><option value="">模板默认配色</option>${b.reference_colors?.length ? '<option value="saved" selected>已保存的封面配色</option>' : ""}${photos.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>
     <label class="field"><span>上传配色参考图到项目 <small>最多 2 MB</small></span><input type="file" id="cover-palette-file" accept="image/png,image/jpeg,image/webp"></label>
   </details>
-  </div><div class="cover-preview-pane"><div class="cover-preview-label"><span>实时预览</span><button class="text-btn" data-action="cover-thumbnail">查看信息流缩略图</button></div><div id="cover-preview" aria-live="polite">正在排版…</div><div id="cover-validation" aria-live="polite"></div>
-  ${button("保存新封面", "generate-cover", "primary full", "image", "disabled")}<p class="muted">不覆盖已有版本。所有中文直接排版，无需图像模型。</p></div></div>`,
+  ${button(`保存新封面 · ${S.boot.rules.cover} 积分`, "generate-cover", "primary full", "image", "disabled")}</div></div>`,
     true,
   );
   $(".dialog").classList.add("cover-dialog");
@@ -2081,13 +2088,14 @@ const actions = {
   cover: (el) => coverStudio(el.dataset.id),
   "cover-style": async (el) => {
     S.coverBrief.style = el.dataset.style;
-    $$(".cover-option").forEach((b) =>
-      b.classList.toggle("selected", b === el),
-    );
+    $$(".cover-option").forEach(b => b.setAttribute("aria-pressed", String(b === el)));
     $("#cover-points-field").hidden = S.coverBrief.style !== "method";
     await previewCover();
   },
-  "cover-thumbnail": () => $("#cover-preview").classList.toggle("thumbnail"),
+  "cover-thumbnail": el => {
+    const small = $("#cover-preview").classList.toggle("thumbnail");
+    el.setAttribute("aria-pressed", String(small));
+  },
   "cover-png": (el) => exportCover(el.dataset.id, "png"),
   "cover-jpg": (el) => exportCover(el.dataset.id, "jpg"),
   "edit-cover": (el) => {
