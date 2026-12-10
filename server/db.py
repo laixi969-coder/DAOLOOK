@@ -108,6 +108,7 @@ def init():
         CREATE INDEX IF NOT EXISTS idx_audit_time ON audit_events(created_at,id);
         CREATE TABLE IF NOT EXISTS external_calls(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,task_id TEXT,operation TEXT NOT NULL,day TEXT NOT NULL,reserved INTEGER NOT NULL CHECK(reserved>0),state TEXT NOT NULL,input_tokens INTEGER,output_tokens INTEGER,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_external_day_user ON external_calls(day,user_id);
+        CREATE INDEX IF NOT EXISTS idx_external_user_day ON external_calls(user_id,day);
         CREATE TABLE IF NOT EXISTS signup_grants(user_id TEXT PRIMARY KEY,amount INTEGER NOT NULL,created_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_sources_project ON source_contents(project_id,created_at,id);
         CREATE INDEX IF NOT EXISTS idx_analysis_source ON analysis_outputs(source_id,created_at);
@@ -115,11 +116,20 @@ def init():
         CREATE INDEX IF NOT EXISTS idx_images_project ON generated_images(project_id,created_at,id);
         CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id);
         CREATE INDEX IF NOT EXISTS idx_creation_source ON creation_outputs(source_id,project_id);
+        CREATE INDEX IF NOT EXISTS idx_tasks_overview ON tasks(created_at,state,kind,user_id);
+        CREATE INDEX IF NOT EXISTS idx_tasks_settled_time ON tasks(updated_at,cost) WHERE state IN ('SUCCEEDED','PARTIAL');
+        CREATE INDEX IF NOT EXISTS idx_refund_time ON credit_ledger(created_at,amount) WHERE kind='REFUND';
+        CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);
+        CREATE INDEX IF NOT EXISTS idx_analysis_output_time ON analysis_outputs(created_at) WHERE task_id IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS idx_creation_output_time ON creation_outputs(created_at) WHERE task_id IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS idx_image_output_time ON generated_images(created_at) WHERE task_id IS NOT NULL;
         CREATE INDEX IF NOT EXISTS idx_tasks_active ON tasks(state,user_id);
         CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id,created_at);
         CREATE INDEX IF NOT EXISTS idx_creation_project ON creation_outputs(project_id,deleted_at);
         CREATE INDEX IF NOT EXISTS idx_creation_project_created ON creation_outputs(project_id,deleted_at,created_at,id);
         """)
+        from . import finance
+        finance.initialize(c)
         if "mfa_verified" not in {row[1] for row in c.execute("PRAGMA table_info(sessions)")}:
             c.execute("ALTER TABLE sessions ADD COLUMN mfa_verified INTEGER NOT NULL DEFAULT 0")
         if "mfa_fingerprint" not in {row[1] for row in c.execute("PRAGMA table_info(sessions)")}:

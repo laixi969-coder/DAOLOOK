@@ -15,6 +15,8 @@ function context() {
   const app=fs.readFileSync(require.resolve('../web/app.js'),'utf8');
   vm.runInContext(app.slice(0,app.lastIndexOf('(async () => {')),ctx);
   vm.runInContext(fs.readFileSync(require.resolve('../web/overseas.js'),'utf8'),ctx);
+  vm.runInContext(fs.readFileSync(require.resolve('../web/admin-overview.js'),'utf8'),ctx);
+  vm.runInContext(fs.readFileSync(require.resolve('../web/admin-finance.js'),'utf8'),ctx);
   vm.runInContext(`
     S.boot={user:{id:'user'},projects:[{id:'project'}],rules:{},credits:{}};
     S.project='project';S.workspaceKey='user:project';S.workspacePages=1;
@@ -29,6 +31,45 @@ async function test(name,code) {
   console.log('PASS '+name);
 }
 (async()=>{
+  await test('finance trend displays negative net receipts and preserves a missing supplier cost',`
+    const html=financeTrend({start:'2025-02-01',end:'2025-02-01',daily:[{day:'2025-02-01',net:-120000,cost:0,bills:0}]});
+    assert.ok(html.includes('−$0.12') && html.includes('已入账成本 —'));
+    assert.ok(!html.includes('NaN'));
+    assert.equal(financeMoney(0),'$0.00');
+    assert.equal(financePercent(null),'—');
+    assert.equal(decimalMicros(-1),'-0.000001');
+  `);
+  await test('model comparisons distinguish a recorded zero, partial coverage and missing history',`
+    const model={operation:'model:p/example',calls:2,measured:2,estimated:0,reserved:10};
+    const report={models:[{...model,estimated:400}],previous_models:[model]};
+    assert.ok(modelComparison(report).includes('+$0.0004'));
+    report.models[0].measured=1;
+    assert.ok(modelComparison(report).includes('<td>估算覆盖不足</td>'));
+    S.adminCompareBasis='average';
+    assert.ok(modelComparison(report).includes('+$0.0004'));
+    report.previous_models=[];
+    assert.ok(modelComparison(report).includes('<td>上期无记录</td>'));
+  `);
+  await test('quiet customer project, task and call drilldowns stay in the prior period',`
+    S.page='admin'; S.adminTab='overview'; S.boot.user.role='admin';
+    S.adminOverview={daily:Array(7),end:'2025-02-10',previous_end:'2025-02-03',
+      followup:{segment:'quiet',data:{customers:[{id:'u',email:'u@example.test'}]}}};
+    const queries=[];
+    api=async path=>{
+      const q=new URL(path,'http://localhost').searchParams;
+      queries.push(q);
+      return {groups:[{id:q.get('dimension')==='project'?'p':'original',name:'group'}],summary:{models:[]}};
+    };
+    await openFollowupCost(0);
+    await openCostGroup(0);
+    await openCostGroup(0);
+    await openCostAncestor(1);
+    assert.deepEqual(queries.map(q=>q.get('dimension')),['project','kind','calls','project']);
+    assert.ok(queries.every(q=>q.get('end')==='2025-02-03'));
+    assert.deepEqual(JSON.parse(queries[2].get('scope')),{user:'u',project:'p',kind:'original'});
+    await actions['cost-current']();
+    assert.equal(queries.at(-1).get('end'),'2025-02-10');
+  `);
   await test('initial workspace stays bounded; refresh replays only loaded pages',`
     let requests=[];let changed=false;
     api=async path=>{

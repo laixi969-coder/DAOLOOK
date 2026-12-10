@@ -171,11 +171,12 @@ def request_json(url, key="", payload=None, timeout=60, billing=None):
     reservation = spending.reserve(billing, payload)
     try:
         with public_opener(NoCredentialRedirect()).open(req, timeout=timeout) as res:
+            request_ref = getattr(res,'headers',{}).get('x-request-id')
             result = json.loads(read_bounded(res, 8 * 1024 * 1024, timeout))
-        spending.finish(reservation, result)
+        spending.finish(reservation, result, request_ref=request_ref)
         return result
-    except Exception:
-        spending.finish(reservation, failed=True)
+    except Exception as error:
+        spending.finish(reservation, failed=True, request_ref=(getattr(error,'headers',None) or {}).get('x-request-id'))
         raise
 
 
@@ -266,11 +267,12 @@ def transcribe_blob(blob, filename="media.mp4", mime="video/mp4"):
     reservation = spending.reserve('transcribe:'+(pid+'/' if pid!='default' else '')+model, None)
     try:
         with public_opener(NoCredentialRedirect()).open(req, timeout=max(timeout, 120)) as res:
+            request_ref = getattr(res,'headers',{}).get('x-request-id')
             response = json.loads(read_bounded(res, 1024 * 1024, max(timeout, 120)))
-        spending.finish(reservation, response)
+        spending.finish(reservation, response, request_ref=request_ref)
         text = response.get('text', '')
-    except Exception:
-        spending.finish(reservation, failed=True)
+    except Exception as error:
+        spending.finish(reservation, failed=True, request_ref=(getattr(error,'headers',None) or {}).get('x-request-id'))
         raise
     return text.strip() or None
 

@@ -1,6 +1,7 @@
 """后台：注册白名单、新用户赠送积分、积分发放与扣减。"""
 
-import importlib, os, tempfile, threading, unittest
+import importlib, json, os, tempfile, threading, unittest
+from urllib.parse import urlencode
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -129,11 +130,216 @@ class SignupAdminTests(unittest.TestCase):
         self.assertEqual(deduct["description"], "管理员扣减：发错了")
         self.assertEqual(c.req("/api/bootstrap")[1]["credits"]["balance"], 120)
 
+    def test_overview_access_periods_and_full_task_count(self):
+        _, _, member = self.register("member@test.local")
+        self.assertEqual(member.req("/api/admin/overview")[0], 403)
+        self.assertEqual(self.admin.req("/api/admin/overview?days=365")[0], 400)
+        user_id = self.user("member@test.local")["id"]
+        stamp = D.now()
+        with D.db() as c:
+            c.executemany("INSERT INTO tasks(id,user_id,kind,state,cost,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
+                          [(D.uid(), user_id, "original", "SUCCEEDED", 3, stamp, stamp) for _ in range(105)])
+            c.execute("INSERT INTO tasks(id,user_id,kind,state,cost,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
+                      (D.uid(), user_id, "original", "FAILED", 3, "2001-01-01", stamp))
+        for days in (7, 30, 90):
+            status, report = self.admin.req(f"/api/admin/overview?days={days}")
+            self.assertEqual(status, 200)
+            self.assertEqual(len(report["daily"]), days)
+            self.assertEqual(report["daily"][-1]["tasks"], 105)
+            self.assertEqual(report["daily"][-1]["active"], 1)
+            self.assertEqual(report["daily"][-1]["members"], 1)
+            self.assertEqual(report["daily"][-1]["charged"], 315)
+            self.assertEqual(report["states"], {"SUCCEEDED": 105})
+
+    def test_cost_attribution_and_model_drilldown(self):
+        path = "/api/admin/model-costs?days=7&end=2025-02-10"
+        _, _, member = self.register("one@test.local")
+        self.assertEqual(member.req(path)[0], 403)
+        self.assertEqual(self.admin.req(path + "&dimension=unknown")[0], 400)
+        self.register("two@test.local")
+        users = [self.user(email)["id"] for email in ("one@test.local", "two@test.local")]
+        with D.db() as c:
+            projects = [c.execute("SELECT id FROM projects WHERE user_id=?", (u,)).fetchone()[0] for u in users]
+            for t, u, p, kind in zip(("t1", "t2"), users, projects, ("original", "cover")):
+                c.execute("INSERT INTO tasks(id,user_id,project_id,kind) VALUES (?,?,?,?)", (t,u,p,kind))
+            # Two equal project names, different owners. Direct calls and anonymized
+            # reservations must remain in each dimension's reconciliation.
+            for ident, user, task, op, state, ins, outs, day in [
+                ("a",users[0],"t1","model:p/alpha","responded",10,20,"2025-02-04"),
+                ("b",users[0],"t1","model:p/beta","failed",None,None,"2025-02-10"),
+                ("c",users[1],"t2","model:p/alpha","responded",5,6,"2025-02-08"),
+                ("d",users[0],None,"model:p/alpha","responded",4,None,"2025-02-10"),
+                ("e","anonymized",None,"image:p/draw","responded",None,None,"2025-02-10"),
+                ("f",users[1],"t2","tikhub","responded",None,None,"2025-02-08"),
+                ("g",users[0],"t1","model:p/beta","responded",50,50,"2025-02-03"),
+            ]:
+                c.execute("INSERT INTO external_calls VALUES (?,?,?,?,?,?,?,?,?,?)",
+                          (ident,user,task,op,day,100,state,ins,outs,day))
+                if op.startswith("model:"):
+                    c.execute("INSERT INTO model_call_rates VALUES (?,?,?,?)", (ident,1000000,2000000,3))
+
+        def groups(dimension, extra=""):
+            status, result = self.admin.req(path + "&dimension=" + dimension + extra)
+            self.assertEqual(status, 200, result)
+            return {g["id"]: g for g in result["groups"]}
+
+        accounts, works, kinds = [groups(d) for d in ("user", "project", "kind")]
+        for dimension in (accounts, works, kinds):
+            self.assertEqual(sum(g["calls"] for g in dimension.values()), 5)
+            self.assertEqual(sum(g["estimated"] or 0 for g in dimension.values()), 73)
+            for group in dimension.values():
+                self.assertEqual(sum(m["reserved"] for m in group["models"]), group["reserved"])
+                self.assertEqual(sum(m["measured"] for m in group["models"]), group["measured"])
+        self.assertEqual(accounts[users[0]]["name"], "one@test.local")
+        alpha, beta = accounts[users[0]]["models"]
+        self.assertEqual((alpha["operation"],alpha["input_tokens"],alpha["output_tokens"],alpha["estimated"]),
+                         ("model:p/alpha",14,20,53))
+        self.assertEqual((beta["operation"], beta["failed"], beta["estimated"]), ("model:p/beta",1,None))
+        self.assertIsNone(accounts[None]["input_tokens"])
+        self.assertEqual(works[projects[0]]["name"], works[projects[1]]["name"])
+        self.assertEqual(works[projects[1]]["owner"], "two@test.local")
+        self.assertEqual(works[projects[0]]["input_tokens"], 10)
+        self.assertEqual(works[None]["calls"], 2)
+        self.assertEqual(kinds["original"]["estimated"], 53)
+        self.assertEqual(kinds["cover"]["estimated"], 20)
+        self.assertIsNone(kinds[None]["estimated"])
+        self.assertEqual(list(groups("project","&search=TWO")), [projects[1]])
+        self.assertFalse(groups("user","&search=no-such-member"))
+
+        def scoped(level, scope, **params):
+            url = path + "&" + urlencode(dict(dimension=level, scope=json.dumps(scope), **params))
+            status, result = self.admin.req(url)
+            self.assertEqual(status, 200, result)
+            return result
+
+        a = {"user": users[0]}
+        scoped_works = scoped("project", a)
+        self.assertEqual({g["id"] for g in scoped_works["groups"]}, {projects[0], None})
+        self.assertEqual(scoped_works["summary"]["estimated"], accounts[users[0]]["estimated"])
+        scoped_kinds = scoped("kind", {**a, "project": projects[0]})
+        self.assertEqual([g["id"] for g in scoped_kinds["groups"]], ["original"])
+        scope = {**a, "project": projects[0], "kind": "original"}
+        detail = scoped("calls", scope)
+        self.assertEqual(detail["summary"]["estimated"], scoped_kinds["groups"][0]["estimated"])
+        self.assertEqual([r["id"] for r in detail["records"]], ["b", "a"])
+        self.assertEqual(detail["records"][1], dict(id="a", created_at="2025-02-04", operation="model:p/alpha",
+                         state="responded", input_tokens=10, output_tokens=20, estimated=53))
+        self.assertIsNone(detail["records"][0]["estimated"])
+        self.assertEqual(scoped("calls", {**scope, "user": users[1]})["records"], [])
+        self.assertEqual(scoped("calls", {**scope, "kind": "cover"})["records"], [])
+        self.assertEqual(scoped("calls", {**a, "project": None, "kind": None})["records"][0]["id"], "d")
+        self.assertEqual(scoped("calls", dict(user=None, project=None, kind=None))["records"][0]["id"], "e")
+        self.assertEqual(scoped("calls", {"kind": "cover"})["records"][0]["id"], "c")
+        for invalid in ({}, {"user": users[0], "kind": "cover"}, {"kind": ["cover"]}):
+            url = path + "&" + urlencode(dict(dimension="calls", scope=json.dumps(invalid)))
+            self.assertEqual(self.admin.req(url)[0], 400)
+        self.assertEqual(member.req(path + "&" + urlencode(dict(dimension="calls", scope=json.dumps(scope))))[0], 403)
+
+    def test_customer_cohorts_followups_and_previous_model_period(self):
+        from datetime import date
+        from server.admin_overview import overview
+        path = '/api/admin/customer-followups?days=7&end=2025-02-10'
+        _, _, member = self.register("member@test.local")
+        self.assertEqual(member.req(path)[0], 403)
+        for query in ('&segment=other', '&page=0', '&end=invalid'):
+            url = path.split('&end=')[0] + query if query.startswith('&end=') else path + query
+            self.assertEqual(self.admin.req(url)[0], 400)
+        with D.db() as c:
+            for user in ['repeat','gone','new','failed','partial','untouched','demo','old'] + [f'quiet{i}' for i in range(8)]:
+                new = user in ('new','failed','partial','untouched','demo')
+                c.execute('INSERT INTO users(id,email,created_at) VALUES (?,?,?)',
+                          (user,user+'@example.test','2025-02-04' if new else '2024-01-01'))
+            c.execute("INSERT INTO demo_accounts VALUES ('demo')")
+            for user, state, stamp in [
+                ('gone','SUCCEEDED','2025-01-28'), ('repeat','PARTIAL','2025-02-03'),
+                ('repeat','SUCCEEDED','2025-02-04'), ('new','SUCCEEDED','2025-02-10'), ('new','SUCCEEDED','2025-02-10'),
+                ('failed','FAILED','2025-02-07'), ('partial','PARTIAL','2025-02-08'),
+                ('demo','FAILED','2025-02-09'), ('old','FAILED','2025-01-27'), ('gone','SUCCEEDED','2025-02-11')
+            ] + [(f'quiet{i}','FAILED','2025-02-01') for i in range(8)]:
+                c.execute('INSERT INTO tasks(id,user_id,kind,state,created_at,updated_at) VALUES (?,?,?,?,?,?)',
+                          (D.uid(),user,'original',state,stamp,stamp))
+            for i, day in enumerate(['2025-01-27','2025-01-28','2025-02-03','2025-02-04','2025-02-11']):
+                c.execute('INSERT INTO external_calls VALUES (?,?,?,?,?,?,?,?,?,?)',
+                          (str(i),'gone',None,'model:p/sample',day,10,'responded',5,5,day))
+                if i == 2:
+                    c.execute('INSERT INTO model_call_rates VALUES (?,?,?,?)', (str(i),1000000,1000000,2))
+            report = overview(c, 7, date(2025,2,10))
+        self.assertEqual(report['customers'], dict(registered=4, tried=3, activated=1, active=4, previous_active=10,
+                                                   repeat=1, onboarding=3, quiet=9, failures=1))
+        self.assertEqual((report['previous_start'],report['previous_end']),('2025-01-28','2025-02-03'))
+        prev, curr = report['previous_models'][0], report['models'][0]
+        self.assertEqual((prev['calls'],prev['estimated'],prev['measured']),(2,12,1))
+        self.assertEqual((curr['calls'],curr['estimated']),(1,None))
+        def rows(segment, page=1):
+            status, data = self.admin.req(f'{path}&segment={segment}&page={page}')
+            self.assertEqual(status, 200)
+            return data
+        self.assertEqual({x['id'] for x in rows('onboarding')['customers']}, {'failed','partial','untouched'})
+        self.assertEqual([x['id'] for x in rows('failures')['customers']], ['failed'])
+        first, second = rows('quiet'), rows('quiet',2)
+        self.assertTrue(first['more'])
+        self.assertFalse(second['more'])
+        all_quiet = first['customers'] + second['customers']
+        self.assertEqual(len(set(x['id'] for x in all_quiet)), 9)
+        gone = next(x for x in all_quiet if x['id']=='gone')
+        self.assertEqual((gone['prior'],gone['submitted'],gone['last_task']),(1,0,'2025-01-28'))
+
+    def test_call_history_pages_keep_retries_and_equal_timestamps(self):
+        from server.admin_overview import CALL_PAGE_SIZE
+        stamp = "2025-02-05T01:02:03.123456+00:00"
+        total = CALL_PAGE_SIZE + 3
+        def insert(c, ident, time):
+            c.execute("INSERT INTO external_calls VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      (ident,"test-user",None,"model:p/retry","2025-02-05",42,"started",None,None,time))
+        with D.db() as c:
+            for i in range(total):
+                insert(c, f"try-{i:03}", stamp)
+        path = "/api/admin/model-costs?" + urlencode(dict(dimension="calls", end="2025-02-05", days=7,
+                                                          scope=json.dumps({"kind": None})))
+        status, first = self.admin.req(path)
+        self.assertEqual(status, 200)
+        self.assertEqual(first["summary"]["calls"], total)
+        self.assertIsNone(first["summary"]["estimated"])
+        self.assertEqual(len(first["records"]), CALL_PAGE_SIZE)
+        with D.db() as c:
+            insert(c, "new", "2025-02-05T02:00:00+00:00")
+        status, second = self.admin.req(path + "&" + urlencode(dict(cursor=json.dumps(first["next_cursor"]))))
+        self.assertEqual(status, 200)
+        self.assertIsNone(second["next_cursor"])
+        ids = [r["id"] for r in first["records"] + second["records"]]
+        self.assertEqual(ids, [f"try-{i:03}" for i in reversed(range(total))])
+        self.assertEqual(self.admin.req(path + "&cursor=123")[0], 400)
+
     def test_non_admin_cannot_adjust(self):
         _, _, c = self.register("user@test.local")
         uid = self.user("user@test.local")["id"]
         status, _ = c.req("/api/admin/grant", "POST", {"user_id": uid, "amount": 500})
         self.assertEqual(status, 403)
+
+    def test_finance_import_access_ranges_and_account_deletion(self):
+        from server import finance
+        _, _, member = self.register("cash@test.local")
+        base = "/api/admin/finance"
+        import_path = base + "/import"
+        csv = ",".join(finance.HEADERS) + "\n收款,bank,S1,2025-02-06,cash@test.local,团队,USD,19,,,,\n"
+        for method, path, data in [('GET',base,None),('GET',base+'/template',None),('POST',import_path,{'csv':csv,'preview':False})]:
+            self.assertEqual(member.req(path,method,data)[0],403)
+        self.assertIn("美元汇率", self.admin.req(base+'/template',raw=True)[1].decode('utf-8-sig'))
+        self.assertEqual(self.admin.req(import_path,'POST',{'csv':csv})[0],400)
+        query = base + '?start=2025-02-06&end=2025-02-06'
+        for preview, expected in [(True,0),(False,19000000)]:
+            self.assertEqual(self.admin.req(import_path,'POST',{'csv':csv,'preview':preview})[0],200)
+            self.assertEqual(self.admin.req(query)[1]['total']['net'],expected)
+        user = self.user('cash@test.local')['id']
+        self.assertEqual(self.admin.req(query+'&customer='+user)[1]['entries'][0]['ref'],'S1')
+        self.assertEqual(self.admin.req(query+'&by_plan=1&'+urlencode({'plan':'团队'}))[1]['customers'][0]['id'],user)
+        self.assertEqual(self.admin.req(base+'?start=2020-01-01&end=2025-01-01')[0],400)
+        self.assertEqual(self.admin.req(query+'&customer='+user+'&page=0')[0],400)
+        self.assertEqual(self.admin.req('/api/admin/user/delete','POST',{'user_id':user})[0],200)
+        result = self.admin.req(query)[1]
+        self.assertEqual(result['total']['net'],19000000)
+        self.assertEqual(result['customers'][0]['name'],'已注销客户')
+        self.assertNotEqual(result['customers'][0]['id'],user)
 
 
 if __name__ == "__main__":

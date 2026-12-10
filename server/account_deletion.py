@@ -41,6 +41,8 @@ def delete_user(user_id, actor, request_id=''):
             c.execute("UPDATE settings SET value=? WHERE key='signup'", (dumps(signup),))
         # Preserve budget totals with an unlinkable replacement, not the identity.
         anonymous = secrets.token_hex(32)
+        c.execute("UPDATE finance_entries SET customer=?, project='' WHERE customer=?", (anonymous, user_id))
+        c.execute("UPDATE finance_billed_calls SET customer=?, project='' WHERE customer=?", (anonymous, user_id))
         c.execute('UPDATE signup_grants SET user_id=? WHERE user_id=?', (anonymous, user_id))
         c.execute('UPDATE external_calls SET user_id=?, task_id=NULL WHERE user_id=?', (anonymous, user_id))
         for identifier in identifiers:

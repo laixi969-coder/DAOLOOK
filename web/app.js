@@ -63,7 +63,8 @@ const S = {
   workspace: { sources: [], creations: [], assets: [], images: [] },
   tasks: [],
   detail: null,
-  adminTab: "config",
+  adminTab: "overview",
+  adminDays: 30,
   busy: false,
   entryText: "",
   requirements: "",
@@ -264,7 +265,7 @@ function pageContent() {
   const pending=S.boot.mode==='live' && (user.live_access===false || user.live_access===0);
   const notice=pending?`<div class="notice">${user.demo_account?'演示账号不能使用真实服务，请登录或注册已验证的邮箱账号。':`当前账号需验证邮箱或由管理员开通后使用真实服务。${button('验证邮箱 / 查看开通方式','account','secondary small')}`}</div>`:'';
   const content=notice+pageBody();
-  return content + (S.page !== "remakes" && S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">当前为已加载内容；筛选与统计基于已加载记录。</span></div>` : "");
+  return content + (!["remakes", "admin"].includes(S.page) && S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">当前为已加载内容；筛选与统计基于已加载记录。</span></div>` : "");
 }
 async function loadMoreWorkspace() {
   const key=workspaceKey(),cursor=S.workspace.pagination?.cursor,request=workspaceRequestSequence;
@@ -1197,33 +1198,28 @@ function credits() {
 function ledgerTable() {
   return `<div class="table-wrap"><table><thead><tr><th>流水说明</th><th>类型</th><th>可用积分变动</th><th>时间</th></tr></thead><tbody>${S.ledger.map((l) => `<tr><td>${esc(l.description.replace(/\b(original|create|analyze|cover)\b/g, key => ({original:"内容创作",create:"参考改写",analyze:"内容拆解",cover:"封面生成"})[key]))}</td><td>${{ GRANT: "发放", DEDUCT: "扣减", FREEZE: "冻结", REFUND: "退回", SETTLE: "结算" }[l.kind] || l.kind}</td><td style="color:${l.amount > 0 ? "#718d42" : "inherit"}">${l.amount > 0 ? "+" : ""}${l.amount}</td><td>${date(l.created_at)}</td></tr>`).join("")}</tbody></table></div>`;
 }
+const adminTabs = {
+  overview: "运营总览", finance: "财务对账", tasks: "任务管理", users: "用户与积分", usage: "费用预算",
+  models: "模型平台", skills: "Skill 版本", audit: "操作审计", config: "服务配置",
+};
 function admin() {
   if (S.boot.user.role !== "admin")
     return empty("无管理权限", "请使用管理员邮箱登录。");
-  if (!S.admin)
-    return '<div class="loading-line"><span class="spinner"></span>加载管理配置…</div>';
-  return (
-    heading(
-      "DAOLOOK 管理后台",
-      "",
-      "",
-    ) +
-    `<div class="admin-tabs">${[
-      ["config", "服务配置"],
-      ["models", "模型平台"],
-      ["users", "用户与积分"],
-      ["tasks", "任务管理"],
-      ["skills", "Skill 版本"],
-      ["audit", "操作审计"],
-      ["usage", "费用预算"],
-    ]
-      .map(
-        ([id, label]) =>
-          `<button class="chip ${S.adminTab === id ? "active" : ""}" data-admin-tab="${id}">${label}</button>`,
-      )
-      .join("")}</div>` +
-    adminBody()
-  );
+  const overview = S.adminTab === "overview";
+  const finance = S.adminTab === "finance";
+  const nav = Object.entries(adminTabs).map(([id,label]) =>
+    `<button id="admin-nav-${id}" class="chip ${S.adminTab === id ? "active" : ""}"
+      ${S.adminTab === id ? 'aria-current="page"' : ""} data-admin-tab="${id}">${label}</button>`).join("");
+  let content;
+  if (S.adminError) {
+    content = `<div class="notice" role="alert">${esc(S.adminError)} ${button("重新加载", "admin-refresh", "secondary small")}</div>`;
+  } else if (finance ? S.adminFinance : overview ? S.adminOverview : S.admin) {
+    content = finance ? financeView(S.adminFinance) : overview ? renderAdminOverview(S.adminOverview) : adminBody();
+  } else {
+    content = '<div class="loading-line" role="status"><span class="spinner"></span>正在读取后台数据…</div>';
+  }
+  return `<div class="admin-shell">${heading(finance ? "财务对账" : overview ? "全站运营看板" : "DAOLOOK 管理后台", "",
+    overview ? overviewControls() : "")}<nav class="admin-tabs" aria-label="后台版块">${nav}</nav>${content}</div>`;
 }
 const modelRouteLabels = {
   analyze: "内容拆解", create: "再创作", cover: "封面生成",
@@ -1485,17 +1481,54 @@ async function loadPublic() {
   S.whitelist = pub.whitelist;
   S.mail = !!pub.mail;
 }
-function selectAdminTab(tab) {
-  S.adminTab=tab;
-  history.replaceState(null,"",tab==="models"?"#admin/models":"#admin");
+let adminRequest = 0;
+async function loadAdminTab(keepCostPath = false) {
+  const costRoute = keepCostPath === true ? S.adminCostRoute : null;
+  if (S.page !== "admin" || S.boot?.user.role !== "admin") return;
+  const request = ++adminRequest, key = workspaceKey();
+  const overview = S.adminTab === "overview";
+  const finance = S.adminTab === "finance";
+  S.adminFinance = null;
+  if (overview) S.adminOverview = null;
+  else S.admin = null;
+  S.adminError = "";
   render();
+  try {
+    const data = await api(finance ? "/api/admin/finance?" + new URLSearchParams(S.financeRange||{})
+      : overview ? "/api/admin/overview?days=" + S.adminDays : "/api/admin");
+    if (request !== adminRequest || S.page !== "admin" || key !== workspaceKey()) return;
+    if (finance) S.adminFinance = data;
+    else if (overview) S.adminOverview = data;
+    else {
+      S.admin = data;
+      S.auditEnd = (data.audit?.length || 0) < 100;
+    }
+  } catch (error) {
+    if (request !== adminRequest || S.page !== "admin" || key !== workspaceKey()) return;
+    S.adminError = error.message;
+  }
+  render();
+  if (overview && S.adminOverview) await Promise.all([
+    loadCostGroups(costRoute?.dimension || S.adminCostDimension || "user", costRoute || {}),
+    loadFollowups()
+  ]);
 }
-async function navigate(page) {
+function adminHash(tab) {
+  return tab === "overview" ? "admin" : "admin/" + tab;
+}
+async function selectAdminTab(tab) {
+  if (!Object.hasOwn(adminTabs, tab)) return;
+  S.adminTab = tab;
+  history.replaceState(null, "", "#" + adminHash(tab));
+  await loadAdminTab();
+}
+async function navigate(page, tab = "overview") {
   const key = workspaceKey();
   S.page = page;
   S.creationSource = null;
   S.focusCreation = null;
-  location.hash = page==="admin" && S.adminTab==="models" ? "admin/models" : page;
+  if (page === "admin") S.adminTab = tab;
+  location.hash = page === "admin" ? adminHash(tab) : page;
   render();
   if (page === "remakes") {remakeState().target=""; await loadRemakes("");}
   if (page === "overseas-ideas") await loadOverseasIdeas();
@@ -1505,12 +1538,7 @@ async function navigate(page) {
     S.ledger = ledger; S.ledgerEnd = ledger.length < 200;
     render();
   }
-  if (page === "admin" && S.boot.user.role==="admin") {
-    const admin = await api("/api/admin");
-    if (key !== workspaceKey() || S.page !== page) return;
-    S.admin = admin; S.auditEnd = (admin.audit?.length||0) < 100;
-    render();
-  }
+  if (page === "admin") await loadAdminTab();
   window.scrollTo({ top: 0 });
 }
 async function openSource(id) {
@@ -1687,6 +1715,51 @@ async function mutate(path, method, data) {
   render();
 }
 const actions = {
+  "finance-import": () => financeImportDialog(),
+  "finance-assign": el => financeAssignDialog(Number(el.dataset.index)),
+  "finance-issues": () => openFinanceDetail({issues:true}),
+  "finance-customer": el => {
+    const user = S.adminFinance.customers.find(row=>row.id===el.dataset.key);
+    return openFinanceDetail({user:user.id,name:user.name});
+  },
+  "finance-plan": el => openFinanceDetail({plan:el.dataset.key}),
+  "finance-group": el => {
+    Object.assign(S.adminFinance,{group:el.dataset.group,page:1,search:"",filter:"",detail:null}); render();
+  },
+  "finance-page": el => {
+    S.adminFinance.page=Number(el.dataset.page); $("#finance-groups").innerHTML=financeGrouping(S.adminFinance);
+  },
+  "finance-back": () => { S.adminFinance.detail=null; $("#finance-detail").innerHTML=""; $("#finance-groups button")?.focus(); },
+  "finance-detail-retry": () => openFinanceDetail(S.adminFinance.detail),
+  "finance-detail-page": el => openFinanceDetail({...S.adminFinance.detail,page:Number(el.dataset.page)}),
+  "admin-period": async (el) => {
+    S.adminDays = Number(el.dataset.days);
+    await loadAdminTab(true);
+  },
+  "admin-refresh": () => loadAdminTab(true),
+  "cost-dimension": el => loadCostGroups(el.dataset.dimension, {focusId:el.id, period:S.adminOverview.costView?.period}),
+  "cost-current": () => reloadCostLevel({period:"current", page:1, cursors:[null], summary:null,
+    focusId:S.adminOverview.costView.trail.length ? "cost-view-title" : "cost-dim-" + S.adminCostDimension}),
+  "followup-segment": el => loadFollowups(el.dataset.segment, 1, true),
+  "followup-retry": () => loadFollowups(S.adminOverview.followup.segment, S.adminOverview.followup.page, true),
+  "followup-page": el => loadFollowups(S.adminOverview.followup.segment, Number(el.dataset.page), true),
+  "followup-cost": el => openFollowupCost(Number(el.dataset.index)),
+  "followup-finance": el => {
+    const list=S.adminOverview.followup, user=list.data.customers[Number(el.dataset.index)];
+    return showCustomerFinance(user.id,user.email,list.segment==="quiet");
+  },
+  "cost-finance": () => {
+    const view=S.adminOverview.costView, user=view.trail[0];
+    return showCustomerFinance(user.id,user.name,view.period==="previous");
+  },
+  "cost-page": el => {
+    const view = S.adminOverview.costView;
+    return reloadCostLevel({page:Number(el.dataset.pageNumber), focusId:view.trail.length ? "cost-view-title" : "cost-dim-" + view.dimension});
+  },
+  "cost-clear": () => reloadCostLevel({page:1, search:"", focusId:"cost-search-query"}),
+  "cost-retry": () => reloadCostLevel({focusId:"cost-dim-" + S.adminCostDimension}),
+  "cost-open": el => openCostGroup(Number(el.dataset.index)),
+  "cost-ancestor": el => openCostAncestor(Number(el.dataset.depth)),
   "question-library": () => questionLibrary(),
   "question-page": (el) => questionLibrary(Number(el.dataset.offset)),
   "question-new": () => editQuestion(),
@@ -1936,7 +2009,9 @@ const actions = {
     S.boot = null;
     location.hash = "login";
     S.ledger = null;
-    S.admin = null;
+    S.admin = S.adminOverview = S.adminCostRoute = S.adminFinance = S.financeRange = null;
+    S.adminError = "";
+    S.adminTab = "overview";
     await loadPublic();
     login();
   },
@@ -2322,7 +2397,10 @@ document.addEventListener("click", async (e) => {
       S.direction = el.dataset.direction;
       $$(".direction").forEach((b) => b.classList.toggle("active", b === el));
     } else if (el.dataset.adminTab) {
-      selectAdminTab(el.dataset.adminTab);
+      await selectAdminTab(el.dataset.adminTab);
+      if (S.page === "admin" && S.adminTab === el.dataset.adminTab) {
+        $("#admin-nav-" + S.adminTab)?.focus();
+      }
     }
   } catch (error) {
     toast(error.message);
@@ -2333,12 +2411,29 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const submit = e.target.querySelector("[type=submit]");
   try {
+    if (e.target.id === "cost-search-form") {
+      const search = e.target.elements.query.value.trim();
+      return await reloadCostLevel({page:1, search, focusId:"cost-search-query"});
+    }
     if (e.target.id === "draft-editor") return await saveDraftEdit();
     if (e.target.id === "analyze-form") return await startAnalyze();
     if (e.target.id === "create-form") return await startCreate();
     if (e.target.id === "original-form") return await startOriginal();
     if (submit) submit.disabled = true;
     switch (e.target.id) {
+      case "finance-import-form": await submitFinanceImport(e.target); break;
+      case "finance-assign-form": await submitFinanceAssignment(e.target); break;
+      case "finance-search":
+        Object.assign(S.adminFinance,{search:e.target.elements.term.value,filter:e.target.elements.filter.value,page:1});
+        $("#finance-groups").innerHTML=financeGrouping(S.adminFinance);
+        break;
+      case "finance-range":
+        {
+          const {start,end}=e.target.elements, days=(end.valueAsNumber-start.valueAsNumber)/86400000;
+          if (!(days>=0 && days<366) || end.value>new Date().toISOString().slice(0,10)) throw Error("请选择截至今天、最长 366 天的日期范围");
+          S.financeRange={start:start.value,end:end.value};
+        }
+        await loadAdminTab(); break;
       case "rm-prices-form": await saveRemakePrices(); break;
       case "rm-source-form": await rmBeginCreate(false); break;
       case "rm-actor-form": await rmSaveActor(); break;
@@ -2820,10 +2915,9 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("hashchange", () => {
   if (!S.boot) return;
   const hash = location.hash.slice(1);
-  if (hash === "admin/models") {
-    S.adminTab="models";
-    if (S.page!=="admin") navigate("admin").catch(error=>toast(error.message));
-    else render();
+  if (hash === "admin" || (hash.startsWith("admin/") && Object.hasOwn(adminTabs, hash.slice(6)))) {
+    const tab = hash.slice(6) || "overview";
+    if (S.page !== "admin" || S.adminTab !== tab) navigate("admin", tab).catch(error=>toast(error.message));
   } else if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
     const id = hash.slice(8);
     if (S.page !== "remakes" || remakeState().target !== id) openRemake(id);
@@ -2848,9 +2942,9 @@ window.addEventListener("hashchange", () => {
       }
     }
     const hash = location.hash.slice(1);
-    if (hash==="admin/models") {
+    if (hash.startsWith("admin/") && Object.hasOwn(adminTabs, hash.slice(6))) {
       S.page="admin";
-      S.adminTab="models";
+      S.adminTab=hash.slice(6);
     } else if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
       await openRemake(hash.slice(8));
     } else if (hash.startsWith("detail/")) {
@@ -2858,7 +2952,7 @@ window.addEventListener("hashchange", () => {
     } else if (pageNames[hash]) S.page = hash;
     render();
     if (hash === "remakes") await openRemake("");
-    if (["credits","admin","overseas-ideas"].includes(S.page)) await navigate(S.page);
+    if (["credits","admin","overseas-ideas"].includes(S.page)) await navigate(S.page, S.adminTab);
     const pending = S.tasks.filter(
       (t) => !["SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"].includes(t.state),
     );

@@ -162,6 +162,44 @@ class AccessBudgetReviewTests(unittest.TestCase):
             self.assertEqual((row["input_tokens"],row["output_tokens"]),(4,7))
             self.assertGreater(row["reserved"], row["estimated"])
 
+    def test_overview_model_estimates_without_task_or_historical_rates(self):
+        from server.admin_overview import overview
+        from datetime import timedelta, datetime, timezone
+        admin = self.account(role="admin")
+        op = "model:default/alpha"
+        prices = {op: {"input_per_million": 2000000, "output_per_million": 3000000, "per_call": 3}}
+        with patch.dict(os.environ, {"DAOLOOK_EXTERNAL_PRICES": json.dumps(prices),
+                                     "DAOLOOK_USER_DAILY_BUDGET_MICROUSD": "50000",
+                                     "DAOLOOK_DAILY_BUDGET_MICROUSD": "50000"}), spending.scope(admin, paid=True):
+            call = spending.reserve(op, {"messages": [{"role": "user", "content": "hello"}], "max_tokens": 40})
+        spending.finish(call, {"id":"response-42","usage": {"input_tokens": 10, "output_tokens": 20}},request_ref='request-42')
+        today = datetime.now(timezone.utc).date()
+        yesterday = (today - timedelta(days=1)).isoformat()
+        with database.db() as c:
+            self.assertEqual({r[0] for r in c.execute('SELECT ref FROM provider_call_refs WHERE call_id=?',(call,))},
+                             {'response-42','request-42'})
+            for key, operation, state, tokens, day in (
+                ("old", op, "responded", 8, today.isoformat()),
+                ("failed", op, "failed", None, today.isoformat()),
+                ("video", "video:default/beta", "responded", None, yesterday),
+                ("api", "tikhub", "responded", None, yesterday),
+            ):
+                c.execute("INSERT INTO external_calls VALUES (?,?,?,?,?,?,?,?,?,?)",
+                          (key, admin, None, operation, day, 100, state, tokens, tokens, day))
+            report = overview(c, 7, today)
+        self.assertEqual(len(report["models"]), 2)
+        model = next(m for m in report["models"] if m["operation"] == op)
+        self.assertEqual((model["calls"], model["failed"], model["measured"], model["estimated"]), (3, 1, 1, 83))
+        self.assertEqual((model["input_tokens"], model["output_tokens"]), (18, 28))
+        latest = report["daily"][-1]
+        self.assertEqual((latest["input_tokens"], latest["output_tokens"], latest["model_failed"]), (18, 28, 1))
+        self.assertIsNone(report["daily"][-2]["input_tokens"])
+        self.assertEqual(latest["model_estimated"], 83)
+        self.assertIsNone(report["daily"][-2]["model_estimated"])
+        self.assertEqual(report["daily"][-3]["model_estimated"], 0)
+        self.assertEqual(report["daily"][-2]["model_reserved"], 100)
+        self.assertEqual(report["daily"][-2]["reserved"], 200)
+
     def test_demo_task_scope_refuses_real_transport_even_for_admin(self):
         admin = self.account(role='admin')
         with spending.scope(admin, paid=False), patch.object(adapters, 'public_opener') as opener:

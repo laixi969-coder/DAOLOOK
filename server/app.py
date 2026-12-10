@@ -11,7 +11,7 @@ from .ranking import score
 from .skills import SKILL_NAMES
 from . import audit, secret_store, spending, resource_limits, workspace, access, intake, account_deletion, mfa
 from .config import load_env, database_path
-from . import remakes, model_platforms
+from . import remakes, model_platforms, admin_overview, finance
 from .defaults import ENDPOINTS, REMAKE_PRICES, REMAKE_ROUTES
 from .http_security import BoundedHTTPServer, RateLimiter, StaticCache, Rejected, client_ip, validate_request
 
@@ -1711,6 +1711,41 @@ class Handler(BaseHTTPRequestHandler):
     def admin(self, method, path, data, u, q):
         if u["role"] != "admin":
             raise Error("需要超级管理员权限", 403)
+        if path == '/api/admin/finance/template' and method == 'GET':
+            return self.send(('\ufeff'+','.join(finance.HEADERS)+'\r\n').encode(), content_type='text/csv; charset=utf-8',
+                             headers={'Content-Disposition':'attachment; filename="daolook-finance.csv"'})
+        if path == '/api/admin/finance/import' and method == 'POST':
+            preview = data.get('preview')
+            if type(preview) is not bool:
+                raise Error('请选择校验或入账')
+            with db() as c:
+                c.execute('BEGIN IMMEDIATE')
+                result = finance.import_statement(c, data.get('csv'), preview, u['id'], self.request_id)
+            return self.send(result)
+        if path == '/api/admin/finance' and method == 'GET':
+            today = datetime.datetime.now(datetime.timezone.utc).date()
+            end = datetime.date.fromisoformat(q.get('end', [today.isoformat()])[0])
+            start = datetime.date.fromisoformat(q['start'][0]) if 'start' in q else datetime.date.fromordinal(max(1,end.toordinal()-29))
+            if end > today or not 0 <= (end-start).days < 366:
+                raise Error('请选择截至今天、最长 366 天的日期范围')
+            bounds = (start.isoformat(), (end+datetime.timedelta(days=1)).isoformat())
+            with db() as c:
+                c.execute('BEGIN')
+                issues = q.get('issues') == ['1']
+                if 'customer' in q or q.get('unassigned') == ['1'] or issues:
+                    kind = q.get('kind', [''])[0]
+                    page = q.get('page', ['1'])[0]
+                    if kind not in ('', *finance.KINDS.values()) or not re.fullmatch(r'[1-9][0-9]{0,7}', page):
+                        raise Error('流水类型或页码无效')
+                    customer = q.get('customer',[''])[0]
+                    result = finance.entry_page(c, bounds, customer, kind, int(page), issues)
+                    if not issues:
+                        result['projects'] = finance.project_comparison(c, bounds, customer)
+                elif q.get('by_plan') == ['1']:
+                    result = {'customers': finance.report(c,bounds,q.get('plan',[''])[0])['customers']}
+                else:
+                    result = finance.report(c, bounds)
+            return self.send(dict(result,start=start.isoformat(),end=end.isoformat()))
         if path=='/api/admin/platforms' or path.startswith('/api/admin/platforms/'):
             return self.platform_api(method,path,data,u,True)
         if path == '/api/admin/user/delete' and method == 'POST':
@@ -1723,6 +1758,57 @@ class Handler(BaseHTTPRequestHandler):
                 c.execute('BEGIN IMMEDIATE')
                 access.approve(c,data.get('user_id'),u['id'],'admin_approval',preserve_balance=preserve,request_id=self.request_id)
             return self.send({'ok':True})
+        if path == '/api/admin/overview' and method == 'GET':
+            days = q.get('days', ['30'])[0]
+            if days not in ('7', '30', '90'):
+                raise Error('请选择 7、30 或 90 天')
+            with db() as c:
+                c.execute('BEGIN')
+                report = admin_overview.overview(c, int(days))
+            return self.send(report)
+        if path in ('/api/admin/model-costs', '/api/admin/customer-followups') and method == 'GET':
+            followups = path.endswith('/customer-followups')
+            days = q.get('days', ['30'])[0]
+            page = q.get('page', ['1'])[0]
+            if days not in ('7', '30', '90') or not re.fullmatch(r'[1-9][0-9]{0,7}', page):
+                raise Error('分析周期或页码无效')
+            today = datetime.datetime.now(datetime.timezone.utc).date()
+            try:
+                end = datetime.date.fromisoformat(q.get('end', [today.isoformat()])[0])
+            except ValueError:
+                raise Error('统计截止日期无效')
+            if end > today or end.toordinal() < int(days) * (2 if followups else 1):
+                raise Error('统计截止日期超出范围')
+            if followups:
+                segment = q.get('segment', ['onboarding'])[0]
+                if segment not in admin_overview.FOLLOWUPS:
+                    raise Error('跟进人群无效')
+                with db() as c:
+                    periods = admin_overview.customer_periods(int(days), end)
+                    result = admin_overview.customer_list(c, periods, segment, int(page))
+                return self.send(result)
+            dimension = q.get('dimension', ['user'])[0]
+            search = q.get('search', [''])[0]
+            try:
+                scope = json.loads(q.get('scope', ['{}'])[0])
+                before = json.loads(q.get('cursor', ['null'])[0])
+            except ValueError:
+                raise Error('成本明细筛选条件无效')
+            if not admin_overview.valid_scope(dimension, scope):
+                raise Error('成本分析维度无效')
+            if before is not None and (dimension != 'calls' or not isinstance(before, list)
+                    or len(before) != 2 or not all(isinstance(x, str) and 0 < len(x) <= 250 for x in before)):
+                raise Error('调用分页位置无效')
+            if len(search) > 250:
+                raise Error('搜索条件无效')
+            with db() as c:
+                bounds = admin_overview.period_bounds(int(days), end)
+                c.execute('BEGIN')
+                if dimension == 'calls':
+                    result = admin_overview.call_page(c, bounds, scope, before)
+                else:
+                    result = admin_overview.cost_groups(c, bounds, dimension, int(page), search, scope)
+            return self.send(result)
         if path == '/api/admin/audit'  and method == 'GET':
             before=q.get('before',['9999'])[0]
             before_id=q.get('before_id',['~'])[0]

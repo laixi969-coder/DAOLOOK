@@ -144,20 +144,28 @@ def reserve(operation, payload):
         ident=uid()
         c.execute('INSERT INTO external_calls VALUES (?,?,?,?,?,?,?,?,?,?)',
                   (ident,identity['user'],identity.get('task'),operation,day,ceiling,'started',None,None,now()))
-        if operation.startswith('model:') and identity.get('task'):
-            updated = c.execute(
+        if operation.startswith('model:'):
+            c.execute("INSERT INTO model_call_rates VALUES (?,?,?,?)",
+                      (ident, price.get('input_per_million', 0), price.get('output_per_million', 0),
+                       price.get('per_call', 0) + images * price.get('per_image', 0)))
+        if identity.get('task') and operation.startswith('model:'):
+            c.execute(
                 "UPDATE task_model_metrics SET calls=calls+1,retries=retries+?,reserved=reserved+? "
                 "WHERE task_id=? AND mode='live' AND metered=1",
                 (int(MODEL_RETRY.get()), ceiling, identity['task']),
             )
-            if updated.rowcount:
-                c.execute("INSERT INTO model_call_rates VALUES (?,?,?,?)",
-                          (ident, price['input_per_million'], price['output_per_million'],
-                           price.get('per_call', 0) + images * price.get('per_image', 0)))
     return ident
 
 
-def finish(ident, result=None, failed=False):
+def estimated_microusd(inputs, outputs, input_rate, output_rate, fixed_fee):
+    if inputs is None or outputs is None or fixed_fee is None:
+        return None
+    amount = (fixed_fee + (inputs * input_rate + 999999) // 1000000
+              + (outputs * output_rate + 999999) // 1000000)
+    return amount if amount <= 2**63 - 1 else None
+
+
+def finish(ident, result=None, failed=False, request_ref=None):
     if not ident:return
     usage=(result or {}).get('usage',{}) if isinstance(result,dict) else {}
     if not isinstance(usage,dict):usage={}
@@ -166,18 +174,23 @@ def finish(ident, result=None, failed=False):
         return n if type(n) is int and 0<=n<=2**63-1 else None
     with db() as c:
         inputs, outputs = count('prompt_tokens'), count('completion_tokens')
+        if inputs is None:
+            inputs = count('input_tokens')
+        if outputs is None:
+            outputs = count('output_tokens')
         updated = c.execute("UPDATE external_calls SET state=?,input_tokens=?,output_tokens=? WHERE id=? AND state='started'",
                             ('failed' if failed else 'responded', inputs, outputs, ident))
-        if not updated.rowcount or failed:
+        if not updated.rowcount:
+            return
+        for ref in (request_ref, result.get('id') if isinstance(result,dict) else None):
+            if isinstance(ref,str) and re.fullmatch(r'[A-Za-z0-9_.:/-]{1,180}',ref):
+                c.execute('INSERT OR IGNORE INTO provider_call_refs(call_id,ref) VALUES (?,?)',(ident,ref))
+        if failed:
             return
         rate = c.execute("SELECT e.task_id,r.input_rate,r.output_rate,r.fixed_fee FROM model_call_rates r "
                          "JOIN external_calls e ON e.id=r.call_id WHERE r.call_id=?", (ident,)).fetchone()
         if rate:
-            complete = inputs is not None and outputs is not None
-            amount = (rate['fixed_fee'] + (inputs * rate['input_rate'] + 999999)//1000000
-                      + (outputs * rate['output_rate'] + 999999)//1000000) if complete else 0
-            if amount > 2**63 - 1:
-                complete, amount = False, 0
+            amount = estimated_microusd(inputs, outputs, rate['input_rate'], rate['output_rate'], rate['fixed_fee'])
             c.execute("UPDATE task_model_metrics SET usage_calls=usage_calls+?,estimated=estimated+?,"
-                      "input_tokens=input_tokens+?,output_tokens=output_tokens+? WHERE task_id=?",
-                      (int(complete), amount, inputs or 0, outputs or 0, rate['task_id']))
+                      "input_tokens=input_tokens+?,output_tokens=output_tokens+? WHERE task_id=? AND mode='live' AND metered=1",
+                      (int(amount is not None), amount or 0, inputs or 0, outputs or 0, rate['task_id']))
