@@ -7,7 +7,7 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from server import app
 
 class HTTPBoundaryTests(unittest.TestCase):
@@ -188,6 +188,7 @@ class SecurityPrimitiveTests(unittest.TestCase):
         class FastDeadlineHandler(app.Handler):
             request_read_timeout = 0.2
         server = BoundedHTTPServer(('127.0.0.1', 0), FastDeadlineHandler, max_connections=1)
+        server.handle_error = Mock(wraps=server.handle_error)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         first = socket.create_connection(server.server_address, timeout=2)
@@ -212,6 +213,7 @@ class SecurityPrimitiveTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join()
+        server.handle_error.assert_not_called()
 
 if __name__ == '__main__':
     unittest.main()

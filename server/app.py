@@ -213,9 +213,13 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in (headers or {}).items():
             if k.lower() != "cache-control":
                 self.send_header(k, v)
-        self.end_headers()
-        if self.command != "HEAD" and status != 304:
-            self.wfile.write(body)
+        try:
+            self.end_headers()
+            if self.command != "HEAD" and status != 304:
+                self.wfile.write(body)
+        except (ConnectionError, TimeoutError):
+            # The peer or our read deadline may already have closed the socket.
+            self.close_connection = True
 
     def session(self, c, user, mfa_verified=False):
         token = secrets.token_urlsafe(32)
