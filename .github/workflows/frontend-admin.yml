@@ -1,0 +1,19 @@
+name: Build admin frontend
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'web-admin/**'
+      - 'web-shared/**'
+      - 'scripts/frontend_release.py'
+      - 'server/frontend.py'
+      - '.github/workflows/frontend-artifact.yml'
+      - '.github/workflows/frontend-admin.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    uses: ./.github/workflows/frontend-artifact.yml
+    with:
+      app: admin

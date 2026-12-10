@@ -1,54 +1,4 @@
 "use strict";
-const $ = (s) => document.querySelector(s),
-  $$ = (s) => [...document.querySelectorAll(s)];
-const paths = {
-  video: "M3 5h13v14H3zM16 10l5-3v10l-5-3",
-  home: "M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z",
-  spark: "m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z",
-  grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
-  folder:
-    "M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
-  edit: "m15 4 5 5M4 16 16 4a2 2 0 0 1 4 4L8 20H4z",
-  clock: "M12 8v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
-  coin: "M12 7v10M15 8h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
-  link: "m10 13 4-4M8 15l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 9l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0",
-  layers: "m12 3 10 5-10 5L2 8zm-9 9 9 5 9-5M3 16l9 5 9-5",
-  user: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 8 0 0 1 16 0v2",
-  search: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6",
-  arrow: "M4 12h16m-6-6 6 6-6 6",
-  back: "M20 12H4m6-6-6 6 6 6",
-  heart: "M20 5c-3-3-6-1-8 1-2-2-5-4-8-1-5 5 3 11 8 15 5-4 13-10 8-15",
-  star: "m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z",
-  chat: "M21 11a9 9 0 0 1-9 9H3l2-5a9 9 0 1 1 16-4",
-  trend: "m3 17 6-6 4 4 8-10m-6 0h6v6",
-  download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
-  plus: "M12 5v14M5 12h14",
-  check: "m5 12 4 4L19 6",
-  close: "m6 6 12 12M6 18 18 6",
-  copy: "M9 9h12v12H9zM15 5V2H2v13h3",
-  trash: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7",
-  image: "M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5M16 7h.01",
-  "cover-brand": "M4 2h16v20H4zM7 6h10M7 10h10v9H7z",
-  "cover-method": "M4 2h16v20H4zM7 8h4M7 12h4M7 16h4M14 6h6v12h-6z",
-  "cover-portrait": "M4 2h16v20H4zM4 14h16M7 18h8",
-  help: "M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
-  settings:
-    "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
-  logout: "M10 4H4v16h6M10 12h12m-4-4 4 4-4 4",
-  menu: "M3 6h18M3 12h18M3 18h18",
-  shield: "M12 2 3 6v6q0 6 9 10 9-4 9-10V6zm-5 10 3 3 7-7",
-  refresh: "M20 8a8 8 0 1 0 0 8M20 3v5h-5",
-};
-const icon = (n) =>
-  `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[n] || paths.spark}"/></svg>`;
-const esc = (v) =>
-  String(v ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
 const S = {
   boot: null,
   project: localStorage.getItem("daolook-project"),
@@ -63,8 +13,6 @@ const S = {
   workspace: { sources: [], creations: [], assets: [], images: [] },
   tasks: [],
   detail: null,
-  adminTab: "overview",
-  adminDays: 30,
   busy: false,
   entryText: "",
   requirements: "",
@@ -94,11 +42,6 @@ const editStore = CreationTools.createEditStore({
   get length() { return sessionStorage.length; },
 });
 function saveDraft() { if (S.workspaceKey && S.workspaceKey === workspaceKey()) S.draftSaved = drafts.save(S.workspaceKey, S.original); }
-function showFormError(form, message) {
-  let error = form?.querySelector('.form-error');
-  if (!error && form) { error=document.createElement('p');error.className='inline-error form-error';error.setAttribute('role','alert');form.prepend(error); }
-  if(error) {error.textContent=message;error.tabIndex=-1;error.focus();} else toast(message);
-}
 const pageNames = {
   discover: "开始创作",
   remakes: "视频复刻",
@@ -109,31 +52,9 @@ const pageNames = {
   assets: "项目资料",
   tasks: "任务记录",
   credits: "积分账本",
-  admin: "管理后台",
   detail: "内容拆解",
 };
-async function api(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
-  });
-  let result;
-  try { result = await response.json(); } catch { throw new Error(response.status === 429 ? '操作太频繁，请稍后再试' : '服务暂时未响应，请稍后重试；已提交任务可在任务记录查看'); }
-  if (!response.ok) throw new Error(result.error || (response.status === 429 ? '操作太频繁，请稍后再试' : '请求失败，请稍后重试'));
-  return result;
-}
-const post = (path, data) =>
-  api(path, { method: "POST", body: JSON.stringify(data) });
 const body = (d) => ({ ...d, project_id: S.project });
-function toast(message) {
-  $("#toast").textContent = message;
-  $("#toast").classList.add("show");
-  clearTimeout(window.toastTimer);
-  window.toastTimer = setTimeout(
-    () => { $("#toast").classList.remove("show"); $("#toast").textContent = ""; },
-    3600,
-  );
-}
 function fmt(n) {
   return Number(n) >= 10000
     ? (Number(n) / 10000).toFixed(1) + "w"
@@ -141,24 +62,9 @@ function fmt(n) {
       ? (Number(n) / 1000).toFixed(1) + "k"
       : String(n ?? "—");
 }
-function date(d) {
-  return new Date(d).toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
 function art(s) {
   if (safeImage(s.data.cover_url)) return esc(s.data.cover_url);
   return `/art/${["slow", "home", "coffee", "travel", "food", "book"].includes(s.data.theme) ? s.data.theme : "book"}.svg`;
-}
-function empty(title, text, action = "") {
-  return `<div class="empty">${icon("spark")}<h3>${title}</h3><p>${text}</p>${action}</div>`;
-}
-function button(label, action, style = "secondary", ic = "", attrs = "") {
-  return `<button class="btn ${style}" data-action="${action}" ${attrs}>${ic ? icon(ic) : ""}${label}</button>`;
 }
 async function bootstrap() {
   S.boot = await api("/api/bootstrap");
@@ -251,21 +157,14 @@ function shell() {
     )
     .join(
       "",
-    )}</nav><div class="nav-label">管理</div><nav class="nav">${[["tasks", "clock", "任务记录"], ["credits", "coin", "积分账本"], ...(user.role === "admin" ? [["admin", "settings", "管理后台"]] : [])].map(([id, ic, label]) => `<button class="${S.page === id ? "active" : ""}" data-page="${id}">${icon(ic)}${label}</button>`).join("")}</nav><div class="sidebar-bottom"><div class="credit-mini"><div class="top">${icon("coin")}创作积分</div><div class="balance">${S.boot.credits.balance.toLocaleString()}<small>可用积分</small></div><div class="credit-track"><span style="width:${Math.min(100, S.boot.credits.balance / 3)}%"></span></div><button data-page="credits">查看积分与消耗 ${icon("arrow")}</button></div><button class="profile" data-action="account"><span class="avatar">${user.email.startsWith("demo-") ? "D" : esc(user.email[0].toUpperCase())}</span><span>${user.email.startsWith("demo-") ? "登录 / 注册" : "账号与项目"}<small>${user.role === "admin" ? "超级管理员" : user.email.startsWith("demo-") ? "演示工作空间" : "个人创作者"}</small></span>${icon("settings")}</button></div></aside><main class="main"><header class="topbar"><div class="breadcrumb"><button class="mobile-menu" data-action="menu" aria-label="展开菜单">${icon("menu")}</button>${icon("home")}<span>/</span><span class="crumb-name">${esc(project?.name)}</span><span>/</span><strong>${pageNames[S.page]}</strong></div><div class="top-actions"><span class="mode">${S.boot.mode === "demo" ? "演示模式 · 仅体验模板" : "已连接服务"}</span><button class="text-btn" data-action="help">${icon("help")}使用指南</button><span class="avatar">${user.email.startsWith("demo-") ? "D" : esc(user.email[0].toUpperCase())}</span></div></header><div class="content" id="content">${pageContent()}</div></main></div>`;
-}
-// Secondary help is opt-in; native details supports keyboard and touch.
-function infoTip(label, text) {
-  return `<details class="info-tip"><summary aria-label="${esc(label)}"><span aria-hidden="true">ⓘ</span></summary><span class="info-tip-content">${esc(text)}</span></details>`;
-}
-function heading(title, description = "", right = "") {
-  return `<div class="heading"><div><h1>${title}</h1>${description ? `<p>${description}</p>` : ""}</div>${right}</div>`;
+    )}</nav><div class="nav-label">我的账号</div><nav class="nav">${[["tasks", "clock", "任务记录"], ["credits", "coin", "积分账本"]].map(([id, ic, label]) => `<button class="${S.page === id ? "active" : ""}" data-page="${id}">${icon(ic)}${label}</button>`).join("")}</nav><div class="sidebar-bottom"><div class="credit-mini"><div class="top">${icon("coin")}创作积分</div><div class="balance">${S.boot.credits.balance.toLocaleString()}<small>可用积分</small></div><div class="credit-track"><span style="width:${Math.min(100, S.boot.credits.balance / 3)}%"></span></div><button data-page="credits">查看积分与消耗 ${icon("arrow")}</button></div><button class="profile" data-action="account"><span class="avatar">${user.email.startsWith("demo-") ? "D" : esc(user.email[0].toUpperCase())}</span><span>${user.email.startsWith("demo-") ? "登录 / 注册" : "账号与项目"}<small>${user.role === "admin" ? "超级管理员" : user.email.startsWith("demo-") ? "演示工作空间" : "个人创作者"}</small></span>${icon("settings")}</button></div></aside><main class="main"><header class="topbar"><div class="breadcrumb"><button class="mobile-menu" data-action="menu" aria-label="展开菜单">${icon("menu")}</button>${icon("home")}<span>/</span><span class="crumb-name">${esc(project?.name)}</span><span>/</span><strong>${pageNames[S.page]}</strong></div><div class="top-actions"><span class="mode">${S.boot.mode === "demo" ? "演示模式 · 仅体验模板" : "已连接服务"}</span><button class="text-btn" data-action="help">${icon("help")}使用指南</button><span class="avatar">${user.email.startsWith("demo-") ? "D" : esc(user.email[0].toUpperCase())}</span></div></header><div class="content" id="content">${pageContent()}</div></main></div>`;
 }
 function pageContent() {
   const user=S.boot.user;
   const pending=S.boot.mode==='live' && (user.live_access===false || user.live_access===0);
   const notice=pending?`<div class="notice">${user.demo_account?'演示账号不能使用真实服务，请登录或注册已验证的邮箱账号。':`当前账号需验证邮箱或由管理员开通后使用真实服务。${button('验证邮箱 / 查看开通方式','account','secondary small')}`}</div>`:'';
   const content=notice+pageBody();
-  return content + (!["remakes", "admin"].includes(S.page) && S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">当前为已加载内容；筛选与统计基于已加载记录。</span></div>` : "");
+  return content + (S.page !== "remakes" && S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">当前为已加载内容；筛选与统计基于已加载记录。</span></div>` : "");
 }
 async function loadMoreWorkspace() {
   const key=workspaceKey(),cursor=S.workspace.pagination?.cursor,request=workspaceRequestSequence;
@@ -335,8 +234,6 @@ function pageBody() {
       return tasks()+(S.tasks.length>=100&&!S.tasksEnd?button("加载更早的任务","older-tasks"):"");
     case "credits":
       return credits()+(S.ledger?.length>=200&&!S.ledgerEnd?button("加载更早的流水","older-ledger"):"");
-    case "admin":
-      return admin();
     default:
       return discover();
   }
@@ -1155,23 +1052,6 @@ function assets() {
         ))
   );
 }
-const states = {
-  PENDING: "排队中",
-  FETCHING: "获取内容",
-  PROCESSING: "处理中",
-  ANALYZING: "拆解中",
-  GENERATING: "生成中",
-  SUCCEEDED: "已完成",
-  FAILED: "失败 · 已退款",
-  PARTIAL: "部分完成",
-  CANCELLED: "已取消",
-};
-const skillStates = {
-  Draft: "草稿",
-  Test: "测试中",
-  Published: "生效中",
-  Archived: "已归档",
-};
 function tasks() {
   const items = S.tasks.filter((t) => t.project_id === S.project);
   return (
@@ -1197,59 +1077,6 @@ function credits() {
 }
 function ledgerTable() {
   return `<div class="table-wrap"><table><thead><tr><th>流水说明</th><th>类型</th><th>可用积分变动</th><th>时间</th></tr></thead><tbody>${S.ledger.map((l) => `<tr><td>${esc(l.description.replace(/\b(original|create|analyze|cover)\b/g, key => ({original:"内容创作",create:"参考改写",analyze:"内容拆解",cover:"封面生成"})[key]))}</td><td>${{ GRANT: "发放", DEDUCT: "扣减", FREEZE: "冻结", REFUND: "退回", SETTLE: "结算" }[l.kind] || l.kind}</td><td style="color:${l.amount > 0 ? "#718d42" : "inherit"}">${l.amount > 0 ? "+" : ""}${l.amount}</td><td>${date(l.created_at)}</td></tr>`).join("")}</tbody></table></div>`;
-}
-const adminTabs = {
-  overview: "运营总览", finance: "财务对账", tasks: "任务管理", users: "用户与积分", usage: "费用预算",
-  models: "模型平台", skills: "Skill 版本", audit: "操作审计", config: "服务配置",
-};
-function admin() {
-  if (S.boot.user.role !== "admin")
-    return empty("无管理权限", "请使用管理员邮箱登录。");
-  const overview = S.adminTab === "overview";
-  const finance = S.adminTab === "finance";
-  const nav = Object.entries(adminTabs).map(([id,label]) =>
-    `<button id="admin-nav-${id}" class="chip ${S.adminTab === id ? "active" : ""}"
-      ${S.adminTab === id ? 'aria-current="page"' : ""} data-admin-tab="${id}">${label}</button>`).join("");
-  let content;
-  if (S.adminError) {
-    content = `<div class="notice" role="alert">${esc(S.adminError)} ${button("重新加载", "admin-refresh", "secondary small")}</div>`;
-  } else if (finance ? S.adminFinance : overview ? S.adminOverview : S.admin) {
-    content = finance ? financeView(S.adminFinance) : overview ? renderAdminOverview(S.adminOverview) : adminBody();
-  } else {
-    content = '<div class="loading-line" role="status"><span class="spinner"></span>正在读取后台数据…</div>';
-  }
-  return `<div class="admin-shell">${heading(finance ? "财务对账" : overview ? "全站运营看板" : "DAOLOOK 管理后台", "",
-    overview ? overviewControls() : "")}<nav class="admin-tabs" aria-label="后台版块">${nav}</nav>${content}</div>`;
-}
-const modelRouteLabels = {
-  analyze: "内容拆解", create: "再创作", cover: "封面生成",
-  remake_vision: "复刻画面拆解 · 支持图片输入的文本模型",
-  remake_image: "复刻关键帧 · Seedream 多图生成",
-  remake_video: "复刻有声视频 · Seedance 全模态参考",
-};
-function adminBody() {
-  const a = S.admin,
-    c = a.config;
-  if(S.adminTab==='audit')return `<p class="hint">仅记录操作者、目标和脱敏变更摘要，不保存密码或密钥。</p><div class="table-wrap"><table><thead><tr><th>时间</th><th>操作者</th><th>操作</th><th>目标与摘要</th><th>参考编号</th></tr></thead><tbody>${(a.audit||[]).map(r=>`<tr><td>${date(r.created_at)}</td><td>${esc(r.actor_id)}</td><td>${esc(r.action)}</td><td>${esc(r.target)} ${esc(r.details)}</td><td>${esc(r.request_id)}</td></tr>`).join('')}</tbody></table></div>${a.audit?.length>=100&&!S.auditEnd?button('加载更早审计','older-audit'):''}`;
-  if(S.adminTab==='usage')return remakePricesPanel(a)+`<p>系统按配置费率、目录价格或内置估值预留每次调用的预算，失败调用也计入。实际费用以平台账单为准。</p><div class="table-wrap"><table><thead><tr><th>UTC 日期</th><th>账号</th><th>请求数</th><th>预留美元</th></tr></thead><tbody>${(a.usage||[]).map(r=>`<tr><td>${esc(r.day)}</td><td>${esc(r.user_id)}</td><td>${r.calls}</td><td>${(r.reserved_microusd/1000000).toFixed(6)}</td></tr>`).join('')}</tbody></table></div>`;
-  if (S.adminTab === "models") return modelAdminPanel(a);
-  if (S.adminTab === "users")
-    return `<div class="table-wrap"><table><thead><tr><th>邮箱</th><th>角色</th><th>可用 / 冻结</th><th>操作</th></tr></thead><tbody>${a.users.map((u) => `<tr><td>${esc(u.email)}</td><td>${u.role}</td><td>${u.balance} / ${u.frozen}</td><td>${button("调整积分", "grant", "secondary small", "coin", `data-id="${u.id}" data-balance="${u.balance}" data-email="${esc(u.email)}"`)} ${button("查看流水", "user-ledger", "secondary small", "clock", `data-id="${u.id}"`)} ${button("重置密码", "reset-password", "secondary small", "edit", `data-id="${u.id}"`)} ${u.role !== "admin" ? button("删除账号", "delete-user", "secondary small", "close", `data-id="${u.id}"`) : ""} ${u.demo_account?'<span class="hint">演示账号</span>':(u.live_access===false || u.live_access===0)?button("开通真实服务", "activate-access", "secondary small", "check", `data-id="${u.id}"`):'<span class="hint">已开通真实服务</span>'}</td></tr>`).join("")}</tbody></table></div>`;
-  if (S.adminTab === "tasks")
-    return `<div class="table-wrap"><table><thead><tr><th>任务 ID</th><th>类型</th><th>状态 / 错误</th><th>操作</th></tr></thead><tbody>${a.tasks.map((t) => `<tr><td>${t.id.slice(0, 10)}</td><td>${t.kind}</td><td>${states[t.state]} ${esc(t.error || "")}</td><td>${t.state === "FAILED" ? button("重试（重新计费）", "retry", "secondary small", "refresh", `data-id="${t.id}"`) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
-  if (S.adminTab === "skills")
-    return `<div class="actions" style="margin-bottom:20px">${button("创建 Skill 草稿", "new-skill", "primary", "plus")}</div><div class="notice">每类任务只有一条「生效中」的 Prompt，真实拆解与创作只读它。要改 Prompt 就点「编辑为新版本」：保存草稿 → 测试 → 发布，发布即替换生效版本（旧版转为已归档）。</div><div class="asset-grid">${a.skills.map((s) => `<article class="asset-card"><span class="status">${skillStates[s.status] || s.status}</span><h3>${esc(s.name)} · v${s.version}</h3><details class="skill-prompt"><summary>查看完整 Prompt</summary><pre>${esc(s.prompt)}</pre></details><div class="actions">${button("编辑为新版本", "edit-skill", "secondary small", "edit", `data-id="${s.id}"`)}${button("复制", "copy-skill", "secondary small", "copy", `data-id="${s.id}"`)}${s.status === "Draft" ? button("测试", "test-skill", "secondary small", "check", `data-id="${s.id}"`) : s.status === "Test" ? button("发布", "publish-skill", "primary small", "check", `data-id="${s.id}"`) : s.status === "Archived" ? button("回滚至此版本", "publish-skill", "primary small", "check", `data-id="${s.id}"`) : ""}</div></article>`).join("")}</div>`;
-  return `<form id="config-form"><div class="admin-grid"><section class="panel"><h2>模型平台</h2>${button("管理模型平台", "manage-model-platforms", "secondary", "settings")}</section><section class="panel"><h2>TikHub 数据源</h2>${field("Base URL", "tikhub-base", c.tikhub.base_url)}${field("API Key", "tikhub-key", c.tikhub.api_key, "password")}<div class="actions">${button("测试连接", "test-tikhub-key", "secondary small", "refresh")}</div><details class="platform-options"><summary>高级数据接口</summary><label class="field"><span>平台端点映射（JSON）</span><textarea id="endpoints" rows="8">${esc(JSON.stringify(c.tikhub.endpoints, null, 2))}</textarea></label>${button("测试参考链接", "test-tikhub", "secondary small", "link")}</details></section><section class="panel"><h2>积分与系统</h2><label class="field"><span>运行模式</span><select id="run-mode"><option value="demo" ${c.mode === "demo" ? "selected" : ""}>演示模式</option><option value="live" ${c.mode === "live" ? "selected" : ""}>真实服务</option></select></label>${field("拆解积分", "cost-analyze", c.rules.analyze, "number")}${field("再创作积分", "cost-create", c.rules.create, "number")}${field("封面积分", "cost-cover", c.rules.cover, "number")}${field("自主创作积分", "cost-original", c.rules.original ?? c.rules.create, "number")}${field("海外搜索积分（缓存命中退回）", "cost-search", c.rules.search ?? 1, "number")}${field("定向重写积分（单条稿件）", "cost-rewrite", c.rules.rewrite ?? 3, "number")}${field("资料整理积分（默认 0 不收费）", "cost-facts", c.rules.facts ?? 0, "number")}${field("原片逐镜拆解积分", "cost-remake-analyze", c.rules.remake_analyze ?? 5, "number")}${field("复刻人物分镜积分", "cost-remake-board", c.rules.remake_board ?? 8, "number")}${field("复刻视频合成积分", "cost-remake-render", c.rules.remake_render ?? 24, "number")}${field("批量上限", "batch-limit", c.limits.batch, "number")}${field("请求超时（秒）", "timeout", c.limits.timeout, "number")}${field("模型重试次数", "retries", c.limits.retries ?? 1, "number")}${field("临时资料保留时长（小时）", "temporary-ttl", c.limits.temporary_ttl_hours ?? 24, "number")}${field("博主/关键词精选条数", "discover-pick", c.limits.discover_pick ?? 3, "number")}</section><section class="panel"><h2>邮件服务（验证码）</h2><label class="check-row"><input type="checkbox" id="mail-enabled" ${c.mail?.enabled ? "checked" : ""}>启用：注册需验证邮箱，支持找回密码</label>${field("SMTP 地址", "mail-host", c.mail?.host || "")}${field("端口", "mail-port", c.mail?.port ?? 465, "number")}<label class="field"><span>加密方式</span><select id="mail-security"><option value="ssl" ${c.mail?.security !== "starttls" ? "selected" : ""}>SSL（通常 465）</option><option value="starttls" ${c.mail?.security === "starttls" ? "selected" : ""}>STARTTLS（通常 587）</option></select></label>${field("用户名", "mail-user", c.mail?.username || "")}${field("密码 / 授权码", "mail-password", c.mail?.password || "", "password")}${field("发件人", "mail-sender", c.mail?.sender || "")}<div class="actions" style="margin-top:15px">${button("发送测试邮件", "test-mail", "secondary small", "check")}</div><div class="hint">真实服务注册必须验证邮箱，需启用邮件；白名单只限制可注册邮箱。已有账号也可由管理员明确开通。</div></section><section class="panel"><h2>注册与白名单</h2><label class="check-row"><input type="checkbox" id="signup-whitelist" ${c.signup?.whitelist ? "checked" : ""}>开启注册白名单：只有名单内邮箱可以注册</label><label class="field"><span>白名单邮箱 <small style="display:inline;font-weight:400">每行一个，也可用逗号分隔</small></span><textarea id="signup-emails" rows="8" placeholder="name@example.com">${esc((c.signup?.emails || []).join("\n"))}</textarea></label>${field("新用户赠送积分", "signup-welcome", c.signup?.welcome_credits ?? 100, "number")}<div class="hint">白名单只限制新注册，已注册的用户不受影响；.env 管理员凭证仅用于首次引导，不会在重启时覆盖后台设置。赠送积分只对之后注册的新用户生效，设为 0 则不赠送。</div></section><section class="panel"><h2>内容排序权重</h2><label class="field"><span>评分权重（JSON）</span><textarea id="ranking" rows="10">${esc(JSON.stringify(c.ranking, null, 2))}</textarea></label><div class="hint">缺少真实账号近期样本和赛道中位数时，不展示未经验证的异常爆款结论。正式排序需用真实样本校准。</div></section></div><button class="btn primary" type="submit" style="margin-top:25px">${icon("check")}保存配置</button></form>`;
-}
-function field(label, id, value = "", type = "text") {
-  return `<label class="field"><span>${label}</span><input id="${id}" type="${type}" value="${esc(value)}" ${type === "number" ? 'min="0" step="any"' : ""}></label>`;
-}
-function skillModal(name = "xhs_analysis", prompt = "", title = "创建 Skill 草稿") {
-  modal(
-    title,
-    `<p class="subtext">保存会生成新的 Draft 版本，不会改动当前生效版本。结构测试通过后发布，发布即替换生效版本。</p><form id="skill-form"><label class="field"><span>任务类型</span><select id="skill-name">${["xhs_analysis", "douyin_analysis", "xhs_creation", "douyin_creation", "xhs_original", "douyin_original", "xhs_rewrite", "douyin_rewrite", "xhs_redteam", "douyin_redteam", "tiktok_original", "instagram_original", "youtube_original", "overseas_original"].map((n) => `<option ${n === name ? "selected" : ""}>${n}</option>`).join("")}</select></label><label class="field"><span>Skill / Prompt</span><textarea id="skill-prompt" rows="12" required placeholder="输入平台拆解或创作规则…">${esc(prompt)}</textarea></label><button class="btn primary full" type="submit">保存草稿</button></form>`,
-    true,
-  );
 }
 async function coverStudio(id, saved) {
   const key=workspaceKey(),request=workspaceRequestSequence;
@@ -1419,24 +1246,6 @@ function coverCard(i) {
   return `<section class="generated-cover"><img src="${esc(safeImage(d.url))}" alt="${esc(d.brief?.title || "已生成封面")}"><p class="muted">${esc(d.brief ? { brand: "品牌杂志", method: "方法清单", portrait: "真人冲击" }[d.brief.style] : "历史封面")}${d.demo ? " · 基于演示稿件" : ""}</p><div class="actions">${button("PNG", "cover-png", "secondary small", "download", `data-id="${i.id}"`)}${button("JPG", "cover-jpg", "secondary small", "download", `data-id="${i.id}"`)}${d.brief ? button("编辑新版本", "edit-cover", "secondary small", "edit", `data-id="${i.id}"`) : ""}</div></section>`;
 }
 
-function modal(title, content, wide = false) {
-  S.editSession = null;
-  S.modalFocus = document.activeElement;
-  $("#overlay").innerHTML =
-    `<div class="overlay"><section class="dialog ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dialog-head"><h2>${title}</h2><button class="close" data-action="close" aria-label="关闭">${icon("close")}</button></div>${content}</section></div>`;
-  setTimeout(
-    () =>
-      $(
-        ".dialog input:not([type=hidden]), .dialog textarea, .dialog button",
-      )?.focus(),
-    30,
-  );
-}
-function close() {
-  S.editSession = null;
-  $("#overlay").innerHTML = "";
-  S.modalFocus?.focus();
-}
 function projectsModal() {
   modal(
     "你的项目空间",
@@ -1467,7 +1276,7 @@ function login(register = false, reset = false) {
     field("邮箱地址", "email", "", "email") +
     (reset || (register && S.mail) ? codeField : "") +
     field(reset ? "新密码（至少 8 位）" : "密码（至少 8 位）", "password", "", "password") +
-    (!register && !reset ? `<label class="field"><span>管理员动态验证码（普通账号留空）</span><input id="totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>` : "");
+    (!register && !reset ? `<label class="field" id="totp-field" hidden><span>动态验证码</span><input id="totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>` : "");
   const submit = reset ? "重置并登录" : register ? "创建账号" : "邮箱登录";
   const links = reset
     ? '<button class="text-btn" data-action="toggle-login">返回登录</button>'
@@ -1481,54 +1290,12 @@ async function loadPublic() {
   S.whitelist = pub.whitelist;
   S.mail = !!pub.mail;
 }
-let adminRequest = 0;
-async function loadAdminTab(keepCostPath = false) {
-  const costRoute = keepCostPath === true ? S.adminCostRoute : null;
-  if (S.page !== "admin" || S.boot?.user.role !== "admin") return;
-  const request = ++adminRequest, key = workspaceKey();
-  const overview = S.adminTab === "overview";
-  const finance = S.adminTab === "finance";
-  S.adminFinance = null;
-  if (overview) S.adminOverview = null;
-  else S.admin = null;
-  S.adminError = "";
-  render();
-  try {
-    const data = await api(finance ? "/api/admin/finance?" + new URLSearchParams(S.financeRange||{})
-      : overview ? "/api/admin/overview?days=" + S.adminDays : "/api/admin");
-    if (request !== adminRequest || S.page !== "admin" || key !== workspaceKey()) return;
-    if (finance) S.adminFinance = data;
-    else if (overview) S.adminOverview = data;
-    else {
-      S.admin = data;
-      S.auditEnd = (data.audit?.length || 0) < 100;
-    }
-  } catch (error) {
-    if (request !== adminRequest || S.page !== "admin" || key !== workspaceKey()) return;
-    S.adminError = error.message;
-  }
-  render();
-  if (overview && S.adminOverview) await Promise.all([
-    loadCostGroups(costRoute?.dimension || S.adminCostDimension || "user", costRoute || {}),
-    loadFollowups()
-  ]);
-}
-function adminHash(tab) {
-  return tab === "overview" ? "admin" : "admin/" + tab;
-}
-async function selectAdminTab(tab) {
-  if (!Object.hasOwn(adminTabs, tab)) return;
-  S.adminTab = tab;
-  history.replaceState(null, "", "#" + adminHash(tab));
-  await loadAdminTab();
-}
-async function navigate(page, tab = "overview") {
+async function navigate(page) {
   const key = workspaceKey();
   S.page = page;
   S.creationSource = null;
   S.focusCreation = null;
-  if (page === "admin") S.adminTab = tab;
-  location.hash = page === "admin" ? adminHash(tab) : page;
+  location.hash = page;
   render();
   if (page === "remakes") {remakeState().target=""; await loadRemakes("");}
   if (page === "overseas-ideas") await loadOverseasIdeas();
@@ -1538,7 +1305,6 @@ async function navigate(page, tab = "overview") {
     S.ledger = ledger; S.ledgerEnd = ledger.length < 200;
     render();
   }
-  if (page === "admin") await loadAdminTab();
   window.scrollTo({ top: 0 });
 }
 async function openSource(id) {
@@ -1715,51 +1481,6 @@ async function mutate(path, method, data) {
   render();
 }
 const actions = {
-  "finance-import": () => financeImportDialog(),
-  "finance-assign": el => financeAssignDialog(Number(el.dataset.index)),
-  "finance-issues": () => openFinanceDetail({issues:true}),
-  "finance-customer": el => {
-    const user = S.adminFinance.customers.find(row=>row.id===el.dataset.key);
-    return openFinanceDetail({user:user.id,name:user.name});
-  },
-  "finance-plan": el => openFinanceDetail({plan:el.dataset.key}),
-  "finance-group": el => {
-    Object.assign(S.adminFinance,{group:el.dataset.group,page:1,search:"",filter:"",detail:null}); render();
-  },
-  "finance-page": el => {
-    S.adminFinance.page=Number(el.dataset.page); $("#finance-groups").innerHTML=financeGrouping(S.adminFinance);
-  },
-  "finance-back": () => { S.adminFinance.detail=null; $("#finance-detail").innerHTML=""; $("#finance-groups button")?.focus(); },
-  "finance-detail-retry": () => openFinanceDetail(S.adminFinance.detail),
-  "finance-detail-page": el => openFinanceDetail({...S.adminFinance.detail,page:Number(el.dataset.page)}),
-  "admin-period": async (el) => {
-    S.adminDays = Number(el.dataset.days);
-    await loadAdminTab(true);
-  },
-  "admin-refresh": () => loadAdminTab(true),
-  "cost-dimension": el => loadCostGroups(el.dataset.dimension, {focusId:el.id, period:S.adminOverview.costView?.period}),
-  "cost-current": () => reloadCostLevel({period:"current", page:1, cursors:[null], summary:null,
-    focusId:S.adminOverview.costView.trail.length ? "cost-view-title" : "cost-dim-" + S.adminCostDimension}),
-  "followup-segment": el => loadFollowups(el.dataset.segment, 1, true),
-  "followup-retry": () => loadFollowups(S.adminOverview.followup.segment, S.adminOverview.followup.page, true),
-  "followup-page": el => loadFollowups(S.adminOverview.followup.segment, Number(el.dataset.page), true),
-  "followup-cost": el => openFollowupCost(Number(el.dataset.index)),
-  "followup-finance": el => {
-    const list=S.adminOverview.followup, user=list.data.customers[Number(el.dataset.index)];
-    return showCustomerFinance(user.id,user.email,list.segment==="quiet");
-  },
-  "cost-finance": () => {
-    const view=S.adminOverview.costView, user=view.trail[0];
-    return showCustomerFinance(user.id,user.name,view.period==="previous");
-  },
-  "cost-page": el => {
-    const view = S.adminOverview.costView;
-    return reloadCostLevel({page:Number(el.dataset.pageNumber), focusId:view.trail.length ? "cost-view-title" : "cost-dim-" + view.dimension});
-  },
-  "cost-clear": () => reloadCostLevel({page:1, search:"", focusId:"cost-search-query"}),
-  "cost-retry": () => reloadCostLevel({focusId:"cost-dim-" + S.adminCostDimension}),
-  "cost-open": el => openCostGroup(Number(el.dataset.index)),
-  "cost-ancestor": el => openCostAncestor(Number(el.dataset.depth)),
   "question-library": () => questionLibrary(),
   "question-page": (el) => questionLibrary(Number(el.dataset.offset)),
   "question-new": () => editQuestion(),
@@ -1910,14 +1631,6 @@ const actions = {
       `<option value="${key}" ${key !== "lifetime" && !(age >= WINDOW_HOURS[key]) ? "disabled" : ""}>${key === "lifetime" ? label : "发布后 " + label}</option>`).join("");
     modal("记录发布效果", `<form id="results-form"><label class="field"><span>统计截至</span><select id="result-window">${periods}</select></label>${infoTip("如何填写观察期","按所选时点填写当时的累计值。发布满相应时长后可填固定观察期。未知留空，确实没有填 0。有效咨询指目标客户提出具体需求。")}<div class="result-fields">${Object.entries(RESULT_FIELDS).map(([key,label]) => `<label class="field"><span>${label}</span><input type="number" id="result-${key}" min="0" max="1000000000" step="${key === "spend" ? "0.01" : "1"}" value="${r[key] ?? ""}" placeholder="未记录"></label>`).join("")}</div><label class="field"><span>客户追问（这篇共用，可选）</span><textarea id="result-note" maxlength="1000" rows="2" placeholder="记录客户原话和场景，隐去联系方式。">${esc(r.note || "")}</textarea></label><button type="submit" class="btn primary full">保存本次记录</button></form>`);
   },
-  "user-ledger": async (el) => {
-    const rows = await api("/api/admin/ledger?user_id=" + el.dataset.id);
-    modal(
-      "用户积分流水",
-      `<div class="table-wrap"><table><thead><tr><th>说明</th><th>变动</th><th>时间</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.description)}</td><td>${r.amount}</td><td>${date(r.created_at)}</td></tr>`).join("")}</tbody></table></div>`,
-      true,
-    );
-  },
   "filter-favorites": () => {
     S.onlyFavorites = !S.onlyFavorites;
     render();
@@ -1954,7 +1667,6 @@ const actions = {
   discover: () => navigate("discover"),
   refresh: async () => {
     await refresh();
-    if (S.page === "admin") S.admin = await api("/api/admin");
     if (S.page === "credits") S.ledger = await api("/api/credits");
     render();
     toast("内容已更新");
@@ -1983,19 +1695,6 @@ const actions = {
       if(key===workspaceKey())toast('验证码已发送，请查看账号邮箱');
     } finally {if(key===workspaceKey())el.disabled=false;}
   },
-  "delete-user": async el => {
-    const user = S.admin.users.find(row => row.id === el.dataset.id);
-    if (!user || user.role === 'admin') return;
-    if (!confirm(`永久删除账号 ${user.email} 及其项目、资料和积分？此操作无法撤销。`)) return;
-    await post('/api/admin/user/delete', {user_id: user.id});
-    S.admin = await api('/api/admin'); close(); render(); toast('账号已删除');
-  },
-  "activate-access": el => {
-    const user=S.admin.users.find(row=>row.id===el.dataset.id);
-    if(!user || user.demo_account)return;
-    S.accessUser=user.id;
-    modal('开通真实服务',`<form id="admin-access-form"><p class="subtext">为 ${esc(user.email)} 开通真实服务。默认清零未经验证的现有余额，之后可单独发放积分。</p><label class="check-row"><input id="preserve-live-balance" type="checkbox">确认保留现有余额 ${esc(user.balance)} 积分</label><button class="btn primary full" type="submit">确认开通</button></form>`);
-  },
   "project-settings": () => {
     const project=S.boot.projects.find(p=>p.id===S.project);
     modal("项目设置", `<form id="project-settings-form">${field("项目名称", "settings-project-name", project.name)}<label class="field"><span>项目介绍</span><textarea id="settings-project-description" maxlength="2000" rows="3">${esc(project.description || "")}</textarea></label><button class="btn primary full" type="submit">保存设置</button></form>`);
@@ -2009,9 +1708,6 @@ const actions = {
     S.boot = null;
     location.hash = "login";
     S.ledger = null;
-    S.admin = S.adminOverview = S.adminCostRoute = S.adminFinance = S.financeRange = null;
-    S.adminError = "";
-    S.adminTab = "overview";
     await loadPublic();
     login();
   },
@@ -2051,24 +1747,6 @@ const actions = {
     } catch (e) {
       el.disabled = false;
       $("#login-error").textContent = e.message;
-    }
-  },
-  "reset-password": (el) => {
-    S.resetUser = el.dataset.id;
-    modal(
-      "重置用户密码",
-      `<form id="admin-password-form">${field("新密码（至少 8 位）", "admin-new-password", "", "password")}<p class="muted">重置后该用户的登录会话全部失效。</p><button class="btn primary full" type="submit">确认重置</button></form>`,
-    );
-  },
-  "test-mail": async (el) => {
-    el.disabled = true;
-    try {
-      await post("/api/admin/mail-test", {});
-      toast("测试邮件已发送到管理员邮箱");
-    } catch (e) {
-      toast(e.message);
-    } finally {
-      el.disabled = false;
     }
   },
   "save-source": async (el) => {
@@ -2231,12 +1909,6 @@ const actions = {
     if(key!==workspaceKey() || S.ledger!==list)return;
     const ids=new Set(list.map(row=>row.id));list.push(...rows.filter(row=>!ids.has(row.id)));S.ledgerEnd=rows.length<200;render();
   },
-  "older-audit": async () => {
-    const key=workspaceKey(),list=S.admin.audit,last=list[list.length-1];if(!last)return;
-    const rows=await api('/api/admin/audit?before='+encodeURIComponent(last.created_at)+'&before_id='+last.id);
-    if(key!==workspaceKey() || S.admin?.audit!==list)return;
-    const ids=new Set(list.map(row=>row.id));list.push(...rows.filter(row=>!ids.has(row.id)));S.auditEnd=rows.length<100;render();
-  },
   "delete-asset": (el) => {
     S.deleteAsset = el.dataset.id;
     modal(
@@ -2302,60 +1974,6 @@ const actions = {
     }
     else await navigate(t.kind === "analyze" ? "discover" : "creations");
   },
-  grant: (el) => {
-    S.grantUser = el.dataset.id;
-    modal(
-      "调整创作积分",
-      `<p class="subtext">${esc(el.dataset.email || "")} · 当前可用 ${esc(el.dataset.balance || "0")} 积分。正数为发放，负数为扣减；扣减只动可用积分，不动任务冻结中的积分。</p><form id="grant-form"><label class="field"><span>调整数量</span><input id="grant-amount" type="number" step="1" min="-100000" max="100000" value="100" required></label>${field("备注（可选，记入流水）", "grant-note", "")}<button class="btn primary full" type="submit">确认调整</button></form>`,
-    );
-  },
-
-  "test-tikhub": () =>
-    modal(
-      "测试 TikHub 连接",
-      `<form id="tikhub-test-form">${field("公开内容分享链接", "tikhub-test-url")}<button class="btn primary full" type="submit">测试接口</button></form>`,
-    ),
-  retry: async (el) => {
-    await post("/api/admin/retry", { id: el.dataset.id });
-    toast("任务已重新提交");
-    S.admin = await api("/api/admin");
-    render();
-  },
-  "new-skill": () => skillModal(),
-  "edit-skill": (el) => {
-    const s = S.admin.skills.find((x) => x.id === el.dataset.id);
-    if (s)
-      skillModal(
-        s.name,
-        s.prompt,
-        `编辑 Skill · ${s.name} v${s.version} → 保存为新草稿`,
-      );
-  },
-  "copy-skill": async (el) => {
-    const s = S.admin.skills.find((x) => x.id === el.dataset.id);
-    if (!s) return;
-    await navigator.clipboard.writeText(s.prompt);
-    toast("Prompt 已复制");
-  },
-  "test-skill": async (el) => {
-    el.disabled = true;
-    await post("/api/admin/skills/state", {
-      id: el.dataset.id,
-      status: "Test",
-    });
-    S.admin = await api("/api/admin");
-    render();
-    toast("结构测试通过，可发布此版本");
-  },
-  "publish-skill": async (el) => {
-    await post("/api/admin/skills/state", {
-      id: el.dataset.id,
-      status: "Published",
-    });
-    S.admin = await api("/api/admin");
-    render();
-    toast("版本已发布");
-  },
 };
 function download(format) {
   if (!S.workspace.creations.length) {
@@ -2396,11 +2014,6 @@ document.addEventListener("click", async (e) => {
     } else if (el.dataset.direction) {
       S.direction = el.dataset.direction;
       $$(".direction").forEach((b) => b.classList.toggle("active", b === el));
-    } else if (el.dataset.adminTab) {
-      await selectAdminTab(el.dataset.adminTab);
-      if (S.page === "admin" && S.adminTab === el.dataset.adminTab) {
-        $("#admin-nav-" + S.adminTab)?.focus();
-      }
     }
   } catch (error) {
     toast(error.message);
@@ -2411,30 +2024,12 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const submit = e.target.querySelector("[type=submit]");
   try {
-    if (e.target.id === "cost-search-form") {
-      const search = e.target.elements.query.value.trim();
-      return await reloadCostLevel({page:1, search, focusId:"cost-search-query"});
-    }
     if (e.target.id === "draft-editor") return await saveDraftEdit();
     if (e.target.id === "analyze-form") return await startAnalyze();
     if (e.target.id === "create-form") return await startCreate();
     if (e.target.id === "original-form") return await startOriginal();
     if (submit) submit.disabled = true;
     switch (e.target.id) {
-      case "finance-import-form": await submitFinanceImport(e.target); break;
-      case "finance-assign-form": await submitFinanceAssignment(e.target); break;
-      case "finance-search":
-        Object.assign(S.adminFinance,{search:e.target.elements.term.value,filter:e.target.elements.filter.value,page:1});
-        $("#finance-groups").innerHTML=financeGrouping(S.adminFinance);
-        break;
-      case "finance-range":
-        {
-          const {start,end}=e.target.elements, days=(end.valueAsNumber-start.valueAsNumber)/86400000;
-          if (!(days>=0 && days<366) || end.value>new Date().toISOString().slice(0,10)) throw Error("请选择截至今天、最长 366 天的日期范围");
-          S.financeRange={start:start.value,end:end.value};
-        }
-        await loadAdminTab(); break;
-      case "rm-prices-form": await saveRemakePrices(); break;
       case "rm-source-form": await rmBeginCreate(false); break;
       case "rm-actor-form": await rmSaveActor(); break;
       case "rm-actor-select": await rmPrepareBoard(); break;
@@ -2443,14 +2038,6 @@ document.addEventListener("submit", async (e) => {
         await post('/api/auth/verify',{code:$('#verify-access-code').value.trim()});
         if(key!==workspaceKey())return;
         close();await refresh();render();toast('邮箱已验证，真实服务已开通');break;
-      }
-      case "admin-access-form": {
-        const key=workspaceKey();
-        await post('/api/admin/access',{user_id:S.accessUser,preserve_balance:$('#preserve-live-balance').checked});
-        if(key!==workspaceKey())return;
-        close();await refresh();S.admin=await api('/api/admin');
-        if(key!==workspaceKey())return;
-        render();toast('真实服务已开通');break;
       }
       case "overseas-filter-form":
         readOverseasFilters();S.overseasMessage="";await loadOverseasIdeas();break;
@@ -2489,22 +2076,6 @@ document.addEventListener("submit", async (e) => {
         break;
       }
       case "platform-form": await saveModelPlatform(); break;
-      case "routes-form": {
-        const routes = {};
-        for (const kind of Object.keys(modelRouteLabels)) {
-          routes[kind] = {};
-          for (const pos of ["primary", "backup"])
-            routes[kind][pos] = {
-              provider: $(`#route-${kind}-${pos}-provider`).value,
-              model: $(`#route-${kind}-${pos}-model`).value,
-            };
-        }
-        await post("/api/admin/routes", routes);
-        S.admin = await api("/api/admin");
-        render();
-        toast("主备模型路由已保存");
-        break;
-      }
       case "login-form":
         const loginResult = await post(
           "/api/auth/" +
@@ -2572,105 +2143,15 @@ document.addEventListener("submit", async (e) => {
         toast("发布信息已保存");
         break;
       }
-      case "admin-password-form":
-        await post("/api/admin/password", {
-          user_id: S.resetUser,
-          password: $("#admin-new-password").value,
-        });
-        close();
-        toast("密码已重置");
-        break;
-      case "grant-form": {
-        const amount = Number($("#grant-amount").value);
-        if (!Number.isInteger(amount) || amount === 0)
-          throw new Error("请输入非零整数，负数为扣减");
-        await post("/api/admin/grant", {
-          user_id: S.grantUser,
-          amount,
-          note: $("#grant-note").value,
-        });
-        close();
-        S.admin = await api("/api/admin");
-        await refresh();
-        render();
-        toast(amount > 0 ? `已发放 ${amount} 积分` : `已扣减 ${-amount} 积分`);
-        break;
-      }
-      case "config-form": {
-        const c = S.admin.config;
-        await post("/api/admin/config", {
-          mode: $("#run-mode").value,
-          mail: {
-            enabled: $("#mail-enabled").checked,
-            host: $("#mail-host").value.trim(),
-            port: Number($("#mail-port").value),
-            security: $("#mail-security").value,
-            username: $("#mail-user").value.trim(),
-            password: $("#mail-password").value,
-            sender: $("#mail-sender").value.trim(),
-          },
-          tikhub: {
-            ...c.tikhub,
-            base_url: $("#tikhub-base").value,
-            api_key: $("#tikhub-key").value,
-            endpoints: JSON.parse($("#endpoints").value),
-          },
-          rules: {
-            analyze: Number($("#cost-analyze").value),
-            create: Number($("#cost-create").value),
-            cover: Number($("#cost-cover").value),
-            original: Number($("#cost-original").value),
-            search: Number($("#cost-search").value),
-            rewrite: Number($("#cost-rewrite").value),
-            facts: Number($("#cost-facts").value),
-            remake_analyze: Number($("#cost-remake-analyze").value),
-            remake_board: Number($("#cost-remake-board").value),
-            remake_render: Number($("#cost-remake-render").value),
-          },
-          limits: {
-            ...c.limits,
-            batch: Number($("#batch-limit").value),
-            timeout: Number($("#timeout").value),
-            retries: Number($("#retries").value),
-            temporary_ttl_hours: Number($("#temporary-ttl").value),
-            discover_pick: Number($("#discover-pick").value),
-          },
-          ranking: JSON.parse($("#ranking").value),
-          signup: {
-            whitelist: $("#signup-whitelist").checked,
-            emails: $("#signup-emails")
-              .value.split(/[\s,，;；]+/)
-              .map((x) => x.trim())
-              .filter(Boolean),
-            welcome_credits: Number($("#signup-welcome").value),
-          },
-        });
-        S.admin = await api("/api/admin");
-        await refresh();
-        render();
-        toast("配置已保存");
-        break;
-      }
-      case "skill-form":
-        await post("/api/admin/skills", {
-          name: $("#skill-name").value,
-          prompt: $("#skill-prompt").value,
-        });
-        close();
-        S.admin = await api("/api/admin");
-        render();
-        toast("草稿已创建");
-        break;
-      case "tikhub-test-form":
-        await post("/api/admin/tikhub-test", {
-          url: $("#tikhub-test-url").value,
-        });
-        close();
-        toast("TikHub 接口连接成功");
-        break;
     }
   } catch (error) {
-    if ($("#login-error")) $("#login-error").textContent = error.message;
+    if ($("#login-error")) {
+      $("#login-error").textContent = error.message;
+      if (error.status === 401 && error.message.includes("动态验证码") && $("#totp-field")) {
+        $("#totp-field").hidden = false;
+        $("#totp").focus();
+      }
+    }
     else showFormError(e.target, error.message);
   } finally {
     if (submit) submit.disabled = false;
@@ -2880,24 +2361,8 @@ document.addEventListener("change", async (e) => {
     toast(error.message);
   }
 });
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    close();
-    $(".sidebar")?.classList.remove("open");
-  }
-  if (e.key === "Tab" && $(".dialog")) {
-    const nodes = $$(
-      ".dialog button,.dialog input,.dialog select,.dialog textarea,.dialog a",
-    ).filter((n) => !n.disabled && n.offsetParent !== null);
-    if (!nodes.length) return;
-    if (e.shiftKey && document.activeElement === nodes[0]) {
-      nodes.at(-1).focus();
-      e.preventDefault();
-    } else if (!e.shiftKey && document.activeElement === nodes.at(-1)) {
-      nodes[0].focus();
-      e.preventDefault();
-    }
-  }
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") $(".sidebar")?.classList.remove("open");
 });
 document.addEventListener("keydown", (e) => {
   const tab = e.target.closest?.("[role=tab]");
@@ -2912,13 +2377,17 @@ document.addEventListener("keydown", (e) => {
   render();
   $(`.entry-tabs [data-entry="${next.dataset.entry}"]`)?.focus();
 });
+function redirectOldAdminLink() {
+  const match = /^#admin(?:\/([a-z-]+))?$/.exec(location.hash);
+  if (!match) return false;
+  location.replace("/admin/" + (match[1] ? "#" + match[1] : ""));
+  return true;
+}
 window.addEventListener("hashchange", () => {
   if (!S.boot) return;
   const hash = location.hash.slice(1);
-  if (hash === "admin" || (hash.startsWith("admin/") && Object.hasOwn(adminTabs, hash.slice(6)))) {
-    const tab = hash.slice(6) || "overview";
-    if (S.page !== "admin" || S.adminTab !== tab) navigate("admin", tab).catch(error=>toast(error.message));
-  } else if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
+  if (redirectOldAdminLink()) return;
+  if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
     const id = hash.slice(8);
     if (S.page !== "remakes" || remakeState().target !== id) openRemake(id);
   } else if (hash === "remakes" && S.page === "remakes" && remakeState().target) {
@@ -2928,6 +2397,7 @@ window.addEventListener("hashchange", () => {
   } else if (pageNames[hash] && S.page !== hash) navigate(hash);
 });
 (async () => {
+  if (redirectOldAdminLink()) return;
   try {
     await loadPublic();
     try {
@@ -2942,17 +2412,14 @@ window.addEventListener("hashchange", () => {
       }
     }
     const hash = location.hash.slice(1);
-    if (hash.startsWith("admin/") && Object.hasOwn(adminTabs, hash.slice(6))) {
-      S.page="admin";
-      S.adminTab=hash.slice(6);
-    } else if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
+    if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
       await openRemake(hash.slice(8));
     } else if (hash.startsWith("detail/")) {
       await openSource(hash.slice(7));
     } else if (pageNames[hash]) S.page = hash;
     render();
     if (hash === "remakes") await openRemake("");
-    if (["credits","admin","overseas-ideas"].includes(S.page)) await navigate(S.page, S.adminTab);
+    if (["credits","overseas-ideas"].includes(S.page)) await navigate(S.page);
     const pending = S.tasks.filter(
       (t) => !["SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"].includes(t.state),
     );

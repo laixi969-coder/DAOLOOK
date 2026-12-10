@@ -5,18 +5,25 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const {createDraftStore} = require('../web/draft-store.js');
 const CreationTools = require('../web/creation-tools.js');
-function context() {
+function context(admin = false) {
   const values=new Map();
   const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),key:i=>[...values.keys()][i],get length(){return values.size;}};
   const ctx=vm.createContext({assert,console,createDraftStore,CreationTools,URL,URLSearchParams,structuredClone,
     localStorage:storage,sessionStorage:storage,setTimeout(){},clearTimeout(){},
     document:{handlers:{},querySelector:()=>null,querySelectorAll:()=>[],addEventListener(type,handler){(this.handlers[type]||=[]).push(handler);}},
     window:{addEventListener(){},scrollTo(){}},location:{hash:''}});
+  function load(file) { vm.runInContext(fs.readFileSync(require.resolve(file),'utf8'),ctx); }
+  load('../web-shared/ui.js');
+  if (admin) {
+    load('../web-admin/console.js');
+    load('../web-admin/admin-overview.js');
+    load('../web-admin/admin-finance.js');
+    vm.runInContext("S.boot={user:{id:'user',role:'admin'}}; render=()=>{};toast=()=>{};",ctx);
+    return ctx;
+  }
   const app=fs.readFileSync(require.resolve('../web/app.js'),'utf8');
   vm.runInContext(app.slice(0,app.lastIndexOf('(async () => {')),ctx);
-  vm.runInContext(fs.readFileSync(require.resolve('../web/overseas.js'),'utf8'),ctx);
-  vm.runInContext(fs.readFileSync(require.resolve('../web/admin-overview.js'),'utf8'),ctx);
-  vm.runInContext(fs.readFileSync(require.resolve('../web/admin-finance.js'),'utf8'),ctx);
+  load('../web/overseas.js');
   vm.runInContext(`
     S.boot={user:{id:'user'},projects:[{id:'project'}],rules:{},credits:{}};
     S.project='project';S.workspaceKey='user:project';S.workspacePages=1;
@@ -26,12 +33,13 @@ function context() {
   `,ctx);
   return ctx;
 }
-async function test(name,code) {
-  await vm.runInContext(`(async()=>{${code}})()`,context());
+async function test(name,code,admin = false) {
+  await vm.runInContext(`(async()=>{${code}})()`,context(admin));
   console.log('PASS '+name);
 }
+const testAdmin = (name, code) => test(name, code, true);
 (async()=>{
-  await test('finance trend displays negative net receipts and preserves a missing supplier cost',`
+  await testAdmin('finance trend displays negative net receipts and preserves a missing supplier cost',`
     const html=financeTrend({start:'2025-02-01',end:'2025-02-01',daily:[{day:'2025-02-01',net:-120000,cost:0,bills:0}]});
     assert.ok(html.includes('−$0.12') && html.includes('已入账成本 —'));
     assert.ok(!html.includes('NaN'));
@@ -39,7 +47,7 @@ async function test(name,code) {
     assert.equal(financePercent(null),'—');
     assert.equal(decimalMicros(-1),'-0.000001');
   `);
-  await test('model comparisons distinguish a recorded zero, partial coverage and missing history',`
+  await testAdmin('model comparisons distinguish a recorded zero, partial coverage and missing history',`
     const model={operation:'model:p/example',calls:2,measured:2,estimated:0,reserved:10};
     const report={models:[{...model,estimated:400}],previous_models:[model]};
     assert.ok(modelComparison(report).includes('+$0.0004'));
@@ -50,7 +58,7 @@ async function test(name,code) {
     report.previous_models=[];
     assert.ok(modelComparison(report).includes('<td>上期无记录</td>'));
   `);
-  await test('quiet customer project, task and call drilldowns stay in the prior period',`
+  await testAdmin('quiet customer project, task and call drilldowns stay in the prior period',`
     S.page='admin'; S.adminTab='overview'; S.boot.user.role='admin';
     S.adminOverview={daily:Array(7),end:'2025-02-10',previous_end:'2025-02-03',
       followup:{segment:'quiet',data:{customers:[{id:'u',email:'u@example.test'}]}}};
@@ -176,21 +184,27 @@ async function test(name,code) {
     assert.equal(S.watching,foreground);await timers.shift()();await pending;
     assert.equal(completed,true);assert.equal(S.watching,foreground);assert.equal(S.busy,true);
   `);
-  await test('older task and audit responses are ignored after list replacement',`
+  await test('older task responses are ignored after list replacement',`
     let finish;S.tasks=[{id:'old',created_at:'2026'}];api=()=>new Promise(resolve=>finish=resolve);
     const pending=actions['older-tasks']();S.tasks=[{id:'fresh'}];finish([{id:'stale'}]);await pending;
     assert.equal(S.tasks.length,1);assert.equal(S.tasks[0].id,'fresh');
+  `);
+  await testAdmin('older audit responses are ignored after list replacement',`
+    let finish;api=()=>new Promise(resolve=>finish=resolve);
     S.admin={audit:[{id:'old',created_at:'2026'}]};const audit=actions['older-audit']();
     S.admin={audit:[{id:'fresh'}]};finish([{id:'stale'}]);await audit;
     assert.equal(S.admin.audit.length,1);assert.equal(S.admin.audit[0].id,'fresh');
   `);
-  await test('live account controls exclude demo identities and default to clearing old balance',`
+  await test('live account controls exclude demo identities',`
     let markup='';modal=(title,html)=>{markup=html;};
     S.boot.user={id:'user',email:'real@example.com',live_access:false,demo_account:false};S.mail=true;
     actions.account();assert.equal(markup.includes('verify-access-form'),true);
     assert.equal(markup.includes('清零'),true);
     S.boot.user.demo_account=true;actions.account();assert.equal(markup.includes('verify-access-form'),false);
     assert.equal(markup.includes('演示身份不能开通'),true);
+  `);
+  await testAdmin('admin account activation defaults to clearing old balance',`
+    let markup='';modal=(title,html)=>{markup=html;};
     S.admin={users:[{id:'target',email:'target@example.com',balance:100,live_access:0,demo_account:0}]};
     actions['activate-access']({dataset:{id:'target'}});
     assert.equal(markup.includes('preserve-live-balance'),true);

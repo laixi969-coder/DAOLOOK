@@ -1543,19 +1543,6 @@ tr:last-child td {
   justify-content: space-between;
   margin-top: 18px;
 }
-.admin-tabs {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 25px;
-}
-.admin-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-}
-.admin-grid textarea {
-  font-size: 13px;
-}
 .notice {
   border: 1px solid #e1e8cb;
   background: var(--wash);
@@ -1658,8 +1645,7 @@ tr:last-child td {
   .composer {
     position: static;
   }
-  .asset-grid,
-  .admin-grid {
+  .asset-grid {
     grid-template-columns: 1fr 1fr;
   }
   .entry-tabs {
@@ -1788,8 +1774,7 @@ tr:last-child td {
   .source-meta {
     flex-wrap: wrap;
   }
-  .asset-grid,
-  .admin-grid {
+  .asset-grid {
     grid-template-columns: 1fr;
   }
   .summary-strip > div {
@@ -1875,9 +1860,6 @@ tr:last-child td {
     position: absolute;
     right: 12px;
     top: 31px;
-  }
-  .admin-tabs {
-    flex-wrap: wrap;
   }
   .breadcrumb {
     font-size: 11px;
@@ -2090,27 +2072,6 @@ tr:last-child td {
   border: 1px dashed #bcc99b;
   border-radius: 12px;
   background: #f5f7ed;
-}
-.skill-prompt {
-  margin: 12px 0 4px;
-}
-.skill-prompt summary {
-  cursor: pointer;
-  color: #75835c;
-  font-size: 12px;
-  padding: 4px 0;
-}
-.skill-prompt pre {
-  margin: 10px 0 0;
-  padding: 14px;
-  background: var(--wash);
-  border-radius: 8px;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: inherit;
-  font-size: 12.5px;
-  line-height: 1.8;
-  color: #4c5a3a;
 }
 .inline-photo-upload small {
   line-height: 1.7;
@@ -2605,6 +2566,4 @@ tr:last-child td {
  .rm-pair figcaption { font-size:.85rem; }
 }
 .rm-motion-review video { display:block; margin-top:8px; height:230px; max-width:100%; border-radius:7px; }
-.rm-price-panel { margin-bottom:20px; }
-.rm-price-panel fieldset { margin:14px 0; padding:12px; border:1px solid var(--line); border-radius:9px; display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); }
-.rm-price-panel .field { margin:0; }
+#totp-field[hidden] { display: none; }

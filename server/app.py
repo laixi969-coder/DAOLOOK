@@ -4,7 +4,6 @@ import os, json, re, time, secrets, hashlib, hmac, csv, io, zipfile, html, urlli
 from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
-from pathlib import Path
 from .db import db, init, uid, now, dumps, setting, ledger
 from . import publish_pack, result_imports, jobs, adapters, maintenance, covers, catalog, mailer, documents, production, content_quality, draft_sources, editing, overseas, overseas_library, overseas_daily, overseas_feed, questions
 from .ranking import score
@@ -13,9 +12,9 @@ from . import audit, secret_store, spending, resource_limits, workspace, access,
 from .config import load_env, database_path
 from . import remakes, model_platforms, admin_overview, finance
 from .defaults import ENDPOINTS, REMAKE_PRICES, REMAKE_ROUTES
+from .frontend import static_file
 from .http_security import BoundedHTTPServer, RateLimiter, StaticCache, Rejected, client_ip, validate_request
 
-ROOT = Path(__file__).resolve().parent.parent
 RATE = RateLimiter()
 STATIC_CACHE = StaticCache()
 VIDEO_UPLOADS = threading.BoundedSemaphore(2)
@@ -311,15 +310,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.api(method, path, query, data)
             if method not in ("GET", "HEAD"):
                 raise Error("不支持的操作", 405)
-            target = (
-                (ROOT / "web" / path.lstrip("/")).resolve()
-                if path != "/"
-                else ROOT / "web/index.html"
-            )
-            if not target.is_relative_to(ROOT / "web") or not target.is_file():
+            if path == "/admin":
+                return self.send(b"", 308, headers={"Location": "/admin/"})
+            target = static_file(path)
+            if target is None:
                 raise Error("页面不存在", 404)
             types = {
                 ".html": "text/html; charset=utf-8",
+                ".json": "application/json; charset=utf-8",
                 ".js": "application/javascript; charset=utf-8",
                 ".css": "text/css; charset=utf-8",
                 ".svg": "image/svg+xml",
@@ -1711,6 +1709,8 @@ class Handler(BaseHTTPRequestHandler):
     def admin(self, method, path, data, u, q):
         if u["role"] != "admin":
             raise Error("需要超级管理员权限", 403)
+        if path == "/api/admin/session" and method == "GET":
+            return self.send({"user": u})
         if path == '/api/admin/finance/template' and method == 'GET':
             return self.send(('\ufeff'+','.join(finance.HEADERS)+'\r\n').encode(), content_type='text/csv; charset=utf-8',
                              headers={'Content-Disposition':'attachment; filename="daolook-finance.csv"'})

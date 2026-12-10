@@ -5,9 +5,11 @@ COPY requirements-motion.txt ./
 RUN python -m pip install --no-cache-dir -r requirements-motion.txt
 COPY server ./server
 COPY web ./web
+COPY web-admin ./web-admin
+COPY web-shared ./web-shared
 COPY scripts ./scripts
 COPY docs/examples/open-desk-saturday.json ./docs/examples/open-desk-saturday.json
-RUN chmod -R a+rX server web scripts docs && useradd -m daolook && mkdir -m 700 data && chown daolook:daolook data
+RUN chmod -R a+rX server web web-admin web-shared scripts docs && useradd -m daolook && mkdir -m 700 data && chown daolook:daolook data
 USER daolook
 ENV HOST=0.0.0.0 PORT=8000 DAOLOOK_DB=/app/data/daolook.db
 EXPOSE 8000

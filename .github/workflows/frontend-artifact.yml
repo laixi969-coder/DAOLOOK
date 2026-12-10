@@ -1,0 +1,25 @@
+name: Package a frontend
+on:
+  workflow_call:
+    inputs:
+      app:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build release archive
+        env:
+          APP: ${{ inputs.app }}
+        run: |
+          version=$(python3 scripts/frontend_release.py build "$APP" --root "$RUNNER_TEMP/frontend")
+          tar -C "$RUNNER_TEMP/frontend" -czf "$APP.tgz" "$APP/releases/$version"
+          echo "$APP $version" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daolook-${{ inputs.app }}-${{ github.sha }}
+          path: ${{ inputs.app }}.tgz

@@ -1,0 +1,19 @@
+name: Build product frontend
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'web-shared/**'
+      - 'scripts/frontend_release.py'
+      - 'server/frontend.py'
+      - '.github/workflows/frontend-artifact.yml'
+      - '.github/workflows/frontend-product.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    uses: ./.github/workflows/frontend-artifact.yml
+    with:
+      app: product

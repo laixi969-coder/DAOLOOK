@@ -1,0 +1,58 @@
+:root {
+  --bg: #f7f8f2; --panel: #fdfef9; --ink: #27322b; --ink-2: #5f6a51;
+  --line: #e4e7dc; --line-2: #e1e6d8; --wash: #f0f4e6; --green: #426747;
+  font: 14px/1.55 "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(23px, 3vw, 32px); line-height: 1.25; }
+h2 { font-size: 19px; } h3 { font-size: 16px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: transparent; }
+button:disabled { opacity: .55; cursor: wait; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+svg.icon { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.console-bar, .heading, .account, .section-head, .dialog-head { display: flex; align-items: center; gap: 14px; }
+.console-bar { min-height: 60px; padding: 10px clamp(16px,4vw,70px); border-bottom: 1px solid var(--line); background: var(--panel); }
+.brand { font-weight: 800; font-size: 20px; letter-spacing: -.06em; }
+.account { margin-left: auto; font-size: 13px; }
+.console-main { max-width: 1540px; margin: auto; padding: clamp(18px,3vw,44px) clamp(16px,4vw,70px); }
+.console-login { max-width: 400px; margin: 12vh auto; }
+.console-login h1 { margin: 14px 0 22px; }
+.heading, .section-head, .dialog-head { justify-content: space-between; flex-wrap: wrap; }
+.admin-tabs, .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.actions { margin-top: 10px; }
+.chip, .btn, .text-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 8px 13px; }
+.chip:hover, .btn:hover { background: var(--wash); }
+.btn.secondary { background: var(--panel); border: 1px solid var(--line); }
+.btn.primary { background: var(--green); color: white; }
+.btn.small { font-size: 13px; padding: 6px 10px; } .btn.full { width: 100%; justify-content: center; }
+.panel, .asset-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; min-width: 0; }
+.asset-grid, .admin-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.hint, .muted, .subtext, small { color: var(--ink-2); }
+.notice, .empty, .loading-line { padding: 16px; border-radius: 10px; background: var(--wash); margin: 12px 0; }
+.field { display: grid; gap: 5px; margin: 14px 0; }
+input:not([type=checkbox]), select, textarea { max-width: 100%; min-width: 0; border: 1px solid #cbd2c0; background: white; border-radius: 7px; padding: 8px 10px; }
+fieldset { margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+summary { cursor: pointer; }
+.skill-prompt pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--wash); padding: 12px; }
+.platform-card { padding: 14px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.platform-options { margin: 12px 0; } .platform-options dd { margin-left: 14px; }
+.table-wrap { overflow: auto; } table { width: 100%; border-collapse: collapse; }
+th, td { padding: 11px 14px; text-align: start; border-bottom: 1px solid var(--line); }
+.overlay { position: fixed; inset: 0; z-index: 10; background: #15211b70; display: grid; place-items: center; padding: 15px; }
+.dialog { width: min(100%,480px); max-height: 90vh; overflow: auto; background: var(--panel); border-radius: 14px; padding: 22px; }
+.dialog.wide { width: min(100%,760px); } .dialog-head { margin-bottom: 16px; }
+#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 12; pointer-events: none; }
+#toast.show { background: var(--ink); color: white; padding: 9px 16px; border-radius: 8px; }
+.form-error { color: #9b3027; }
+.info-tip { position: relative; display: inline-block; }
+.info-tip summary { list-style: none; cursor: help; }
+.info-tip-content { position: absolute; z-index: 2; inset-inline-start: 0; width: min(230px,58vw); padding: 10px; background: var(--ink); color: white; border-radius: 8px; font-size: 12px; }
+.rm-price-panel { margin-bottom: 20px; }
+.rm-price-panel fieldset { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); }
+@media (max-width: 700px) {
+  .admin-grid, .asset-grid { grid-template-columns: 1fr; }
+  .account > span { display: none; }
+}
