@@ -53,9 +53,10 @@ function adminBody() {
 }
 
 function skillModal(name = "xhs_analysis", prompt = "", title = "创建 Skill 草稿") {
+  const names = [...new Set(S.admin.skills.map(skill => skill.name))];
   modal(
     title,
-    `<p class="subtext">保存会生成新的 Draft 版本，不会改动当前生效版本。结构测试通过后发布，发布即替换生效版本。</p><form id="skill-form"><label class="field"><span>任务类型</span><select id="skill-name">${["xhs_analysis", "douyin_analysis", "xhs_creation", "douyin_creation", "xhs_original", "douyin_original", "xhs_rewrite", "douyin_rewrite", "xhs_redteam", "douyin_redteam", "tiktok_original", "instagram_original", "youtube_original", "overseas_original"].map((n) => `<option ${n === name ? "selected" : ""}>${n}</option>`).join("")}</select></label><label class="field"><span>Skill / Prompt</span><textarea id="skill-prompt" rows="12" required placeholder="输入平台拆解或创作规则…">${esc(prompt)}</textarea></label><button class="btn primary full" type="submit">保存草稿</button></form>`,
+    `<p class="subtext">保存会生成新的 Draft 版本，不会改动当前生效版本。结构测试通过后发布，发布即替换生效版本。</p><form id="skill-form"><label class="field"><span>任务类型</span><select id="skill-name">${names.map(n => `<option ${n === name ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label><label class="field"><span>Skill / Prompt</span><textarea id="skill-prompt" rows="12" required placeholder="输入平台拆解或创作规则…">${esc(prompt)}</textarea></label><button class="btn primary full" type="submit">保存草稿</button></form>`,
     true,
   );
 }

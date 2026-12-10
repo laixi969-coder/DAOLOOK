@@ -1284,6 +1284,13 @@ function login(register = false, reset = false) {
   $("#app").innerHTML =
     `<div class="login"><section class="login-art"><div><div class="brand">DAOLOOK<span class="brand-dot">✳</span></div></div><div class="orb"></div></section><section class="login-form"><div><h2>${title}</h2>${intro ? `<p>${intro}</p>` : ""}<form id="login-form">${fields}<div id="login-error" class="inline-error"></div><button type="submit" class="btn primary full" ${(reset || (register && S.publicMode==='live')) && !S.mail ? "disabled" : ""}>${submit} ${icon("arrow")}</button></form>${(reset || (register && S.publicMode==='live')) && !S.mail ? '<p class="muted" style="margin-top:12px">管理员尚未配置邮件服务，请联系管理员开通邮件验证后继续。</p>' : ""}<div class="actions">${links}${S.publicMode === "demo" ? '<button class="text-btn" data-action="demo">体验演示空间 →</button>' : ""}</div><p><a href="/privacy.html" target="_blank" rel="noopener">数据使用说明</a></p></div></section></div>`;
 }
+function showLoginError(error) {
+  $("#login-error").textContent = error.message;
+  if (error.status === 401 && error.message.includes("动态验证码") && $("#totp-field")) {
+    $("#totp-field").hidden = false;
+    $("#totp").focus();
+  }
+}
 async function loadPublic() {
   const pub = await api("/api/public");
   S.publicMode = pub.mode;
@@ -2145,13 +2152,7 @@ document.addEventListener("submit", async (e) => {
       }
     }
   } catch (error) {
-    if ($("#login-error")) {
-      $("#login-error").textContent = error.message;
-      if (error.status === 401 && error.message.includes("动态验证码") && $("#totp-field")) {
-        $("#totp-field").hidden = false;
-        $("#totp").focus();
-      }
-    }
+    if ($("#login-error")) showLoginError(error);
     else showFormError(e.target, error.message);
   } finally {
     if (submit) submit.disabled = false;
@@ -2192,14 +2193,17 @@ document.addEventListener("input", (e) => {
     if(summary) summary.textContent=`使用已保存的资料（已选 ${S.original.assets.length} 份）`;
   }
 });
-async function fileText(f) {
-  if (!/\.(docx|pdf|doc)$/i.test(f.name)) return f.text();
-  const data = await new Promise((resolve, reject) => {
+function fileDataURL(f) {
+  return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result);
     r.onerror = () => reject(new Error("文件读取失败"));
     r.readAsDataURL(f);
   });
+}
+async function fileText(f) {
+  if (!/\.(docx|pdf|doc)$/i.test(f.name)) return f.text();
+  const data = await fileDataURL(f);
   toast("正在提取文件文字…");
   const r = await post("/api/extract", { name: f.name, data });
   toast("已提取文字，请核对后保存");
@@ -2324,37 +2328,34 @@ document.addEventListener("change", async (e) => {
       S.sort = e.target.value;
       render();
     }
-    if (e.target.id === "original-file") {
-      const f = e.target.files[0];
+    const input = e.target;
+    if (["original-file", "asset-file", "temporary-file"].includes(input.id)) {
+      const f = input.files[0];
       if (!f) return;
       if (f.size > 2 * 1024 * 1024) throw new Error("文件最大支持 2 MB");
-      const project = S.project;
-      const text = await fileText(f);
-      if (S.project !== project) return;
-      S.original.temporary = [S.original.temporary, text].filter(Boolean).join("\n\n");
-      saveDraft();
-      render();
-      toast("资料已读入，可直接生成");
-      return;
-    }
-    if (e.target.id === "asset-file" || e.target.id === "temporary-file") {
-      const f = e.target.files[0];
-      if (!f) return;
-      if (f.size > 2 * 1024 * 1024) throw new Error("文件最大支持 2 MB");
-      if (e.target.id === "temporary-file") {
-        const key=workspaceKey(); const text=await fileText(f);
-        if(key !== workspaceKey() || !$('#temporary')) return;
-        $("#temporary").value = text; S.temporary = text;
+      const key = workspaceKey();
+      const picture = input.id === "asset-file" && f.type.startsWith("image/");
+      const content = picture ? await fileDataURL(f) : await fileText(f);
+      if (key !== workspaceKey() || !input.isConnected || input.files[0] !== f) return;
+      if (input.id === "original-file") {
+        S.original.temporary = [S.original.temporary, content].filter(Boolean).join("\n\n");
+        saveDraft();
+        render();
+        toast("资料已读入，可直接生成");
+      } else if (input.id === "temporary-file") {
+        $("#temporary").value = content;
+        S.temporary = content;
       } else {
-        if (!$("#asset-name").value) $("#asset-name").value = f.name;
-        if (f.type.startsWith("image/")) {
-          const reader = new FileReader();
-          reader.onload = () => {
-            $("#asset-content").value = reader.result;
-            $("#asset-kind").value = "图片";
-          };
-          reader.readAsDataURL(f);
-        } else $("#asset-content").value = await fileText(f);
+        const name = $("#asset-name"), kind = $("#asset-kind");
+        if (!name.value || name.value === input.dataset.fileName) name.value = f.name;
+        input.dataset.fileName = f.name;
+        $("#asset-content").value = content;
+        if (picture && kind.value !== "图片") {
+          input.dataset.textKind = kind.value;
+          kind.value = "图片";
+        } else if (!picture && kind.value === "图片") {
+          kind.value = input.dataset.textKind || "其他";
+        }
       }
     }
   } catch (error) {
@@ -2396,19 +2397,22 @@ window.addEventListener("hashchange", () => {
     openSource(hash.slice(7)).catch(error=>toast(error.message));
   } else if (pageNames[hash] && S.page !== hash) navigate(hash);
 });
-(async () => {
+document.addEventListener("DOMContentLoaded", async () => {
   if (redirectOldAdminLink()) return;
   try {
     await loadPublic();
     try {
       await bootstrap();
     } catch (error) {
-      if (error.message !== "请先登录") throw error;
-      if (S.publicMode === "demo" && location.hash !== "#login") {
+      if (error.status !== 401) throw error;
+      const anonymous = error.message === "请先登录";
+      if (anonymous && S.publicMode === "demo" && location.hash !== "#login") {
         await post("/api/auth/demo", {});
         await bootstrap();
       } else {
-        return login();
+        login();
+        if (!anonymous) showLoginError(error);
+        return;
       }
     }
     const hash = location.hash.slice(1);
@@ -2432,4 +2436,4 @@ window.addEventListener("hashchange", () => {
     $("#app").innerHTML =
       `<div class="boot"><span class="brand">DAOLOOK</span><p>${esc(error.message)}</p><a class="btn primary" href="/">重新连接</a></div>`;
   }
-})();
+});

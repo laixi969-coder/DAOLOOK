@@ -27,7 +27,7 @@ const context = vm.createContext({createDraftStore, CreationTools, URL, URLSearc
   document:{querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){}},
   window:{addEventListener(){}},location:{hash:''},setTimeout(){},clearTimeout(){},assert});
 vm.runInContext(fs.readFileSync(require.resolve('../web-shared/ui.js'),'utf8'),context);
-vm.runInContext(source.slice(0,source.lastIndexOf('(async () => {')),context);
+vm.runInContext(source,context);
 vm.runInContext(fs.readFileSync(require.resolve('../web/overseas.js'),'utf8'),context);
 (async()=>{
  await vm.runInContext(`(async()=>{

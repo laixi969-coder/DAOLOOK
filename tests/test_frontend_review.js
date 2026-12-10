@@ -21,8 +21,7 @@ function context(admin = false) {
     vm.runInContext("S.boot={user:{id:'user',role:'admin'}}; render=()=>{};toast=()=>{};",ctx);
     return ctx;
   }
-  const app=fs.readFileSync(require.resolve('../web/app.js'),'utf8');
-  vm.runInContext(app.slice(0,app.lastIndexOf('(async () => {')),ctx);
+  load('../web/app.js');
   load('../web/overseas.js');
   vm.runInContext(`
     S.boot={user:{id:'user'},projects:[{id:'project'}],rules:{},credits:{}};
@@ -39,6 +38,82 @@ async function test(name,code,admin = false) {
 }
 const testAdmin = (name, code) => test(name, code, true);
 (async()=>{
+  await testAdmin('editing a facts prompt selects its own task type once',`
+    S.admin={skills:[{id:'analysis',name:'xhs_analysis'}, {id:'facts',name:'asset_facts',version:2,prompt:'要点'},
+      {id:'old',name:'asset_facts',version:1,prompt:'归档'}]};
+    let markup;
+    modal=(_title,html)=>{markup=html;};
+    actions['edit-skill']({dataset:{id:'facts'}});
+    assert.ok(markup.includes('<option selected>asset_facts</option>'));
+    assert.equal(markup.split('asset_facts').length-1,1);
+  `);
+  await test('startup sends an expired MFA session to login and still admits a first demo visit',`
+    const start = document.handlers.DOMContentLoaded[0];
+    const nodes = {'#app':{}, '#login-error':{}, '#totp-field':{hidden:true}, '#totp':{focus(){}}};
+    document.querySelector = selector => nodes[selector];
+    const requests = [];
+    let message = '管理员需要使用动态验证码重新登录', signedIn = false;
+    const boot = {user:{id:'demo'},projects:[{id:'project'}],credits:{},rules:{}};
+    api = async path => {
+      requests.push(path);
+      if (path === '/api/public') return {mode:'demo'};
+      if (path === '/api/auth/demo') { signedIn = true; return {ok:true}; }
+      if (path === '/api/bootstrap') {
+        if (signedIn) return boot;
+        throw Object.assign(new Error(message), {status:401});
+      }
+      if (path === '/api/tasks') return [];
+      if (path.startsWith('/api/workspace?')) return page();
+      throw new Error(path);
+    };
+    await start();
+    assert.ok(nodes['#app'].innerHTML.includes('id="login-form"'));
+    assert.equal(nodes['#totp-field'].hidden, false);
+    assert.equal(nodes['#login-error'].textContent, message);
+    assert.deepEqual(requests, ['/api/public','/api/bootstrap']);
+    message = '请先登录';
+    await start();
+    assert.equal(signedIn, true);
+    assert.equal(S.boot.user.id, 'demo');
+  `);
+  await test('file imports apply only to the current project, form and selected file',`
+    const fields = {'#asset-content':{value:''}, '#asset-name':{value:''}, '#asset-kind':{value:'产品信息'}};
+    document.querySelector = selector => fields[selector];
+    let reader;
+    globalThis.FileReader = class {readAsDataURL() {reader = this;}};
+    const photo = {name:'商品图.png', type:'image/png', size:8};
+    const input = {id:'asset-file', dataset:{}, files:[photo], isConnected:true};
+    const change = () => document.handlers.change[0]({target:input});
+    const finishPhoto = () => {reader.result='data:image/png;base64,AAAA'; reader.onload();};
+    const first = change();
+    S.project = 'another-project';
+    finishPhoto(); await first;
+    assert.equal(fields['#asset-content'].value, '');
+    const closed = change();
+    input.isConnected = false;
+    finishPhoto(); await closed;
+    assert.equal(fields['#asset-content'].value, '');
+    input.isConnected = true;
+    const replaced = change();
+    input.files = [{name:'要点.txt', type:'text/plain', size:8, text:async () => '当前文件'}];
+    await change();
+    finishPhoto(); await replaced;
+    assert.equal(fields['#asset-content'].value, '当前文件');
+    assert.equal(fields['#asset-name'].value, '要点.txt');
+    assert.equal(fields['#asset-kind'].value, '产品信息');
+    input.files = [photo];
+    const selected = change();
+    finishPhoto(); await selected;
+    assert.equal(fields['#asset-content'].value, 'data:image/png;base64,AAAA');
+    assert.equal(fields['#asset-kind'].value, '图片');
+    assert.equal(fields['#asset-name'].value, '商品图.png');
+    fields['#asset-name'].value = '自定义名称';
+    input.files = [{name:'说明.txt', type:'text/plain', size:8, text:async () => '更新说明'}];
+    await change();
+    assert.equal(fields['#asset-content'].value, '更新说明');
+    assert.equal(fields['#asset-name'].value, '自定义名称');
+    assert.equal(fields['#asset-kind'].value, '产品信息');
+  `);
   await testAdmin('finance trend displays negative net receipts and preserves a missing supplier cost',`
     const html=financeTrend({start:'2025-02-01',end:'2025-02-01',daily:[{day:'2025-02-01',net:-120000,cost:0,bills:0}]});
     assert.ok(html.includes('−$0.12') && html.includes('已入账成本 —'));

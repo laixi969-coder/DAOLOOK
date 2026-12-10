@@ -113,6 +113,31 @@ class FinanceTests(unittest.TestCase):
         self.assertEqual(self.ingest(pending)['duplicate'],1)
         self.assertEqual(finance.entry_page(self.c,self.bounds,'','',1,issues=True)['count'],0)
 
+    def test_late_statement_resolves_archived_ref_and_counts_each_call_once(self):
+        self.ingest(self.bill)
+        calls_before = finance.report(self.c, self.bounds)['total']['calls']
+        self.assertEqual(calls_before, 2)
+        self.c.execute("DELETE FROM provider_call_refs WHERE call_id='c'")
+        self.c.execute("DELETE FROM external_calls WHERE id='c'")
+        self.c.commit()
+        later = self.bill.copy()
+        later[2], later[7] = 'B2/1', '0.002'
+        self.assertEqual(self.ingest(later)['added'], 1)
+        report = finance.report(self.c, self.bounds)
+        self.assertEqual(report['total']['calls'], calls_before)
+        self.assertEqual({r['id']:r['calls'] for r in report['customers']}, {'u':1, 'v':1})
+        project, = finance.project_comparison(self.c, self.bounds, 'u')
+        self.assertEqual((project['id'], project['actual'], project['calls'], project['matched']), ('p', 3000, 1, 1))
+
+        self.c.execute("UPDATE external_calls SET day=? WHERE id='other'", (later[3],))
+        self.c.execute("INSERT INTO provider_call_refs VALUES ('other','req-abc')")
+        self.c.commit()
+        later[2] = 'B3/1'
+        with self.assertRaisesRegex(ValueError, '唯一匹配'):
+            self.ingest(later)
+        later[11] = 'c'
+        self.assertEqual(self.ingest(later)['added'], 1)
+
     def test_project_bills_missing_estimates_zero_cost_and_zero_net(self):
         self.refund[7:9]=['100','0.14']
         self.bill[7],self.bill[10],self.bill[11]='0','p',''

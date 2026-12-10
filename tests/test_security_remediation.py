@@ -53,6 +53,46 @@ class RemediationTests(unittest.TestCase):
         self.setting('mode','live')
         cfg=D.setting('tikhub');cfg['api_key']='mock-only-key';self.setting('tikhub',cfg)
 
+    def test_retry_checks_temporary_expiry_before_freezing_credits(self):
+        status, result = self.post('/api/original', {'platform':'xhs', 'topic':'门店选题',
+            'temporary':'本次创作的临时资料', 'skip_question':True})
+        self.assertEqual(status, 202)
+        original, = result['task_ids']
+        jobs.fail(original, '合成测试失败')
+        with D.db() as c:
+            c.execute("UPDATE tasks SET updated_at='2000-01-01T00:00:00+00:00' WHERE id=?", (original,))
+        before = self.client.req('/api/bootstrap')[1]['credits']
+        status, result = self.admin.req('/api/admin/retry', 'POST', {'id':original})
+        self.assertEqual(status, 400)
+        self.assertIn('临时资料已过期', result['error'])
+        self.assertEqual(self.client.req('/api/bootstrap')[1]['credits'], before)
+        self.assertEqual(len(self.client.req('/api/tasks')[1]), 1)
+
+        with D.db() as c:
+            c.execute("UPDATE tasks SET updated_at=? WHERE id=?", (D.now(), original))
+        status, result = self.admin.req('/api/admin/retry', 'POST', {'id':original})
+        self.assertEqual(status, 200)
+        with D.db() as c:
+            retried = c.execute('SELECT * FROM tasks WHERE id=?', (result['task_ids'][0],)).fetchone()
+        self.assertEqual((retried['user_id'], retried['project_id'], retried['state']), (self.user, self.project, 'PENDING'))
+        self.assertEqual(json.loads(retried['payload'])['temporary'], '本次创作的临时资料')
+
+    def test_demo_and_legacy_retries_cannot_become_paid_tasks(self):
+        task = jobs.submit(self.user, self.project, 'analyze', {'platform':'xhs', 'text':'示例', 'entry':'keyword'})
+        jobs.fail(task, '测试结束')
+        self.live()
+        with self.assertRaisesRegex(ValueError, '运行模式'):
+            jobs.retry(task, self.admin_id)
+        with D.db() as c:
+            c.execute("UPDATE tasks SET payload=json_remove(payload,'$.execution_mode') WHERE id=?", (task,))
+        with self.assertRaisesRegex(ValueError, '运行模式'):
+            jobs.retry(task, self.admin_id)
+        self.setting('mode', 'demo')
+        retried = jobs.retry(task, self.admin_id)
+        with D.db() as c:
+            mode = c.execute("SELECT json_extract(payload,'$.execution_mode') FROM tasks WHERE id=?", (retried,)).fetchone()[0]
+        self.assertEqual(mode, 'demo')
+
     def test_admin_bootstrap_preserves_changed_password_and_reset_revokes_sessions(self):
         self.assertEqual(self.admin.req('/api/admin/password','POST',{'user_id':self.admin_id,'password':'replacement-password-123'})[0],200)
         self.assertEqual(self.admin.req('/api/bootstrap')[0],401)

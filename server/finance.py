@@ -39,6 +39,7 @@ def initialize(c):
             operation TEXT NOT NULL, estimated INTEGER, refs TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS finance_billed_customer ON finance_billed_calls(customer,day);
+        CREATE INDEX IF NOT EXISTS finance_billed_day ON finance_billed_calls(day);
     """)
 
 
@@ -79,9 +80,15 @@ def match_call(c, kind, day, call, customer, project, old):
         previous = c.execute('SELECT refs FROM finance_billed_calls WHERE id=?',(old['call_id'],)).fetchone()
         if previous and call in json.loads(previous[0]):
             call = old['call_id']
-    if not c.execute('SELECT 1 FROM external_calls WHERE id=?',(call,)).fetchone():
-        matches = c.execute("""SELECT e.id FROM provider_call_refs r JOIN external_calls e ON e.id=r.call_id
-            WHERE r.ref=? AND e.day=? LIMIT 2""", (call,day)).fetchall()
+    if not c.execute("""SELECT 1 FROM external_calls WHERE id=?
+            UNION ALL SELECT 1 FROM finance_billed_calls WHERE id=? LIMIT 1""", (call,call)).fetchone():
+        matches = c.execute("""
+            SELECT e.id FROM provider_call_refs r JOIN external_calls e ON e.id=r.call_id
+            WHERE r.ref=? AND e.day=?
+            UNION
+            SELECT b.id FROM finance_billed_calls b JOIN json_each(b.refs) r
+            WHERE r.value=? AND b.day=?
+            LIMIT 2""", (call,day,call,day)).fetchall()
         if len(matches) > 1:
             raise ValueError('此供应商请求号不能唯一匹配，请使用本地调用 ID')
         if matches:
@@ -255,9 +262,13 @@ def report(c, bounds, plan_filter=None):
             for field in missing:
                 if not entry[field] and (field != 'project' or kind == 'model_bill'):
                     missing[field] += 1
-    calls = c.execute(f"""SELECT e.user_id,u.email,count(*) AS calls FROM external_calls e
-            LEFT JOIN users u ON u.id=e.user_id WHERE e.day>=? AND e.day<? AND {admin_overview.MODEL_FILTER}
-            GROUP BY e.user_id""", bounds) if plan_filter is None else ()
+    calls = c.execute(f"""
+        SELECT m.user_id,u.email,count(*) AS calls FROM (
+            SELECT e.user_id FROM external_calls e WHERE e.day>=? AND e.day<? AND {admin_overview.MODEL_FILTER}
+            UNION ALL
+            SELECT b.customer FROM finance_billed_calls b WHERE b.day>=? AND b.day<?
+                AND NOT EXISTS (SELECT 1 FROM external_calls e WHERE e.id=b.id)
+        ) m LEFT JOIN users u ON u.id=m.user_id GROUP BY m.user_id""", (*bounds,*bounds)) if plan_filter is None else ()
     for row in calls:
         user = row['user_id']
         customers[user]['calls'] = row['calls']

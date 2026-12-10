@@ -1,6 +1,7 @@
 """后台：注册白名单、新用户赠送积分、积分发放与扣减。"""
 
 import importlib, json, os, tempfile, threading, unittest
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -54,6 +55,63 @@ class SignupAdminTests(unittest.TestCase):
     def user(self, email):
         users = self.admin.req("/api/admin")[1]["users"]
         return next(u for u in users if u["email"] == email)
+
+    def test_concurrent_skill_drafts_get_distinct_versions(self):
+        name = "asset_facts"
+        with D.db() as c:
+            latest = c.execute("SELECT max(version) FROM skill_versions WHERE name=?", (name,)).fetchone()[0]
+        def save(index):
+            return self.admin.req("/api/admin/skills", "POST", {"name": name, "prompt": f"资料要点 {index}"})[0]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            self.assertEqual(list(pool.map(save, range(4))), [200] * 4)
+        with D.db() as c:
+            versions = [row[0] for row in c.execute(
+                "SELECT version FROM skill_versions WHERE name=? AND status='Draft' ORDER BY version", (name,))]
+        self.assertEqual(versions, list(range(latest + 1, latest + 5)))
+
+    def test_late_skill_test_preserves_publication_and_rollback(self):
+        name, prompt = "asset_facts", "整理资料中的可核对要点"
+        self.assertEqual(self.admin.req("/api/admin/skills", "POST", {"name": name, "prompt": prompt})[0], 200)
+        with D.db() as c:
+            versions = dict(c.execute("SELECT status,id FROM skill_versions WHERE name=? AND status IN ('Draft','Published')", (name,)))
+        draft, previous = versions["Draft"], versions["Published"]
+        def transition(ident, status, sample="新的资料样本内容"):
+            return self.admin.req("/api/admin/skills/state", "POST", {"id": ident, "status": status, "sample": sample})[0]
+
+        entered, release = threading.Event(), threading.Event()
+        extract = app.adapters.extract_facts
+        def check(asset, version, demo):
+            self.assertEqual((version, demo), (prompt, True))
+            if asset["content"] == "首份资料样本内容":
+                entered.set()
+                self.assertTrue(release.wait(10))
+            return extract(asset, version, demo)
+
+        with patch.object(app.adapters, "extract_facts", side_effect=check), ThreadPoolExecutor(max_workers=1) as pool:
+            slow = pool.submit(transition, draft, "Test", "首份资料样本内容")
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(transition(draft, "Test"), 200)
+                self.assertEqual(transition(draft, "Published"), 200)
+            finally:
+                release.set()
+            self.assertEqual(slow.result(), 409)
+        self.assertEqual(transition(draft, "Test"), 409)
+        with D.db() as c:
+            published = [r[0] for r in c.execute("SELECT id FROM skill_versions WHERE name=? AND status='Published'", (name,))]
+        self.assertEqual(published, [draft])
+        self.assertEqual(transition(previous, "Published"), 200)
+        with D.db() as c:
+            self.assertEqual(dict(c.execute("SELECT id,status FROM skill_versions WHERE id IN (?,?)", (draft, previous))),
+                             {draft: "Archived", previous: "Published"})
+
+    def test_douyin_skill_test_uses_its_platform_in_demo(self):
+        self.admin.req("/api/admin/skills", "POST", {"name": "douyin_analysis", "prompt": "测试分镜分析"})
+        with D.db() as c:
+            draft = c.execute("SELECT id FROM skill_versions WHERE name='douyin_analysis' AND status='Draft'").fetchone()[0]
+        with patch.object(app.adapters, "analyze", wraps=app.adapters.analyze) as analyze:
+            self.assertEqual(self.admin.req("/api/admin/skills/state", "POST", {"id": draft, "status": "Test"})[0], 200)
+        self.assertEqual(analyze.call_args.args[0]["platform"], "douyin")
 
     def test_default_open_signup_with_100_credits(self):
         status, _, c = self.register("new@test.local")

@@ -1,4 +1,5 @@
 import hashlib, json, queue, threading
+from contextlib import nullcontext
 from .db import db, uid, now, dumps, setting, ledger
 from .result_imports import HAS_GOAL_METRIC
 from . import adapters, covers, discovery, overseas, overseas_library, spending, resource_limits, audit, access, questions, production
@@ -165,6 +166,24 @@ def submit(user, project, kind, payload, actor=None, request_id=""):
     return submit_many(user, project, kind, [payload], actor, request_id)[0]
 
 
+def retry(ident, actor, request_id=""):
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        task = c.execute("SELECT * FROM tasks WHERE id=?", (ident,)).fetchone()
+        if not task or task["state"] != "FAILED":
+            raise ValueError("只能重试失败任务")
+        payload = json.loads(task["payload"])
+        if payload.get("temporary_expired") or (payload.get("temporary") and not content_quality.reusable_temporary(
+            payload, task["updated_at"], setting("limits").get("temporary_ttl_hours", 24)
+        )):
+            raise ValueError("本次临时资料已过期，请用户补充资料后重新创作")
+        # Historical tasks without a recorded mode can only be replayed locally.
+        if payload.get("execution_mode", "demo") != setting("mode"):
+            raise ValueError("原任务与当前运行模式不符，请从工作台重新提交")
+        return submit_many(task["user_id"], task["project_id"], task["kind"], [payload],
+                           actor, request_id, connection=c)[0]
+
+
 def submission_fingerprint(kind, payload):
     # Generated metadata must not make a double click look like a new request.
     omitted = {"execution_mode", "unit_cost", "pick", "asset_snapshot", "question_context", "observation_id"}
@@ -174,15 +193,16 @@ def submission_fingerprint(kind, payload):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def submit_many(user, project, kind, payloads, actor=None, request_id=""):
+def submit_many(user, project, kind, payloads, actor=None, request_id="", *, connection=None):
     if not payloads or len(payloads) > MAX_USER_ACTIVE:
         raise ValueError("一次提交的任务过多，请分批提交")
-    rules = setting("rules")
-    costs = [task_cost(kind, payload, rules) for payload in payloads]
     ids = [uid() for _ in payloads]
-    total = sum(c for _, c in costs)
-    with db() as c:
-        c.execute("BEGIN IMMEDIATE")
+    with (db() if connection is None else nullcontext(connection)) as c:
+        if not c.in_transaction:
+            c.execute("BEGIN IMMEDIATE")
+        rules = setting("rules")
+        costs = [task_cost(kind, payload, rules) for payload in payloads]
+        total = sum(cost for _, cost in costs)
         if not c.execute(
             "SELECT 1 FROM projects WHERE id=? AND user_id=?", (project, user)
         ).fetchone():

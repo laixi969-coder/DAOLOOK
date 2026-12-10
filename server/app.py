@@ -2186,42 +2186,22 @@ class Handler(BaseHTTPRequestHandler):
             adapters.TikHubAdapter().getContentDetail(text, p)
             return self.send({"ok": True})
         if path == "/api/admin/retry" and method == "POST":
-            with db() as c:
-                t = c.execute(
-                    "SELECT * FROM tasks WHERE id=?", (data.get("id"),)
-                ).fetchone()
-            if not t or t["state"] != "FAILED":
-                raise Error("只能重试失败任务")
-            if json.loads(t["payload"]).get("temporary_expired"):
-                raise Error("本次临时资料已到期清理，请用户补充资料后重新创作")
-            return self.send(
-                {
-                    "task_ids": [
-                        jobs.submit(
-                            t["user_id"],
-                            t["project_id"],
-                            t["kind"],
-                            json.loads(t["payload"]), actor=u["id"], request_id=self.request_id,
-                        )
-                    ]
-                }
-            )
+            task_id = jobs.retry(data.get("id"), u["id"], self.request_id)
+            return self.send({"task_ids": [task_id]})
         if path == "/api/admin/skills" and method == "POST":
             name = data.get("name")
-            prompt = data.get("prompt", "").strip()
-            if (
-                name not in SKILL_NAMES
-                or not prompt
-            ):
+            prompt = data.get("prompt")
+            if name not in SKILL_NAMES or not isinstance(prompt, str) or not prompt.strip():
                 raise Error("Skill 名称或内容无效")
             with db() as c:
+                c.execute("BEGIN IMMEDIATE")
                 n = c.execute(
                     "SELECT COALESCE(MAX(version),0)+1 FROM skill_versions WHERE name=?",
                     (name,),
                 ).fetchone()[0]
                 c.execute(
                     "INSERT INTO skill_versions VALUES (?,?,?,?,?,?)",
-                    (uid(), name, n, prompt, "Draft", now()),
+                    (uid(), name, n, prompt.strip(), "Draft", now()),
                 )
                 self.audit(c,u["id"],"skill.draft",name,{"version":n})
             return self.send({"ok": True})
@@ -2235,61 +2215,65 @@ class Handler(BaseHTTPRequestHandler):
                 ).fetchone()
                 if not skill:
                     raise Error("Skill 不存在")
+                if target == "Test" and skill["status"] != "Draft":
+                    raise Error("只有草稿版本可以提交测试", 409)
                 if target == "Published" and skill["status"] not in (
                     "Test",
                     "Archived",
                 ):
                     raise Error("请先测试草稿")
             if target == "Test":
-                content = (
-                    adapters.demo_content()
-                    if setting("mode") == "demo"
-                    else {
-                        "platform": skill["name"].split("_")[0],
-                        "body": data.get(
-                            "sample", "这是一份用于测试输出结构的内容样本。"
-                        ),
-                        "demo": False,
-                    }
-                )
-                if skill["name"].endswith("original"):
-                    skill_platform=skill['name'].split('_')[0]
+                demo = setting("mode") == "demo"
+                skill_platform, operation = skill["name"].split("_", 1)
+                sample = data.get("sample", "这是一份用于测试输出结构的资料样本。")
+                if not isinstance(sample, str):
+                    raise Error("测试样本必须是文本")
+                asset = {"name": "测试资料", "kind": "产品信息", "content": sample}
+                if skill["name"] == "asset_facts":
+                    facts, _ = adapters.extract_facts(asset, skill["prompt"], demo=demo)
+                    if not facts:
+                        raise Error("这份资料没有整理出可用要点")
+                elif operation == "original":
                     producer=overseas.create if skill_platform in overseas.PLATFORMS else adapters.create_original
                     producer(
                         {"platform": skill_platform, "topic": "验证结构", 'duration':24,'market':'United States','language':'en-zh','goal':'leads'},
                         {"examples": [], "note": "结构测试，无赛道参考"},
-                        [{"name": "测试资料", "content": data.get("sample", "这是一份用于测试输出结构的资料样本。")}],
+                        [asset],
                         "验证结构",
                         skill["prompt"],
                         1,
-                        demo=setting("mode") == "demo",
+                        demo=demo,
                     )
-                elif skill["name"].endswith("analysis"):
-                    adapters.analyze(content, skill["prompt"])
-                elif skill["name"].endswith("redteam"):
-                    skill_platform = skill["name"].split("_")[0]
+                elif operation == "redteam":
                     sample_draft = adapters.demo_outputs(skill_platform, "验证结构", 1)[0]
                     adapters.redteam_rewrite(
-                        sample_draft, "", skill["prompt"], skill_platform, demo=setting("mode") == "demo"
+                        sample_draft, "", skill["prompt"], skill_platform, demo=demo
                     )
-                elif skill["name"].endswith("rewrite"):
-                    skill_platform = skill["name"].split("_")[0]
+                elif operation == "rewrite":
                     sample_draft = adapters.demo_outputs(skill_platform, "验证结构", 1)[0]
                     adapters.rewrite(
-                        sample_draft, "精简开头", skill["prompt"], skill_platform, demo=setting("mode") == "demo"
+                        sample_draft, "精简开头", skill["prompt"], skill_platform, demo=demo
                     )
                 else:
-                    adapters.create(content, [], "验证结构", skill["prompt"], 1)
+                    content = adapters.demo_content(p=skill_platform) if demo else {
+                        "platform": skill_platform, "body": sample, "demo": False,
+                    }
+                    if operation == "analysis":
+                        adapters.analyze(content, skill["prompt"])
+                    else:
+                        adapters.create(content, [], "验证结构", skill["prompt"], 1)
             with db() as c:
+                c.execute("BEGIN IMMEDIATE")
                 if target == "Published":
                     c.execute(
-                        "UPDATE skill_versions SET status='Archived' WHERE name=? AND status='Published'",
-                        (skill["name"],),
+                        "UPDATE skill_versions SET status='Archived' WHERE name=? AND status='Published' AND id<>?",
+                        (skill["name"], skill["id"]),
                     )
-                c.execute(
-                    "UPDATE skill_versions SET status=? WHERE id=?",
-                    (target, data["id"]),
-                )
+                if not c.execute(
+                    "UPDATE skill_versions SET status=? WHERE id=? AND status=?",
+                    (target, skill["id"], skill["status"]),
+                ).rowcount:
+                    raise Error("Skill 状态已更新，请刷新后重试", 409)
                 self.audit(c,u["id"],"skill.state",data["id"],{"status":target})
             return self.send({"ok": True})
         raise Error("管理接口不存在", 404)
