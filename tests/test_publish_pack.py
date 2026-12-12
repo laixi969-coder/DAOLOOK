@@ -13,6 +13,14 @@ class PublishPackTests(unittest.TestCase):
     post = fixture.RewriteTests.post
 
     def setUp(self):
+        self.prepare_draft()
+        path = self.route + "/publish-pack/studio"
+        photo = self.post(path, {"action": "photo", "id": self.photo})[1]
+        status, result = self.post(path, {"action": "scope", "id": self.photo,
+                                          "scope": "deliver", "digest": photo["digest"]})
+        self.assertEqual(status, 200, result)
+
+    def prepare_draft(self):
         fixture.RewriteTests.setUp(self)
         self.project = self.p
         photo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2uoAAAAASUVORK5CYII="
@@ -26,12 +34,23 @@ class PublishPackTests(unittest.TestCase):
                       ("b"*32, "a"*32, self.project, D.dumps(self.content), D.now()))
         self.route = "/api/creations/" + "b"*32
 
+    def confirm_with_price(self):
+        aid = self.post("/api/assets", {"kind": "产品信息", "name": "门店价格",
+                                        "content": "本周到店价199元，仅限会员。"})[1]["id"]
+        task = self.post("/api/original", {"topic": "价格", "platform": "xhs", "assets": [aid],
+                                           "skip_question": True})[1]["task_ids"][0]
+        with D.db() as c:
+            c.execute("UPDATE creation_outputs SET task_id=? WHERE id=?", (task, "b"*32))
+        digest = self.c.req(self.route + "?project_id=" + self.project)[1]["source_digest"]
+        status, result = self.post(self.route + "/ready", {"revision": 0, "source_digest": digest})
+        self.assertEqual(status, 200, result)
+
     def get(self, extra="", project=None, revision=0):
         return self.c.req(self.route + f"/publish-pack?project_id={project or self.project}&revision={revision}" + extra)
 
     def test_confirmation_project_and_revision_required_for_preview_and_export(self):
         self.assertEqual(self.get()[0], 409)
-        self.assertEqual(self.post(self.route + "/ready", {"revision": 0})[0], 200)
+        self.confirm_with_price()
         status, preview = self.get()
         self.assertEqual(status, 200, preview)
         self.assertEqual(len(preview["pages"]), 3)
@@ -64,7 +83,7 @@ class PublishPackTests(unittest.TestCase):
         self.assertEqual(self.get()[0], 400)
 
     def test_latest_saved_colors_reach_every_page_and_invalidate_a_stale_export(self):
-        self.post(self.route + "/ready", {"revision": 0})
+        self.confirm_with_price()
         previous = self.get()[1]
         colors = ["#fff0db", "#152839", "#963d48"]
         status, task = self.post("/api/cover", {"creation_id": "b"*32, "brief": {
@@ -84,7 +103,7 @@ class PublishPackTests(unittest.TestCase):
     def test_saved_direction_and_crop_follow_the_approved_cover_only(self):
         from xml.etree import ElementTree
 
-        self.post(self.route + "/ready", {"revision": 0})
+        self.confirm_with_price()
         previous = self.get()[1]
         inner_pages = previous["pages"][1:]
         for style, crop, align in (("portrait", "center", "xMidYMid"), ("portrait", "bottom", "xMidYMax"),
@@ -154,6 +173,11 @@ class PublishPackTests(unittest.TestCase):
         self.assertEqual(self.get("&check="+old_pack)[0],409)
         self.assertEqual(confirm(updated["source_digest"])[0],200)
         self.assertEqual(self.get("&check="+old_pack)[0],409)
+        # Confirming the draft alone cannot make 199 yuan match the new 299 yuan price.
+        mismatch = self.get()[1]["state"]
+        self.assertEqual(self.get("&check="+mismatch)[0],409)
+        self.c.req("/api/assets/"+aid,"PATCH",{**product,"project_id":self.project})
+        self.assertEqual(confirm(view()["source_digest"])[0],200)
         new_pack = self.get()[1]["state"]
         self.assertEqual(self.get("&check="+new_pack)[0],200)
         self.c.req("/api/assets/"+aid,"DELETE",{"project_id":self.project})

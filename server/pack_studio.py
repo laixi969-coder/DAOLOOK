@@ -1,0 +1,381 @@
+"""Three independent layouts bound to an approved Xiaohongshu manuscript."""
+
+import html
+import json
+import re
+
+from . import (
+    covers,
+    draft_sources,
+    editing,
+    pack_jobs,
+    publish_pack,
+    resource_limits,
+)
+from . import pack_library as lib
+from .db import db, dumps, now, setting
+from .editing import EditError
+from .pack_library import NAMES, ROLES, digest
+
+FACT = re.compile(r"成分|证书|认证|实测|疗效|功效|见证|前后对比|效果对比|售价|价格|[¥￥]|\d+\s*(?:元|折)")
+
+
+def signature(value):
+    return digest(json.dumps(value, sort_keys=True, ensure_ascii=False).encode())
+
+
+def manuscript(c, project, ident, revision, preview=False):
+    row = editing.creation(c, ident, project)
+    if row["platform"] != "xhs":
+        raise EditError("图文发布包适用于小红书稿件")
+    if type(revision) != int or revision != editing.revision(c, ident):
+        raise EditError("稿件已变化，请刷新后打开当前版本", 409)
+    data = json.loads(row["data"])
+    title = (data.get("cover_text") or "").strip() or data["title"].strip()
+    texts = [title, *publish_pack.info_pages(data)]
+    source = draft_sources.signature(c, ident, project, row["task_id"])
+    ready = c.execute(
+        "SELECT source_digest FROM creation_readiness WHERE creation_id=? AND revision=?", (ident, revision)
+    ).fetchone()
+    if not preview and (not ready or source != ready[0]):
+        pages = "、".join(n for n, t in zip(NAMES, texts) if FACT.search(t)) or "三页"
+        raise EditError(f"{pages}关联资料或适用条件待核对，请打开稿件确认当前版本", 409)
+    return data, texts, source
+
+
+def cover_defaults(c, project, ident):
+    row = c.execute(
+        "SELECT json_extract(data,'$.brief') FROM generated_images WHERE project_id=? AND creation_id=? "
+        "ORDER BY created_at DESC,id DESC LIMIT 1",
+        (project, ident),
+    ).fetchone()
+    brief = json.loads(row[0]) if row and row[0] else {}
+    return {
+        "style": brief.get("style", "brand"),
+        "crop": brief.get("crop", "center"),
+        "palette": covers.checked_colors(brief.get("reference_colors", [])),
+    }
+
+
+def initial(data, library):
+    linked = [aid for aid in dict.fromkeys(data.get("image_asset_ids") or []) if aid in library]
+    detail = next((aid for aid in linked if re.search("细节|包装|特写", library[aid]["name"])), None)
+    if detail and len(linked) > 1:
+        linked.remove(detail)
+        linked.insert(1, detail)
+    return [
+        {
+            "photo": linked[i % len(linked)] if linked else "",
+            "version": "",
+            "text_only": False,
+            "locked": bool(linked) and i == 1,
+            "crop": "",
+            "style": "",
+            "palette": None,
+        }
+        for i in range(3)
+    ]
+
+
+def save_plan(c, ctx):
+    c.execute(
+        "INSERT OR REPLACE INTO pack_plans VALUES (?,?,?,?,?,?)",
+        (*ctx["key"], dumps({"pages": ctx["plans"], "texts": ctx["texts"]}), now()),
+    )
+
+
+def context(c, project, ident, revision):
+    data, texts, source = manuscript(c, project, ident, revision)
+    items = lib.library(c, project)
+    key = (project, ident, revision, source)
+    previous = c.execute(
+        "SELECT * FROM pack_plans WHERE project_id=? AND creation_id=? "
+        "ORDER BY (revision=? AND source=?) DESC,updated_at DESC LIMIT 1",
+        key,
+    ).fetchone()
+    plans = initial(data, items)
+    if previous:
+        saved = json.loads(previous["data"])
+        plans = saved["pages"]
+        for i, t in enumerate(texts):
+            if saved["texts"][i] != t or (source != previous["source"] and FACT.search(t)):
+                plans[i]["review"] = True
+    defaults = cover_defaults(c, project, ident)
+    ctx = {"key": key, "plans": plans, "texts": texts, "data": data, "items": items, "defaults": defaults}
+    ctx["state"] = signature([key, plans, data, defaults, covers.VERSION, setting("mode")])
+    return ctx
+
+
+def check_claims(c, ctx, roles=ROLES):
+    return publish_pack.claim_issues(c, *ctx["key"][:2], ctx["texts"], ctx["data"], roles)
+
+
+def layout(ctx, i, plan):
+    defaults = ctx["defaults"]
+    colors = defaults["palette"] if plan["palette"] is None else plan["palette"]
+    crop = plan["crop"] or (defaults["crop"] if not i else "center")
+    style = plan["style"] or defaults["style"]
+    text = ctx["texts"][i]
+    if plan["text_only"]:
+        palette = covers.reference_palette(colors)
+        bg, fg = palette[:2] if palette else ("#f4efdf", "#253e37")
+        lines, size, leading = covers.fit_title(text, 920, 76, 1200)
+
+        words = "".join(
+            f'<text x="80" y="{720 - len(lines) * leading // 2 + j * leading + size}">{html.escape(line)}</text>'
+            for j, line in enumerate(lines)
+        )
+        svg = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440">'
+            f'<rect width="1080" height="1440" fill="{bg}"/><g font-family="PingFang SC,sans-serif" '
+            f'font-size="{size}" font-weight="600" fill="{fg}">{words}</g></svg>'
+        )
+    elif i:
+        svg = publish_pack.inner_svg(text, i - 1, covers.reference_palette(colors)).replace(
+            "xMidYMid slice", covers.CROP_ALIGN[crop] + " slice"
+        )
+    else:
+        svg = publish_pack.layouts(ctx["data"], ctx["texts"][1:], colors, style=style, crop=crop)[0]
+    if plan["version"]:
+        label = "演示样图" if setting("mode") == "demo" else "AI 生成示意"
+        svg = svg[:-6] + (
+            '<rect x="890" y="1396" width="190" height="44" fill="#22352c"/>'
+            f'<text x="907" y="1427" fill="white" font-size="24">{label}</text></svg>'
+        )
+    return {"svg": svg, "palette": colors, "crop": crop, "style": style}
+
+
+def resolve(c, ctx, i, purpose="preview"):
+    plan = ctx["plans"][i]
+    if plan["text_only"]:
+        return "", "", ""
+    if plan["version"]:
+        v = pack_jobs.version(c, *ctx["key"][:2], plan["version"], purpose)
+        if v["review"] != "approved" or v["kind"] != "pack_image" or v["config"]["role"] != ROLES[i]:
+            raise EditError("底图未通过本页质检", 409)
+        if FACT.search(ctx["texts"][i]):
+            raise EditError("请用实拍或文字页说明事实", 409)
+        return lib.inline(v["bytes"]), v["digest"], "approved"
+    if not plan["photo"]:
+        raise EditError("请选择照片或文字页", 409)
+    return lib.source(c, ctx["key"][0], plan["photo"], purpose)
+
+
+def view(c, ctx, user):
+    project, ident, _, source = ctx["key"]
+    if len(ctx["texts"]) != 3:
+        return {"needs_edit": True}
+    images, pages = {}, []
+    for i, plan in enumerate(ctx["plans"]):
+        page = {
+            **plan,
+            "role": ROLES[i],
+            "text": ctx["texts"][i],
+            "fact": bool(FACT.search(ctx["texts"][i])),
+            "resolved": layout(ctx, i, plan),
+        }
+        try:
+            content, key, scope = resolve(c, ctx, i)
+            if content:
+                images[key] = content
+                page.update(digest=key, scope=scope)
+                if plan.get("original") and plan["original"] != key:
+                    page["warning"] = "原图已变化，请核对"
+        except EditError as error:
+            page["warning"] = str(error)
+        pages.append(page)
+    # Prefer the actual detail shot when deciding which repeated slots are missing.
+    used = set()
+    for i in sorted((1, 0, 2), key=lambda j: not pages[j]["locked"]):
+        page = pages[i]
+        key = page.get("digest")
+        page["missing"] = not (page["locked"] or page["text_only"] or page["fact"]) and (not key or key in used)
+        used.add(key)
+    return {
+        "choices": list(ctx["items"].values()),
+        "state": ctx["state"],
+        "source": source,
+        "images": images,
+        "pages": pages,
+        "copy": {k: ctx["data"].get(k) for k in ("title", "body", "tags")},
+        "demo": setting("mode") == "demo",
+        "issues": check_claims(c, ctx),
+        "capabilities": pack_jobs.capabilities(user),
+        "history": pack_jobs.history(c, project, ident),
+    }
+
+
+def update(c, ctx, args):
+    i = ROLES.index(args.get("role"))
+    plan = ctx["plans"][i]
+    patch = args["patch"]
+    if not isinstance(patch, dict) or not patch:
+        raise ValueError("缺少页面设置")
+    if "locked" in patch:
+        if len(patch) != 1 or type(patch["locked"]) != bool:
+            raise ValueError("请单独调整锁定状态")
+        plan["locked"] = patch["locked"]
+    if "photo" in patch or "version" in patch:
+        if plan["locked"]:
+            raise EditError("请先解锁本页", 409)
+        photo = patch.get("photo", "")
+        vid = patch.get("version", "")
+        if photo == "text":
+            plan.update(photo="", version="", text_only=True)
+        elif vid:
+            plan.update(photo="", version=vid, text_only=False)
+        elif photo in ctx["items"]:
+            plan.update(photo=photo, version="", text_only=False, locked=i == 1)
+        else:
+            raise ValueError("请从当前项目选图")
+        _, key, _ = resolve(c, ctx, i, "deliver" if vid else "preview")
+        plan.update(original=key, review=False)
+        pack_jobs.event(c, *ctx["key"][:2], "adopt", signature([ctx["key"], i, plan]), {"role": ROLES[i], **plan})
+    for field, allowed in [("crop", ["", *covers.CROP_ALIGN]), ("style", ["", "brand", "method", "portrait"])]:
+        if field in patch:
+            if patch[field] not in allowed or (field == "style" and i):
+                raise ValueError("版式参数无效")
+            plan[field] = patch[field]
+    if "palette" in patch:
+        plan["palette"] = None if patch["palette"] is None else covers.checked_colors(patch["palette"])
+    if patch.get("reviewed") is True:
+        plan["original"] = resolve(c, ctx, i)[1]
+        plan["review"] = False
+    save_plan(c, ctx)
+
+
+def export(c, ctx, args):
+    if args.get("confirmed") is not True:
+        raise ValueError("请先核对三页与商品信息")
+    files = args.get("files")
+    if (
+        not isinstance(files, list)
+        or not 1 <= len(files) <= 3
+        or any(not re.fullmatch("[0-9a-f]{64}", v) for v in files)
+    ):
+        raise ValueError("导出文件摘要无效")
+    roles = args.get("roles", list(ROLES))
+    if (
+        not isinstance(roles, list)
+        or len(roles) != len(files)
+        or any(role not in ROLES for role in roles)
+        or len(set(roles)) != len(roles)
+    ):
+        raise ValueError("请核对交付页码")
+    issues = check_claims(c, ctx, roles)
+    if issues:
+        raise EditError(issues[0], 409)
+    if not isinstance(args.get("digests"), list) or len(args["digests"]) != 3:
+        raise ValueError("缺少预览页摘要")
+    hashes = []
+    for role in roles:
+        i = ROLES.index(role)
+        plan = ctx["plans"][i]
+        try:
+            key = resolve(c, ctx, i, "deliver")[1]
+        except EditError as error:
+            raise EditError(f"{NAMES[i]} · {error}", 409) from error
+        if plan.get("review") or key != args["digests"][i] or plan.get("original", key) != key:
+            raise EditError(f"{NAMES[i]} · 文字或照片已变更，请重新核对", 409)
+        hashes.append(key)
+    save_plan(c, ctx)
+    pack_jobs.event(
+        c,
+        *ctx["key"][:2],
+        "export",
+        signature([ctx["state"], roles, files]),
+        {
+            "revision": ctx["key"][2],
+            "source": ctx["key"][3],
+            "pages": [ctx["plans"][ROLES.index(role)] for role in roles],
+            "originals": hashes,
+            "files": files,
+            "roles": roles,
+            "style": ctx["defaults"],
+        },
+    )
+    return {"ok": True}
+
+
+def handle(user, project, ident, args):
+    action, revision = args.get("action", "view"), args.get("revision")
+    with db() as c:
+        c.execute(
+            "BEGIN"
+            if action in ("view", "history", "check", "lookup", "photo", "candidate", "still")
+            or (action == "media" and not args.get("download"))
+            else "BEGIN IMMEDIATE"
+        )
+        editing.creation(c, ident, project)
+        if action == "check":
+            data, texts, _ = manuscript(c, project, ident, revision, True)
+            plans = initial(data, lib.library(c, project))
+            return {"photos": len({p["photo"] for p in plans if p["photo"]}), "needs_edit": len(texts) != 3}
+        if action == "history":
+            return pack_jobs.history(c, project, ident)
+        if action == "photo":
+            photo, key, scope = lib.source(c, project, args["id"])
+            return {"photo": photo, "digest": key, "scope": scope}
+        if action == "candidate":
+            return {"photo": lib.note_images(c, project, ident, args["id"], [args["index"]])}
+        if action == "lookup":
+            return pack_jobs.lookup(c, project, ident, args["digest"])
+        if action == "still":
+            version = pack_jobs.version(c, project, ident, args["id"], "deliver")
+            pack_jobs.check_attachment(c, project, ident, version)
+            config = version["config"]
+            if version["kind"] != "pack_motion":
+                raise ValueError("请选择微动附件")
+            if config["parent"]:
+                photo = lib.inline(pack_jobs.version(c, project, ident, config["parent"], "deliver")["bytes"])
+            else:
+                photo = lib.source(c, project, config["photo"], "deliver")[0]
+            return {"photo": photo, "svg": config.get("still_svg", "")}
+        if action == "media":
+            return pack_jobs.media_file(c, project, ident, args)
+        if action == "scope":
+            lib.change_scope(c, project, args["id"], args["scope"], args["digest"])
+            resource_limits.check_storage(c, user)
+            return {"ok": True}
+        if action == "submit":
+            return pack_jobs.submit(c, user, project, ident, args["token"], args.get("layers"))
+        if action == "review":
+            return pack_jobs.review(c, project, ident, args)
+        ctx = context(c, project, ident, revision)
+        if action == "view":
+            return view(c, ctx, user)
+        if action == "upload":
+            name = str(args["name"]).strip()[:120] or "本地上传"
+            if args["role"] not in ROLES or args.get("scope") not in lib.SCOPES[:3]:
+                raise ValueError("请确认用途与授权")
+            asset, reused = lib.register(
+                c, project, args["photo"], name, args["scope"], {"name": name, "role": args["role"], "time": now()}
+            )
+            result = {"ids": [asset], "reused": int(reused)}
+        elif action == "import":
+            result = lib.note_images(c, project, ident, args["id"], args["indices"], args["scope"], args["role"])
+        elif args.get("state") != ctx["state"] or len(ctx["texts"]) != 3:
+            raise EditError("稿件、资料或排版已变更，请重新预览", 409)
+        elif action == "update":
+            update(c, ctx, args)
+            result = view(c, context(c, project, ident, revision), user)
+        elif action == "export":
+            result = export(c, ctx, args)
+        elif action == "quote":
+            result = pack_jobs.quote(c, user, ctx, args)
+        elif action == "transfer":
+            result = pack_jobs.transfer(c, user, ctx, args)
+        else:
+            raise ValueError("无效操作")
+        resource_limits.check_storage(c, user)
+        return result
+
+
+def feedback(c, project, ident):
+    row = c.execute(
+        "SELECT version FROM pack_events WHERE project_id=? AND creation_id=? AND kind='export' "
+        "AND json_array_length(data,'$.files')=3 ORDER BY created_at DESC LIMIT 1",
+        (project, ident),
+    ).fetchone()
+    if row:
+        pack_jobs.event(c, project, ident, "feedback", row[0])

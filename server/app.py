@@ -5,7 +5,7 @@ from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
 from .db import db, init, uid, now, dumps, setting, ledger
-from . import publish_pack, result_imports, jobs, adapters, maintenance, covers, catalog, mailer, documents, production, content_quality, draft_sources, editing, overseas, overseas_library, overseas_daily, overseas_feed, questions
+from . import pack_studio, publish_pack, result_imports, jobs, adapters, maintenance, covers, catalog, mailer, documents, production, content_quality, draft_sources, editing, overseas, overseas_library, overseas_daily, overseas_feed, questions
 from .ranking import score
 from .skills import SKILL_NAMES
 from . import audit, secret_store, spending, resource_limits, workspace, access, intake, account_deletion, mfa
@@ -336,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
                 headers={
                     "Cache-Control": "public, no-cache",
                     "ETag": etag,
-                    "Content-Security-Policy": "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://www.instagram.com https://www.tiktok.com https://v.qq.com; frame-ancestors 'none'"
+                    "Content-Security-Policy": "default-src 'self'; media-src 'self' blob:; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://www.instagram.com https://www.tiktok.com https://v.qq.com; frame-ancestors 'none'"
                 },
             )
         except (Error, Rejected) as e:
@@ -714,6 +714,14 @@ class Handler(BaseHTTPRequestHandler):
             if kind=='images' and url.startswith('https://') and not any(ord(ch)<=32 or ord(ch)==127 for ch in url):
                 return self.send(b'',302,headers={'Location':url})
             raise Error('图片格式无效')
+        studio = re.fullmatch(r'/api/creations/([a-f0-9]{32})/publish-pack/studio', path)
+        if studio and method == 'POST':
+            if data.get('action') in ('quote','submit','upload','import'):
+                RATE.check(('pack',u['id']),30)
+            result = pack_studio.handle(u['id'],project_id,studio[1],data)
+            if isinstance(result,bytes):
+                return self.send(result,content_type='video/mp4')
+            return self.send(result)
         pack = re.fullmatch(r'/api/creations/([a-f0-9]{32})/publish-pack', path)
         if pack and method == 'GET':
             raw_revision = q.get('revision', [''])[0]
@@ -1323,6 +1331,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise Error('记录或文件已变化，请重新预览', 409)
                     for cid, values in pending.items():
                         c.execute('INSERT OR REPLACE INTO creation_results VALUES (?,?,?,?)', (cid, project_id, dumps(values), stamp))
+                        pack_studio.feedback(c,project_id,cid)
                     resource_limits.check_storage(c, u['id'])
             return self.send(result)
         match = re.fullmatch(r"/api/results/([a-f0-9]+)", path)
@@ -1350,6 +1359,7 @@ class Handler(BaseHTTPRequestHandler):
                 results = production.merge_result(previous, results, data.get('window','lifetime'),
                                                   row['published_at'] if row['status']=='published' else None, stamp)
                 c.execute("INSERT OR REPLACE INTO creation_results VALUES (?,?,?,?)", (ident, project_id, dumps(results), stamp))
+                pack_studio.feedback(c,project_id,ident)
                 resource_limits.check_storage(c,u["id"])
             return self.send({"ok": True})
         match = re.fullmatch(r"/api/tracking/([a-f0-9]+)", path)
@@ -1500,6 +1510,7 @@ class Handler(BaseHTTPRequestHandler):
                             (project, ident, slot)).fetchone()
             if not row:
                 raise Error('素材不存在', 404)
+            remakes.row_for(c,project,ident)
             rowid, size = row
             mime = 'video/mp4' if slot in ('original','final') or slot.startswith('motion-') else 'image/jpeg'
             headers = {'Accept-Ranges': 'bytes'}

@@ -1,0 +1,378 @@
+import base64
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from unittest import TestCase, skipUnless
+from unittest.mock import patch
+
+from server import db, jobs, pack_library
+from tests import test_publish_pack as fixture
+
+
+class Studio(TestCase):
+    tearDown = fixture.PublishPackTests.tearDown
+    post = fixture.PublishPackTests.post
+
+    def setUp(self):
+        fixture.PublishPackTests.prepare_draft(self)
+        self.path = self.route + "/publish-pack/studio"
+        self.ident = "b" * 32
+        with db.db() as c:
+            self.user = c.execute("SELECT user_id FROM projects WHERE id=?", (self.p,)).fetchone()[0]
+            self.content["body"] = "拆开纸封就能看到独立包装。\n在办公室用热水冲开。"
+            c.execute("UPDATE creation_outputs SET data=? WHERE id=?", (db.dumps(self.content), self.ident))
+            if shutil.which("ffmpeg"):
+                src = Path(self.temp.name) / "tea.png"
+                subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-loglevel",
+                        "error",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        "color=c=green:s=120x160",
+                        "-frames:v",
+                        "1",
+                        str(src),
+                    ],
+                    check=True,
+                )
+                c.execute(
+                    "UPDATE assets SET content=? WHERE id=?", (pack_library.inline(src.read_bytes()), self.photo)
+                )
+        self.assertEqual(self.call("check")["photos"], 1)
+        self.assertEqual(self.post(self.path, {"revision": 0})[0], 409)
+        self.post(self.route + "/ready", {"revision": 0})
+        self.pack = self.call("view")
+
+    def call(self, action, **args):
+        status, result = self.post(
+            self.path, dict(revision=0, action=action, state=getattr(self, "pack", {}).get("state"), **args)
+        )
+        self.assertEqual(status, 200, result if status != 200 else "")
+        return result
+
+    def allow(self, scope="deliver"):
+        self.call("scope", id=self.photo, digest=self.pack["pages"][1]["digest"], scope=scope)
+
+    def export(self):
+        return self.call(
+            "export",
+            confirmed=True,
+            digests=[p.get("digest", "") for p in self.pack["pages"]],
+            files=["a" * 64] * 3,
+        )
+
+    def test_legacy_download_requires_explicit_delivery_rights(self):
+        path = self.route + f"/publish-pack?project_id={self.p}&revision=0"
+        state = self.c.req(path)[1]["state"]
+        for scope in (None, "reference", "generate", "deliver", "revoked"):
+            if scope:
+                self.allow(scope)
+            status, _ = self.c.req(path + "&check=" + state)
+            self.assertEqual(status, 200 if scope == "deliver" else 409)
+
+    def test_single_download_ignores_unrelated_missing_photo(self):
+        self.allow()
+        self.pack = self.call("update", role="cover", patch={"photo": "text"})
+        self.c.req("/api/assets/" + self.photo, "DELETE", {"project_id": self.p})
+        self.pack = self.call("view")
+        self.assertTrue(self.pack["pages"][1]["warning"])
+        self.assertTrue(
+            self.call("export", confirmed=True, roles=["cover"], files=["a" * 64], digests=["", "", ""])["ok"]
+        )
+        match = self.call("lookup", digest="a" * 64)["matches"][0]
+        self.assertEqual(match["roles"], ["cover"])
+        self.assertEqual(len(match["pages"]), 1)
+        self.assertEqual(
+            self.post(
+                self.path,
+                {
+                    "revision": 0,
+                    "action": "export",
+                    "state": self.pack["state"],
+                    "confirmed": True,
+                    "files": ["a" * 64] * 3,
+                    "digests": ["", "", ""],
+                },
+            )[0],
+            409,
+        )
+
+    def test_layout_and_revalidation(self):
+        self.assertEqual([p["missing"] for p in self.pack["pages"]], [True, False, True])
+        self.assertTrue(self.pack["pages"][1]["locked"])
+        with self.assertRaisesRegex(AssertionError, "授权|交付"):
+            self.export()
+        self.allow()
+        before = self.pack
+        self.pack = self.call("view")
+        pages = self.pack["pages"][1:]
+        self.pack = self.call("update", role="cover", patch={"crop": "bottom", "style": "portrait"})
+        self.assertEqual(pages, self.pack["pages"][1:])
+        self.assertFalse(self.pack["history"])
+        self.assertIn("xMidYMax", self.pack["pages"][0]["resolved"]["svg"])
+        self.assertTrue(self.export()["ok"])
+        self.assertTrue(self.call("lookup", digest="a" * 64)["matches"])
+        self.assertFalse(self.call("lookup", digest="b" * 64)["matches"])
+        self.assertNotEqual(before["state"], self.pack["state"])
+        self.c.req("/api/assets/" + self.photo, "DELETE", {"project_id": self.project})
+        with self.assertRaisesRegex(AssertionError, "移除"):
+            self.export()
+
+    @patch.dict(os.environ, {"DAOLOOK_PACK_PILOT": "1"})
+    @patch("server.pack_jobs.shutil.which", return_value="/ffmpeg")
+    def test_independent_versions_replay_and_revocation(self, _):
+        opts = {"kind": "pack_image", "roles": ["cover", "scene"], "product": self.photo}
+        with self.assertRaisesRegex(AssertionError, "授权|生成"):
+            self.call("quote", **opts)
+        self.allow()
+        order = self.call("quote", **opts)
+        self.assertEqual(len(order["items"]), 2)
+        ids = self.call("submit", token=order["token"])["task_ids"]
+        self.assertEqual(ids, self.call("submit", token=order["token"])["task_ids"])
+        with patch(
+            "server.pack_render.render",
+            return_value=(
+                base64.b64decode(self.pack["images"][self.pack["pages"][0]["digest"]].split(",")[1]),
+                {},
+            ),
+        ):
+            jobs.run(ids[0])
+        jobs.fail(ids[1], "场景失败")
+        with self.assertRaisesRegex(AssertionError, "质检"):
+            self.call("update", role="cover", patch={"version": ids[0]})
+        self.call("review", id=ids[0], review="approved", checked=True)
+        self.pack = self.call("update", role="cover", patch={"version": ids[0]})
+        self.pack = self.call("update", role="scene", patch={"photo": self.photo})
+        self.assertEqual(self.pack["pages"][0]["version"], ids[0])
+        self.assertTrue(self.export()["ok"])
+        self.allow("revoked")
+        with self.assertRaisesRegex(AssertionError, "撤销"):
+            self.export()
+        other = self.c.req("/api/projects", "POST", {"name": "其他"})[1]["id"]
+        self.assertEqual(self.post(self.path, {"action": "history", "project_id": other})[0], 404)
+
+    @patch("server.pack_jobs.shutil.which", return_value="/ffmpeg")
+    def test_product_missing_locked_unchanged_and_stale(self, _):
+        self.allow()
+        opts = {"kind": "pack_image", "roles": ["cover"], "product": self.photo}
+        with self.assertRaisesRegex(AssertionError, "换品"):
+            self.call("quote", product_mode="replace", **opts)
+        with self.assertRaisesRegex(AssertionError, "解锁"):
+            self.call("update", role="detail", patch={"photo": "text"})
+        self.assertEqual(self.call("quote", settings={"cover": {"background": "保持"}}, **opts)["items"], [])
+        order = self.call("quote", variants=3, **opts)
+        self.assertEqual(len(order["items"]), 3)
+        self.pack = self.call("update", role="cover", patch={"locked": True})
+        with self.assertRaisesRegex(AssertionError, "报价"):
+            self.call("submit", token=order["token"])
+        self.assertEqual(self.call("history"), [])
+
+    @patch("server.pack_jobs.shutil.which", return_value="/ffmpeg")
+    def test_free_scene_without_product_or_framing(self, _):
+        order = self.call(
+            "quote",
+            kind="pack_image",
+            roles=["scene"],
+            strategy="free",
+            product_mode="scene",
+            product=self.photo,
+            product_frame={"crop": None},
+        )
+        ids = self.call("submit", token=order["token"])["task_ids"]
+        self.assertEqual(self.call("submit", token=order["token"])["task_ids"], ids)
+        self.assertEqual(len(ids), 1)
+        self.assertEqual(self.call("history")[0]["config"]["refs"], {})
+
+    @patch("server.pack_jobs.shutil.which", return_value="/ffmpeg")
+    def test_motion_requires_delivery_rights_before_reservation(self, _):
+        self.allow()
+        order = self.call(
+            "quote", kind="pack_motion", roles=["cover"], size="480p", confirmed=True, prompt="光线缓慢变化"
+        )
+        self.allow("generate")
+        self.assertEqual(self.post(self.path, {"action": "submit", "token": order["token"]})[0], 409)
+        self.assertEqual(self.call("history"), [])
+
+    def test_import_and_permissions(self):
+        photo = self.call("photo", id=self.photo)["photo"]
+        args = {"photo": photo, "role": "detail", "scope": "reference", "name": "实拍"}
+        first = self.call("upload", **args)
+        second = self.call("upload", **{**args, "scope": "deliver"})
+        self.assertEqual(first["ids"], second["ids"])
+        self.assertEqual(second["reused"], 1)
+        self.assertEqual(self.call("photo", id=first["ids"][0])["scope"], "reference")
+
+    @skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg")
+    def test_render_and_motion(self):
+        self.allow()
+        for kind in ("pack_image", "pack_motion"):
+            order = self.call(
+                "quote",
+                kind=kind,
+                confirmed=True,
+                roles=["cover"],
+                product=self.photo,
+                size="480p",
+                prompt="轻微转动",
+            )
+            vid = self.call("submit", token=order["token"])["task_ids"][0]
+            jobs.run(vid)
+            v = self.call("history")[0]
+            self.assertEqual(v["state"], "SUCCEEDED")
+            self.assertTrue(v["available"])
+            if kind == "pack_motion":
+                self.assertEqual(v["extra"]["width"], 480)
+                self.assertEqual(v["extra"]["duration"], 3)
+                with self.assertRaisesRegex(AssertionError, "播放"):
+                    self.call("review", id=vid, review="approved", checked=True)
+                self.call("review", id=vid, review="approved", checked=True, watched=True)
+                with self.assertRaisesRegex(AssertionError, "项目"):
+                    self.call("transfer", id=vid, target="z" * 32, confirmed=True)
+                self.assertTrue(self.call("transfer", id=vid, target=self.p, confirmed=True)["id"])
+
+    def test_price_mismatch_blocks_export_even_when_ready(self):
+        self.allow()
+        with db.db() as c:
+            c.execute(
+                "UPDATE creation_outputs SET data=json_set(data,'$.body',?) WHERE id=?",
+                ("会员价 199 元。\n周末试饮。", self.ident),
+            )
+        self.pack = self.call("view")
+        self.assertIn("199", self.pack["issues"][0])
+        with self.assertRaisesRegex(AssertionError, "199"):
+            self.export()
+
+    def test_revise_only_related_page(self):
+        self.allow()
+        self.pack = self.call("update", role="scene", patch={"crop": "top"})
+        self.export()
+        self.assertEqual(
+            self.post(self.route + "/edit", {"revision": 0, "changes": {"cover_text": "新版封面"}})[0], 200
+        )
+        self.post(self.route + "/ready", {"revision": 1})
+        status, new = self.post(self.path, {"revision": 1})
+        self.assertEqual(status, 200)
+        self.assertTrue(new["pages"][0]["review"])
+        self.assertFalse(new["pages"][2].get("review"))
+        self.assertEqual(new["pages"][2]["crop"], "top")
+        self.assertEqual(self.post(self.path, {"revision": 0, "action": "export"})[0], 409)
+
+    def test_note_import_order_selection_and_reuse(self):
+        raw = pack_library.raw_image(self.call("photo", id=self.photo)["photo"])
+        urls = ["https://example.com/a", "https://example.com/b", "https://example.com/c", "https://example.com/d"]
+        with (
+            patch(
+                "server.adapters.TikHubAdapter.call",
+                return_value={"data": {"imageList": [{"urlDefault": u} for u in urls]}},
+            ),
+            patch("server.adapters.download_media", side_effect=[raw, ValueError(), raw, raw + b"x"]),
+        ):
+            cache, extra = pack_library.read_note("https://www.xiaohongshu.com/explore/test")
+        self.assertIn("error", extra["items"][1])
+        with db.db() as c:
+            task = db.uid()
+            c.execute(
+                "INSERT INTO tasks(id,user_id,project_id,kind,state,payload,created_at,updated_at) VALUES (?,?,?,'pack_note','SUCCEEDED',?,?,?)",
+                (
+                    task,
+                    self.user,
+                    self.p,
+                    db.dumps({"link": "https://xhslink.com/test", "execution_mode": "demo"}),
+                    db.now(),
+                    db.now(),
+                ),
+            )
+            c.execute(
+                "INSERT INTO pack_versions(id,project_id,creation_id,bytes,extra) VALUES (?,?,?,?,?)",
+                (task, self.p, self.ident, cache, db.dumps(extra)),
+            )
+        opts = {"id": task, "indices": [1, 3], "scope": "reference", "role": "scene"}
+        imported = self.call("import", **opts)
+        self.assertEqual(imported["reused"], 1)
+        self.assertEqual(self.call("import", **opts)["reused"], 2)
+        self.assertEqual([item["index"] for item in self.call("view")["choices"][-1]["origins"]], [1, 3])
+        self.assertFalse(self.call("lookup", digest=extra["items"][3]["digest"])["matches"])
+
+    @skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg")
+    def test_render_static_layer_and_revoke_copied_motion(self):
+        self.allow()
+        order = self.call(
+            "quote",
+            kind="pack_motion",
+            confirmed=True,
+            roles=["cover"],
+            size="480p",
+            prompt="手持手机",
+            with_text=True,
+        )
+        layer = Path(self.temp.name) / "layout.png"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=white:s=1080x1440",
+                "-frames:v",
+                "1",
+                str(layer),
+            ],
+            check=True,
+        )
+        vid = self.call("submit", token=order["token"], layers={"cover": pack_library.inline(layer.read_bytes())})[
+            "task_ids"
+        ][0]
+        jobs.run(vid)
+        self.call("review", id=vid, review="approved", checked=True, watched=True)
+        self.assertTrue(self.call("still", id=vid)["photo"])
+        copy = self.call("transfer", id=vid, target=self.p, confirmed=True)["id"]
+        self.allow("revoked")
+        self.assertEqual(self.c.req(f"/api/remakes/{copy}?project_id={self.p}")[0], 409)
+        self.assertEqual(self.post(self.path, {"action": "media", "id": vid, "download": True})[0], 409)
+
+    @patch.dict(os.environ, {"DAOLOOK_PACK_PILOT": "1"})
+    @patch("server.pack_jobs.shutil.which", return_value="/ffmpeg")
+    @patch("server.pack_jobs.routes", return_value={"mock/model": None})
+    def test_pricing_replay_refunds_and_switch(self, _routes, _which):
+        self.allow()
+        with db.db() as c:
+            c.execute("DELETE FROM demo_accounts WHERE user_id=?", (self.user,))
+            c.execute("INSERT INTO live_accounts VALUES (?,?,?,?)", (self.user, "test", self.user, db.now()))
+            c.execute("UPDATE settings SET value=? WHERE key='mode'", (db.dumps("live"),))
+            c.execute("UPDATE settings SET value=json_set(value,'$.remake_board',9) WHERE key='rules'")
+        self.pack = self.call("view")
+        opts = {"kind": "pack_image", "roles": ["cover", "scene"], "product": self.photo}
+
+        def credits():
+            with db.db() as c:
+                return tuple(
+                    c.execute(
+                        "SELECT balance,frozen FROM credit_accounts WHERE user_id=?", (self.user,)
+                    ).fetchone()
+                )
+
+        before = credits()[0]
+        order = self.call("quote", **opts)
+        self.assertEqual(order["total"], 18)
+        with db.db() as c:
+            c.execute("UPDATE settings SET value=json_set(value,'$.remake_board',7) WHERE key='rules'")
+        self.assertEqual(self.post(self.path, {"action": "submit", "token": order["token"]})[0], 409)
+        self.assertEqual(credits(), (before, 0))
+        order = self.call("quote", **opts)
+        ids = self.call("submit", token=order["token"])["task_ids"]
+        self.assertEqual(credits(), (before - 14, 14))
+        jobs.fail(ids[0], "失败")
+        jobs.cancel(ids[1], self.user)
+        self.assertEqual(credits(), (before, 0))
+        with patch.dict(os.environ, {"DAOLOOK_PACK_PILOT": "0"}):
+            self.assertEqual(self.call("submit", token=order["token"])["task_ids"], ids)
+            self.assertEqual(len(self.call("history")), 2)
+            self.assertEqual(
+                self.post(self.path, dict(action="quote", revision=0, state=self.pack["state"], **opts))[0], 400
+            )

@@ -483,7 +483,7 @@ function draftCard(c, reasons = null, alternative = false) {
   const check = issues.length ? `<details class="transcript-box"><summary>发布前需核对 · ${issues.length} 项</summary><ul>${issues.map(s => `<li>${esc(s)}</li>`).join("")}</ul>${button("补充资料重新创作","improve-draft","secondary small","edit",`data-id="${c.id}"`)}</details>` : "";
   const materials = lineList("配图建议", d.image_suggestions) + lineList("拍摄清单", d.shooting_list) + commentLayout(d.comment_layout);
   const role = reasons ? `<span class="direction-badge">${c.ready_at ? "已确认可发布" : "优先核对"}</span> ${infoTip("推荐依据", reasons.join("。"))}` : alternative ? '<span class="direction-badge">备选稿</span>' : "";
-  const pack = source?.platform === "xhs" && c.ready_at ? button("图文发布包","publish-pack","secondary small","download",`data-id="${c.id}" data-revision="${c.revision || 0}"`) : "";
+  const pack = source?.platform === "xhs" ? button(c.ready_at ? "图文发布包" : "查看缺图",c.ready_at ? "publish-pack" : "pack-check","secondary small","download",`data-id="${c.id}" data-revision="${c.revision || 0}"`) : "";
   return `<article class="draft ${reasons ? "draft-featured" : ""}"><div class="draft-top"><span>${platformLabel(source?.platform)}${d.demo?" · 演示":""}</span><span>${date(c.created_at)}</span></div>${role}<h3>${esc(d.title)}</h3><section class="draft-output-section"><h4>发布内容 / Tags</h4><div class="draft-body">${esc(d.body)}</div>${d.tags?.length ? `<div class="tags">${d.tags.map(t => "#" + esc(t)).join(" ")}</div>` : ""}</section>${check}${supplementary}${topicBasis(d)}${materials ? `<details class="transcript-box"><summary>拍摄与运营资料</summary>${materials}</details>` : ""}${images.map(coverCard).join("")}<details class="transcript-box"><summary>发布与反馈${c.tracking?.status === "published" ? " · 已发布" : ""}</summary>${pipeline(c,source)}${resultSummary(c)}</details><div class="actions">${button("编辑内容","edit-draft","secondary small","edit",`data-id="${c.id}"`)}${button(issues.length && !c.ready_at ? "复制待核对稿" : "复制内容","copy","secondary small","copy",`data-id="${c.id}"`)}${button(c.saved?"已收藏":"收藏","save-creation","secondary small",c.saved?"check":"star",`data-id="${c.id}"`)}${button("封面","cover","secondary small","image",`data-id="${c.id}"`)}${pack}${button("删除","delete-creation","secondary small","trash",`data-id="${c.id}"`)}</div></article>`;
 }
 const DIRECTION_TONE = { 测评: "trust", 建立信任: "trust", 钓鱼帖: "hook", 截流: "hook" };
@@ -1061,7 +1061,7 @@ function tasks() {
       button("刷新", "refresh", "secondary", "refresh"),
     ) +
     (items.length
-      ? `<div class="table-wrap"><table><thead><tr><th>任务</th><th>状态</th><th>积分</th><th>时间</th><th>结果</th></tr></thead><tbody>${items.map((t) => `<tr><td>${{ analyze: "参考内容拆解", create: "再创作 · 6 到 8 条稿件", original: "内容创作", cover: "封面生成", search: "海外搜索", facts: "资料整理", rewrite: "稿件改写", remake_analyze: "原片逐镜拆解", remake_board: "复刻人物分镜", remake_render: "复刻视频合成" }[t.kind]}</td><td><span class="status ${t.state === "FAILED" ? "failed" : ["SUCCEEDED", "PARTIAL"].includes(t.state) ? "" : "pending"}" title="${esc(t.state === "PARTIAL" ? t.error || "" : "")}">${states[t.state] || t.state}</span></td><td>${t.cost}</td><td>${date(t.created_at)}</td><td>${t.error && t.state !== "PARTIAL" ? `<span title="${esc(t.error)}">${esc(t.error.slice(0, 40))}</span>` : ["SUCCEEDED", "PARTIAL"].includes(t.state) ? `<button class="text-btn" data-action="task-result" data-id="${t.id}">查看结果 ${icon("arrow")}</button>` : t.state === "CANCELLED" ? "—" : (S.boot.mode==="live"&&t.state!=="PENDING") ? "执行中，无法取消" : button("取消任务", "cancel-task", "secondary small", "close", `data-id="${t.id}"`)}</td></tr>`).join("")}</tbody></table></div>`
+      ? `<div class="table-wrap"><table><thead><tr><th>任务</th><th>状态</th><th>积分</th><th>时间</th><th>结果</th></tr></thead><tbody>${items.map((t) => `<tr><td>${{ analyze: "参考内容拆解", create: "再创作 · 6 到 8 条稿件", original: "内容创作", cover: "封面生成", search: "海外搜索", facts: "资料整理", rewrite: "稿件改写", remake_analyze: "原片逐镜拆解", remake_board: "复刻人物分镜", remake_render: "复刻视频合成", pack_note:"笔记提图",pack_image:"图文配图",pack_vision:"灵感分析",pack_motion:"微动视频" }[t.kind]}</td><td><span class="status ${t.state === "FAILED" ? "failed" : ["SUCCEEDED", "PARTIAL"].includes(t.state) ? "" : "pending"}" title="${esc(t.state === "PARTIAL" ? t.error || "" : "")}">${states[t.state] || t.state}</span></td><td>${t.cost}</td><td>${date(t.created_at)}</td><td>${t.error && t.state !== "PARTIAL" ? `<span title="${esc(t.error)}">${esc(t.error.slice(0, 40))}</span>` : ["SUCCEEDED", "PARTIAL"].includes(t.state) ? `<button class="text-btn" data-action="task-result" data-id="${t.id}">查看结果 ${icon("arrow")}</button>` : t.state === "CANCELLED" ? "—" : (S.boot.mode==="live"&&t.state!=="PENDING") ? "执行中，无法取消" : button("取消任务", "cancel-task", "secondary small", "close", `data-id="${t.id}"`)}</td></tr>`).join("")}</tbody></table></div>`
       : empty("还没有任务", "从一条参考链接开始，任务进度会显示在这里。"))
   );
 }
@@ -1956,7 +1956,10 @@ const actions = {
   "task-result": async (el) => {
     const t = S.tasks.find((t) => t.id === el.dataset.id),
       r = JSON.parse(t.result);
-    if (t.kind.startsWith("remake_") && r.remake_id) await openRemake(r.remake_id);
+    if (t.kind.startsWith("pack_") && r.creation_id) {
+      const creation = await ensureCreationContext(r.creation_id, true);
+      await actions["publish-pack"]({dataset:{id:r.creation_id,revision:creation?.revision ?? r.revision,tab:"history"}});
+    } else if (t.kind.startsWith("remake_") && r.remake_id) await openRemake(r.remake_id);
     else if (t.kind === "analyze" && r.pending_references?.length) showReferenceCandidates(r.source_ids || [], r.pending_references);
     else if (t.kind === "analyze" && r.source_ids?.length === 1)
       await openSource(r.source_ids[0]);

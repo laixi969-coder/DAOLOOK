@@ -19,10 +19,15 @@ SOURCE_ACTOR = 'source'
 PUBLIC_SLOTS = re.compile(r'original|final|garment|(?:frame|board|motion)-[0-5]')
 
 
-def row_for(c, project, ident):
+def row_for(c, project, ident, *, deleting=False):
     row = c.execute('SELECT * FROM video_remakes WHERE id=? AND project_id=?', (ident, project)).fetchone()
     if not row:
         raise ValueError('这份视频复刻不存在或不属于当前项目')
+    data = json.loads(row['data'])
+    if not deleting and data.get('pack_version'):
+        from . import pack_jobs
+        version = pack_jobs.version(c, data['pack_project'], data['pack_creation'], data['pack_version'], 'deliver', False)
+        pack_jobs.check_attachment(c, data['pack_project'], data['pack_creation'], version)
     return row
 
 
@@ -34,8 +39,8 @@ def last_task(c, row):
     return None
 
 
-def editable(c, project, ident, revision):
-    row = row_for(c, project, ident)
+def editable(c, project, ident, revision, *, deleting=False):
+    row = row_for(c, project, ident, deleting=deleting)
     task = last_task(c, row)
     if task and task['state'] not in TERMINAL:
         raise ValueError('这份作品正在处理中，请等待当前任务结束')
@@ -318,7 +323,7 @@ def update_board(project, ident, args):
 def delete(project, ident, revision):
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
-        editable(c, project, ident, revision)
+        editable(c, project, ident, revision, deleting=True)
         c.execute('DELETE FROM video_remakes WHERE id=?', (ident,))
 
 

@@ -38,6 +38,11 @@ def usage(c, user=None):
     total += c.execute('SELECT COALESCE(SUM(length(CAST(payload AS BLOB))+COALESCE(length(CAST(result AS BLOB)),0)+COALESCE(length(CAST(error AS BLOB)),0)),0) FROM tasks'+(' WHERE user_id=?' if user else ''),
                        (user,) if user else ()).fetchone()[0]
     for table, size, parent in (
+        ('pack_sources', 'COALESCE(length(t.content),0)+length(CAST(t.origins AS BLOB))', ''),
+        ('pack_plans', 'length(CAST(t.data AS BLOB))', ''),
+        ('pack_versions', 'COALESCE(length(t.bytes),0)+length(CAST(t.extra AS BLOB))', ''),
+        ('pack_orders', 'length(CAST(t.data AS BLOB))', ''),
+        ('pack_events', 'length(CAST(t.data AS BLOB))', ''),
         ('video_remakes', 'length(CAST(t.data AS BLOB))', ''),
         ('remake_actors', 'length(t.photo)+COALESCE(length(t.voice),0)', ''),
         ('remake_media', 'length(t.bytes)', ' JOIN video_remakes w ON w.id=t.remake_id'),

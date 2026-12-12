@@ -12,6 +12,9 @@ def cleanup():
     with db() as c:
         c.execute("DELETE FROM sessions WHERE expires < strftime('%s','now')")
         c.execute("DELETE FROM asset_trash WHERE rowid IN (SELECT rowid FROM asset_trash WHERE deleted_at<? LIMIT 500)", (cutoff,))
+        c.execute("DELETE FROM pack_orders WHERE ids IS NULL AND created_at<?", (cutoff,))
+        c.execute("UPDATE pack_versions SET bytes=NULL WHERE bytes IS NOT NULL AND id IN "
+                  "(SELECT id FROM tasks WHERE kind='pack_note' AND updated_at<?)", (cutoff,))
         # Never remove today's reservations: they enforce the spending ceiling.
         # Batch deletion avoids monopolizing SQLite's writer lock.
         for table, column, env in (

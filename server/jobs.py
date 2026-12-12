@@ -3,7 +3,7 @@ from contextlib import nullcontext
 from .db import db, uid, now, dumps, setting, ledger
 from .result_imports import HAS_GOAL_METRIC
 from . import adapters, covers, discovery, overseas, overseas_library, spending, resource_limits, audit, access, questions, production
-from . import content_quality, delivery_metrics, draft_sources, editing, remakes
+from . import content_quality, delivery_metrics, draft_sources, editing, remakes, pack_jobs
 
 MAX_USER_ACTIVE = 20
 MAX_GLOBAL_ACTIVE = 200
@@ -145,7 +145,9 @@ def rewrite_original(c, row):
 def task_cost(kind, payload, rules=None):
     """博主/关键词入口按精选条数逐条计费：先冻结上限，成功几条结算几条，其余退回。"""
     rules = rules or setting("rules")
-    if kind == "search":
+    if kind in pack_jobs.KINDS:
+        unit = pack_jobs.price(kind, rules)
+    elif kind == "search":
         unit = rules.get("search", 1)
     elif kind == "original":
         # 旧数据库没有「自主创作」规则时，沿用再创作的价格。
@@ -172,6 +174,8 @@ def retry(ident, actor, request_id=""):
         task = c.execute("SELECT * FROM tasks WHERE id=?", (ident,)).fetchone()
         if not task or task["state"] != "FAILED":
             raise ValueError("只能重试失败任务")
+        if task["kind"] in pack_jobs.KINDS:
+            raise ValueError("请在图文发布包重新核对授权与报价")
         payload = json.loads(task["payload"])
         if payload.get("temporary_expired") or (payload.get("temporary") and not content_quality.reusable_temporary(
             payload, task["updated_at"], setting("limits").get("temporary_ttl_hours", 24)
@@ -325,6 +329,8 @@ def cancel(ident, user):
             "UPDATE credit_accounts SET balance=balance+?,frozen=frozen-? WHERE user_id=?",
             (task["cost"], task["cost"], user),
         )
+        if task["kind"] in pack_jobs.KINDS:
+            pack_jobs.event(c, task["project_id"], json.loads(task["payload"])["creation"], "cancelled", ident)
         ledger(c, user, ident, "REFUND", task["cost"], "用户取消，释放冻结积分")
         c.execute(
             "UPDATE tasks SET state='CANCELLED',updated_at=? WHERE id=?", (now(), ident)
@@ -355,6 +361,8 @@ def fail(ident, error):
             "UPDATE credit_accounts SET balance=balance+?,frozen=frozen-? WHERE user_id=?",
             (task["cost"], task["cost"], task["user_id"]),
         )
+        if task["kind"] in pack_jobs.KINDS:
+            pack_jobs.event(c, task["project_id"], json.loads(task["payload"])["creation"], "failed", ident)
         ledger(c, task["user_id"], ident, "REFUND", task["cost"], "任务失败，自动退还")
         c.execute(
             "UPDATE tasks SET state='FAILED',error=?,updated_at=? WHERE id=?",
@@ -387,6 +395,8 @@ def _run(ident):
         t = dict(c.execute("SELECT * FROM tasks WHERE id=?", (ident,)).fetchone())
     payload = json.loads(t["payload"])
     kind = t["kind"]
+    if kind in pack_jobs.KINDS:
+        return pack_jobs.run(t, payload)
     if kind in remakes.STAGES:
         return remakes.run(t, payload)
     if kind == "search":

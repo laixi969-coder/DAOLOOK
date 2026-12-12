@@ -55,6 +55,26 @@ def init():
         CREATE TABLE IF NOT EXISTS creation_outputs(id TEXT PRIMARY KEY,project_id TEXT REFERENCES projects(id),source_id TEXT REFERENCES source_contents(id),task_id TEXT,data TEXT,skill_version TEXT,saved INTEGER DEFAULT 0,deleted_at TEXT,created_at TEXT);
         CREATE TABLE IF NOT EXISTS generated_images(id TEXT PRIMARY KEY,project_id TEXT REFERENCES projects(id),creation_id TEXT REFERENCES creation_outputs(id),data TEXT,task_id TEXT,created_at TEXT);
         CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),project_id TEXT REFERENCES projects(id),kind TEXT,state TEXT,payload TEXT,result TEXT,error TEXT,cost INTEGER,model TEXT,skill_version TEXT,created_at TEXT,updated_at TEXT);
+        CREATE TABLE IF NOT EXISTS pack_sources(
+            id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            digest TEXT NOT NULL, name TEXT NOT NULL, content TEXT, scope TEXT NOT NULL, origins TEXT NOT NULL,
+            updated_at TEXT NOT NULL, UNIQUE(project_id,digest));
+        CREATE TABLE IF NOT EXISTS pack_plans(
+            project_id TEXT REFERENCES projects(id) ON DELETE CASCADE, creation_id TEXT NOT NULL,
+            revision INTEGER NOT NULL, source TEXT NOT NULL, data TEXT NOT NULL, updated_at TEXT NOT NULL,
+            PRIMARY KEY(project_id,creation_id,revision,source));
+        CREATE TABLE IF NOT EXISTS pack_orders(
+            token TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
+            creation_id TEXT NOT NULL, data TEXT NOT NULL, ids TEXT, created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS pack_versions(
+            id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+            project_id TEXT REFERENCES projects(id) ON DELETE CASCADE, creation_id TEXT NOT NULL,
+            review TEXT NOT NULL DEFAULT 'pending', bytes BLOB, digest TEXT, extra TEXT NOT NULL DEFAULT '{}');
+        CREATE INDEX IF NOT EXISTS idx_pack_work ON pack_versions(project_id,creation_id);
+        CREATE TABLE IF NOT EXISTS pack_events(
+            project_id TEXT REFERENCES projects(id) ON DELETE CASCADE, creation_id TEXT NOT NULL,
+            kind TEXT NOT NULL, version TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL,
+            PRIMARY KEY(project_id,creation_id,kind,version));
         CREATE TABLE IF NOT EXISTS video_remakes(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),title TEXT NOT NULL,
             mode TEXT NOT NULL,stage TEXT NOT NULL,revision INTEGER NOT NULL,data TEXT NOT NULL,task_id TEXT,updated_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_remakes_project ON video_remakes(project_id,updated_at,id);

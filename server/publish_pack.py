@@ -4,7 +4,7 @@ import html
 import json
 import re
 
-from . import covers, draft_sources, editing
+from . import claim_checks, covers, draft_sources, editing, pack_library
 
 
 PHOTO_MARKER = "daolook-pack-photo"
@@ -132,6 +132,23 @@ def layouts(data, pages, reference_colors=None, *, style="brand", crop="center")
     return [cover, inner_svg(pages[0], 0, palette), inner_svg(pages[1], 1, palette)]
 
 
+def claim_issues(c, project, ident, texts, data, roles=pack_library.ROLES):
+    """Validate the exact pages being exported, plus the TXT for complete sets."""
+    assets = draft_sources.for_creation(c, ident, project)
+    parts = [(pack_library.NAMES[i], text) for i, text in enumerate(texts) if pack_library.ROLES[i] in roles]
+    if len(roles) == 3:
+        parts.append(("正文", "\n".join([data["title"], data["body"], *(data.get("tags") or [])])))
+    issues = []
+    for name, text in parts:
+        checks, warnings = claim_checks.check_claims(text, assets)
+        for check in checks:
+            if check["status"] != "matched" and check["kind"] in ("price", "promotion", "validity", "spec"):
+                issues.append(f"{name} · {check['value']} {check['reason']}")
+        if len(checks) >= 60 and any("具体业务陈述较多" in warning for warning in warnings):
+            issues.append(f"{name} · 具体业务陈述较多，请分段核对")
+    return issues
+
+
 def manifest(c, project, ident, revision, photo, expected):
     row = editing.creation(c, ident, project)
     if row["platform"] != "xhs":
@@ -159,13 +176,8 @@ def manifest(c, project, ident, revision, photo, expected):
             raise editing.EditError("稿件已变更，请重新预览", 409)
         return {"choices": choices, "pages": [], "needs_edit": True,
                 "notice": "当前稿件提取不到两段独立的内页文字。可补写两段完整信息，保存并确认新版后再生成。"}
-    images = {}
-    for aid in selected:
-        asset = c.execute("SELECT * FROM assets WHERE id=? AND project_id=? AND kind='图片'", (aid, project)).fetchone()
-        if not asset:
-            raise editing.EditError("项目照片已变更，请重新预览", 409)
-        # Reuse the same size, format and signature validation as the cover studio.
-        images[aid] = covers.prepare({"title": "照片"}, {"asset_id": aid}, [asset])["photo"]
+    purpose = "deliver" if expected else "preview"
+    images = {aid: pack_library.source(c, project, aid, purpose)[0] for aid in selected}
     latest = c.execute("SELECT json_extract(data,'$.brief.style') AS style, json_extract(data,'$.brief.crop') AS crop, "
                        "json_extract(data,'$.brief.reference_colors') AS colors FROM generated_images "
                        "WHERE project_id=? AND creation_id=? ORDER BY created_at DESC,id DESC LIMIT 1",
@@ -179,6 +191,10 @@ def manifest(c, project, ident, revision, photo, expected):
     if expected:
         if expected != state:
             raise editing.EditError("稿件、照片或封面样式已变更，请重新预览", 409)
+        texts = [data.get("cover_text") or data["title"], *paragraphs]
+        issues = claim_issues(c, project, ident, texts, data)
+        if issues:
+            raise editing.EditError(issues[0], 409)
         return {"ok": True}
     return {"choices": choices, "state": state, "images": images, "demo": bool(data.get("demo")),
             "copy": {k: data.get(k) for k in ("title", "body", "tags")},
