@@ -44,11 +44,32 @@ store.clearUser('alice');
 assert.equal(store.read('alice:project-a:draft'),null);
 assert.notEqual(store.read('bob:project-a:draft'),null);
 assert.equal(tools.createEditStore({setItem(){throw Error('full')}}).save('x',0,changes),false);
-const {swatches} = require('../web/cover-palette.js');
+const {swatches, contrastP10, decodeSvgDataUrl, parseSvgMeta, stripSvgText} = require('../web/cover-palette.js');
 const sample = [[248, 245, 233, 255], [248, 245, 233, 255], [250, 246, 234, 255],
   [26, 28, 30, 255], [180, 25, 55, 255], [0, 255, 0, 0]];
 assert.deepEqual(swatches(sample.flat()), ['#f9f5e9', '#1a1c1e', '#b41937']);
 assert.throws(() => swatches([255,255,255,0]), /全透明/);
 const grays = [245, 195, 145, 95, 45].flatMap(v => Array(50).fill([v,v,v,255]).flat());
 assert.ok(swatches([...grays, 190,24,30,255]).includes('#be181e'));
-console.log('Creation workflow and reference color sampling passed');
+// P10 local contrast check (space.py algorithm): dark bg + white text passes; mid-gray + white fails.
+const makeRect = (r, g, b, w = 20, h = 20) => Uint8ClampedArray.from(Array(w * h).fill([r, g, b, 255]).flat());
+const passStat = contrastP10(makeRect(20, 22, 24), 20, 20, {x: 0, y: 0, w: 20, h: 20}, '#ffffff');
+assert.equal(passStat.level, 'pass');
+assert.ok(passStat.p10 > 15);
+const failStat = contrastP10(makeRect(180, 180, 180), 20, 20, {x: 0, y: 0, w: 20, h: 20}, '#ffffff');
+assert.equal(failStat.level, 'fail');
+assert.equal(failStat.suggestedInk, '#000000');
+// Noisy box: 20% bright spots inside dark box pull P10 down when testing white ink.
+const noisy = makeRect(15, 15, 15, 20, 20);
+for (let i = 0; i < 80 * 4; i += 4) noisy.set([245, 245, 245, 255], i);
+const noisyStat = contrastP10(noisy, 20, 20, {x: 0, y: 0, w: 20, h: 20}, '#ffffff');
+assert.equal(noisyStat.level, 'fail');
+// UTF-8 base64 SVG decoding, metadata parsing, and text stripping for true background sampling.
+const rawSvg = '<svg width="1080" height="1440" data-overlay="1" data-text-box="76,800,928,180" data-text-ink="#f5f1e6"><rect data-bg="1" width="1080" height="1440" fill="#161a17"/><text x="76" y="890">中文标题</text></svg>';
+const b64Url = 'data:image/svg+xml;base64,' + Buffer.from(rawSvg, 'utf8').toString('base64');
+const decoded = decodeSvgDataUrl(b64Url);
+assert.equal(decoded, rawSvg);
+assert.deepEqual(parseSvgMeta(decoded), {box: {x: 76, y: 800, w: 928, h: 180}, ink: '#f5f1e6', overlay: true});
+assert.equal(stripSvgText(decoded).includes('中文标题'), false);
+assert.equal(stripSvgText(decoded).includes('data-bg="1"'), true);
+console.log('Creation workflow, reference color sampling and P10 readability checks passed');

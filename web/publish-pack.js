@@ -59,7 +59,7 @@
     pack_vision: '灵感分析',
     pack_motion: '微动视频',
   };
-  const fields = ['构图', '光线', '机位', '动作', '场景', '商品关系'];
+  const fields = ['构图', '光线', '机位', '动作', '场景', '商品关系', '留字区'];
   const levels = ['保持', '低', '中', '高'];
   const label = (title, control) => `<label class="field"><span>${esc(title)}</span>${control}</label>`;
   const options = (values, selected) =>
@@ -137,6 +137,7 @@
     let pack,
       tab = el.dataset.tab || 'preview',
       phone = false,
+      gray = false,
       busy = false,
       timer,
       quote,
@@ -247,7 +248,7 @@
           ${p.warning ? notice(p.warning) : p.review ? notice('关联文案或资料已变化') : p.fact ? '<small>涉及事实，限实拍或文字页</small>' : ''}
           ${p.review || (p.warning && p.digest) ? btn('reviewed', '已重新核对', p.role) : ''}
           <details class="pk-details"><summary>排版与来源</summary>
-          ${!i ? label('标题位置', choose('style', { '': '沿用封面', brand: '上方', portrait: '下方', method: '左侧' }, p.style, `data-role="${p.role}"`)) : ''}
+          ${!i ? label('标题位置', choose('style', { '': '沿用封面', brand: '上方', portrait: '下方', method: '左侧', overlay: '图上落字' }, p.style, `data-role="${p.role}"`)) : ''}
           ${!p.text_only ? label('裁切位置', choose('crop', { '': '默认 · ' + { top: '靠上', center: '居中', bottom: '靠下' }[p.resolved.crop], top: '靠上', center: '居中', bottom: '靠下' }, p.crop, `data-role="${p.role}"`)) : ''}
           ${p.photo ? btn('palette', '从照片取色', p.role) : ''}${p.palette ? btn('reset-color', '沿用封面配色', p.role) : ''}
           <p>${esc(p.version ? '生成版本 · ' + p.version.slice(0, 8) : asset(p.photo)?.name || '本地排版')}</p>
@@ -267,8 +268,9 @@
       return `<div class="pk-row pk-count"><strong>3 页目前用了 ${count} 张照片</strong>
         ${count < pack.pages.filter((p) => !p.text_only).length ? '<span>有重复或缺失底图</span>' : ''}
         ${btn('phone', phone ? '三联预览' : '手机缩略图', '', 'secondary small', `aria-pressed="${phone}"`)}
+        ${btn('gray', gray ? '恢复彩色' : '去色灰度', '', 'secondary small', `aria-pressed="${gray}"`)}
         ${pack.capabilities.enabled ? btn('tab', '补齐组图', 'shoot', 'primary small') : ''}</div>
-        <div class="pack-pages ${phone ? 'pk-phone' : ''}">${cards}</div><div id="pk-colors"></div>
+        <div class="pack-pages ${phone ? 'pk-phone' : ''} ${gray ? 'pk-gray' : ''}">${cards}</div><div id="pk-colors"></div>
         ${pending.length ? `<div class="pk-row pk-alert">${esc([...new Set(pending.map((p) => asset(p.photo)?.name))].join('、'))} · 待确认交付权限 ${btn('asset', '核对授权', pending[0].photo)}</div>` : ''}
         ${pack.issues.length ? notice(pack.issues.join(' / ')) + btn('edit', '打开稿件') : ''}
         ${attach}
@@ -310,7 +312,7 @@
               ? '<small>' + esc(asset(p.photo)?.name || '沿用当前页') + '</small>'
               : `<div class="pk-grid">${label('背景', choose(r + 'bg', mapped(levels), s[r + 'bg'] || '中'))}
           ${label('展示', choose(r + 'display', mapped(levels), s[r + 'display'] || '保持'))}</div>
-          <details ${s[r + '场景'] ? 'open' : ''}><summary>编辑拍摄方案</summary>${fields.map((k) => label(k, field(r + k, s[r + k], k === '场景' ? (r === 'cover' ? '窗边茶席' : '办公室冲泡') : ''))).join('')}</details>`
+          <details ${s[r + '场景'] ? 'open' : ''}><summary>编辑拍摄方案</summary>${fields.map((k) => label(k, field(r + k, s[r + k], k === '场景' ? (r === 'cover' ? '窗边茶席' : '办公室冲泡') : k === '留字区' ? '顶部或暗面留出连续低纹理空处' : ''))).join('')}</details>`
           }</section>`;
         })
         .join('');
@@ -589,21 +591,33 @@
       if (pack.history.some(running)) timer = setTimeout(poll, 2400);
     }
     async function checkColors(seq) {
-      const colors = await Promise.all(
-        Object.values(pack.images).map((src) => CoverPalette.fromImage(src).catch(() => [])),
-      );
+      const [colors, contrasts] = await Promise.all([
+        Promise.all(Object.values(pack.images).map((src) => CoverPalette.fromImage(src).catch(() => []))),
+        Promise.all(
+          pack.pages.map((p) =>
+            (p.digest || p.text_only) && typeof CoverPalette.inspectSvg === 'function'
+              ? CoverPalette.inspectSvg(svgUrl(p))
+                  .then((stat) => (stat ? { role: p.role, ...stat } : null))
+                  .catch(() => null)
+              : null,
+          ),
+        ),
+      ]);
       if (seq !== epoch || !find('#pk-colors')) return;
       const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
       const diff = colors.some(
         ([a]) => a && colors.some(([b]) => b && Math.hypot(...rgb(a).map((n, i) => n - rgb(b)[i])) > 110),
       );
-      if (diff || phone)
-        find('#pk-colors').innerHTML = notice(
-          [
-            diff ? '底图主色差异较大，请核对同款商品颜色。' : '',
-            phone ? '请检查缩略图中的标题与主体是否被裁切或遮挡。' : '',
-          ].join(''),
-        );
+      const lowContrast = contrasts
+        .filter((item) => item && item.level !== 'pass')
+        .map((item) => `${roles[item.role]}（P10 ${item.p10}:1）`);
+      const notes = [
+        diff ? '底图主色差异较大，请核对同款商品颜色。' : '',
+        lowContrast.length ? `${lowContrast.join('、')}字区对比偏低，建议微调配色或排版。` : '',
+        phone ? '请检查缩略图中的标题与主体是否被裁切或遮挡。' : '',
+        gray ? '当前为去色灰度检视，核对视觉最重区域是否落在重点信息上。' : '',
+      ].filter(Boolean);
+      if (notes.length) find('#pk-colors').innerHTML = notice(notes.join(''));
     }
     function framePreview(prefix) {
       const img = find('[data-ref="' + prefix + '"]'),
@@ -767,6 +781,9 @@
         case 'phone':
           phone = !phone;
           return draw();
+        case 'gray':
+          gray = !gray;
+          return draw();
         case 'zoom': {
           const figure = b.closest('figure'),
             enlarged = figure.classList.toggle('enlarged');
@@ -840,7 +857,7 @@
               locks: cfg.locks,
               [v + 'bg']: cfg.background,
               [v + 'display']: cfg.display,
-              ...Object.fromEntries(fields.map((k) => [v + k, cfg.brief[k]])),
+              ...Object.fromEntries(fields.map((k) => [v + k, cfg.brief?.[k] || ''])),
             };
           }
           for (const role of Object.keys(roles)) oldSettings[role] = role === v;
@@ -876,9 +893,12 @@
           const layers = {};
           for (const item of quote.items) {
             if (!item.with_text || item.resume) continue;
-            const svg = pageOf(item.role).resolved.svg.replace(/<image\b[^>]*\/>/g, '');
+            const rawSvg = pageOf(item.role).resolved.svg;
+            const isOverlay = /data-overlay="1"/.test(rawSvg);
+            let svg = rawSvg.replace(/<image\b[^>]*\/>/g, '');
+            if (isOverlay) svg = svg.replace(/<rect\b[^>]*data-bg="1"[^>]*\/>/g, '');
             layers[item.role] = await asData(
-              await rasterizeCover('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), 'png'),
+              await rasterizeCover('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), 'png', isOverlay),
             );
           }
           const r = await call('submit', { token: v, layers });
@@ -897,7 +917,7 @@
         case 'suggest': {
           const j = job(v);
           reference = j.config.reference;
-          for (const r of Object.keys(roles)) for (const k of fields) oldSettings[r + k] = j.extra.suggestions[k];
+          for (const r of Object.keys(roles)) for (const k of fields) oldSettings[r + k] = j.extra.suggestions?.[k] || '';
           return go('shoot');
         }
         case 'approve':

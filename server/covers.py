@@ -5,7 +5,7 @@ import html
 import re
 import unicodedata
 
-VERSION = "daolook-cover-1.3"
+VERSION = "daolook-cover-1.4"
 STYLES = [
     {
         "id": "brand",
@@ -22,9 +22,22 @@ STYLES = [
         "name": "真人冲击",
         "reason": "让真实照片成为视觉中心，适合人物表达与体验分享。",
     },
+    {
+        "id": "overlay",
+        "name": "图上落字",
+        "reason": "满幅画面直接落字，借助暗面渐变保护可读性，适合氛围感大片与强主图。",
+    },
 ]
 LEGACY = {"极简文字": "method", "生活杂志": "brand", "大胆撞色": "portrait"}
 CROP_ALIGN = {"top": "xMidYMin", "center": "xMidYMid", "bottom": "xMidYMax"}
+NO_LINE_START = set("，。、；：！？）》】」』”’·….,!?;:)]}")
+NO_LINE_END = set("（《【「『“‘([")
+BREAK_AFTER = set("，。、；：！？）》】」』”’·…｜|/ ,!?;:")
+TOKEN_RE = re.compile(
+    r"[0-9]+(?:\.[0-9]+)?(?:[%‰℃]|[元块折件份次个天年周月秒分米克升毫]|小时|分钟)?"
+    r"|[A-Za-z0-9]+(?:[:./_-][A-Za-z0-9]+)*"
+    r"|."
+)
 
 
 def plan(output):
@@ -69,6 +82,7 @@ def units(text):
 
 
 def wrap(text, capacity, measure=units):
+    capacity = max(1.0, capacity)
     lines, line = [], ""
     for c in text:
         if c == "\n" or (line and measure(line + c) > capacity):
@@ -81,6 +95,85 @@ def wrap(text, capacity, measure=units):
     return lines
 
 
+def _tokenize_semantic(paragraph):
+    raw = TOKEN_RE.findall(paragraph)
+    tokens = []
+    for tok in raw:
+        if tokens and len(tok) == 1 and tok in NO_LINE_START:
+            tokens[-1] += tok
+        elif tokens and len(tokens[-1]) == 1 and tokens[-1] in NO_LINE_END:
+            tokens[-1] += tok
+        else:
+            tokens.append(tok)
+    return tokens
+
+
+def semantic_wrap(text, capacity, measure=units):
+    """Wrap text along semantic/punctuation boundaries without dropping or altering characters."""
+    capacity = max(1.0, capacity)
+    result = []
+    for para in text.split("\n"):
+        if not para:
+            continue
+        tokens = _tokenize_semantic(para)
+        lines = []
+        cur = []
+        cur_w = 0.0
+        for tok in tokens:
+            tok_w = measure(tok)
+            if cur and cur_w + tok_w > capacity:
+                # If breaking right after an opening quote/bracket, carry it down.
+                if len(cur) > 1 and cur[-1][-1] in NO_LINE_END:
+                    moved = cur.pop()
+                    lines.append(cur)
+                    cur = [moved, tok]
+                    cur_w = measure("".join(cur))
+                else:
+                    lines.append(cur)
+                    cur = [tok]
+                    cur_w = tok_w
+            elif not cur and tok_w > capacity:
+                # Single oversized token: hard-split cleanly so loop always progresses.
+                chunks = wrap(tok, capacity, measure)
+                for piece in chunks[:-1]:
+                    lines.append([piece])
+                cur = [chunks[-1]]
+                cur_w = measure(chunks[-1])
+            else:
+                cur.append(tok)
+                cur_w += tok_w
+        if cur:
+            lines.append(cur)
+        # Anti-orphan pass: avoid leaving a lone 1-char widow on the last line when rebalancing fits.
+        if len(lines) >= 2:
+            last_str = "".join(lines[-1])
+            if measure(last_str) <= 1.25 and len(lines[-2]) >= 3:
+                # Prefer moving from the last punctuation break if it still balances, else move 1 token.
+                prev = lines[-2]
+                cut = len(prev) - 1
+                for idx in range(len(prev) - 1, 0, -1):
+                    if prev[idx - 1][-1] in BREAK_AFTER:
+                        cand_last = "".join(prev[idx:] + lines[-1])
+                        cand_prev = "".join(prev[:idx])
+                        if measure(cand_last) <= capacity and measure(cand_prev) >= 2.0:
+                            cut = idx
+                            break
+                moved = prev[cut:]
+                new_prev = prev[:cut]
+                new_last = moved + lines[-1]
+                if (
+                    new_prev
+                    and new_prev[-1][-1] not in NO_LINE_END
+                    and new_last[0][0] not in NO_LINE_START
+                    and measure("".join(new_prev)) >= 2.0
+                    and measure("".join(new_last)) <= capacity
+                ):
+                    lines[-2] = new_prev
+                    lines[-1] = new_last
+        result.extend("".join(group) for group in lines)
+    return result
+
+
 def cover_units(text):
     # Leave room for wide Latin capitals and mixed scripts in local CJK fonts.
     return sum(0.72 if c.isascii() and c not in "mw" and (c.islower() or c.isdigit() or c == " ")
@@ -89,11 +182,12 @@ def cover_units(text):
 
 def fit_title(value, width, preferred_size, max_height):
     # Confirmed publication copy can be longer than a studio headline.
-    for size in (preferred_size, 64, 48, 36, 29):
-        leading = round(size * 1.17)
-        lines = wrap(value, width / size, cover_units)
-        if len(lines) * leading <= max_height:
-            return lines, size, leading
+    for wrapper in (semantic_wrap, wrap):
+        for size in (preferred_size, 64, 48, 36, 29):
+            leading = round(size * 1.17)
+            lines = wrapper(value, width / size, cover_units)
+            if len(lines) * leading <= max_height:
+                return lines, size, leading
     if "\n" in value:
         return fit_title(" ".join(value.split()), width, preferred_size, max_height)
     raise ValueError("封面文案超过图片容量，请调整封面文字并确认新版")
@@ -212,35 +306,43 @@ def cover_svg(brief, photo):
         "brand": ("#f3eee5", "#302d28", "#aa543d"),
         "method": ("#eff2df", "#20281d", "#d4fa47"),
         "portrait": ("#fdffa7", "#22251d", "#f5a6bf"),
+        "overlay": ("#f5f1e6", "#161a17", "#d4fa47"),
     }[style]
     esc = html.escape
-    parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1440" viewBox="0 0 1080 1440"><rect width="1080" height="1440" fill="{bg}"/>',
-        f'<g fill="{fg}" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif">',
-    ]
+    is_overlay = style == "overlay"
+    if is_overlay:
+        dark_tone, light_tone = sorted((bg, fg), key=luminance)
+        scrim = dark_tone if luminance(dark_tone) < 0.28 else "#141714"
+        text_ink = readable_ink(scrim, [light_tone, "#ffffff"])
+    else:
+        scrim = ""
+        text_ink = fg
+
+    body = []
 
     def rect(x, y, w, h, fill):
-        parts.append(
+        body.append(
             f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fill}"/>'
         )
 
     def block(lines, x, top, size, leading, weight=400, family=None):
         font = f' font-family="{family}"' if family else ""
         for line in lines:
-            parts.append(f'<text x="{x}" y="{top + size}" font-size="{size}" '
-                         f'font-weight="{weight}"{font}>{esc(line)}</text>')
+            body.append(f'<text x="{x}" y="{top + size}" font-size="{size}" '
+                        f'font-weight="{weight}"{font}>{esc(line)}</text>')
             top += leading
         return top
 
     def image(x, y, w, h):
         align = CROP_ALIGN[brief["crop"]]
-        parts.append(
+        body.append(
             f'<svg x="{x}" y="{y}" width="{w}" height="{h}" viewBox="0 0 {w} {h}" overflow="hidden">'
             f'<image width="{w}" height="{h}" xlink:href="{esc(photo, quote=True)}" preserveAspectRatio="{align} slice"/></svg>'
         )
 
     brand = [brief["brand"]] if brief["brand"] else []
-    subtitle = wrap(brief["subtitle"], 24, cover_units)
+    subtitle = semantic_wrap(brief["subtitle"], 24, cover_units)
+    text_box = (76, 120, 928, 200)
     if style == "brand":
         serif = "Songti SC,Noto Serif CJK SC,Source Han Serif SC,SimSun,serif"
         rule_y = block(brand, 76, 65, 30, 52, 600)
@@ -250,14 +352,15 @@ def cover_svg(brief, photo):
         title, size, leading = fit_title(brief["title"], 924, 90 if photo else 112, available)
         top = rule_y + 32 if photo else (1440 - len(title) * leading - len(subtitle) * 48) // 2
         end = block(title, 76, top, size, leading, 600, serif)
+        text_box = (76, top, 924, max(leading, end - top))
         if photo:
             image(76, end + 34, 928, bottom - end - 34)
             end = bottom
         block(subtitle, 76, end + 24, 36, 48)
     elif style == "method":
         width, size = (504, 72) if photo else (928, 104)
-        subtitle = wrap(brief["subtitle"], width / 32, cover_units)
-        points = [wrap(point, (width - 70) / 34, cover_units) for point in brief["points"]]
+        subtitle = semantic_wrap(brief["subtitle"], width / 32, cover_units)
+        points = [semantic_wrap(point, (width - 70) / 34, cover_units) for point in brief["points"]]
         details_height = (20 + len(subtitle) * 43 if subtitle else 0)
         details_height += sum(36 + len(lines) * 44 for lines in points)
         title, size, leading = fit_title(brief["title"], width, size, 1150 - details_height)
@@ -267,12 +370,63 @@ def cover_svg(brief, photo):
         if photo:
             image(620, 242, 460, 956)
         end = block(title, 76, top, size, leading, 800)
+        text_box = (76, top, width, max(leading, end - top))
         if subtitle:
             end = block(subtitle, 76, end + 20, 32, 43)
         for number, lines in enumerate(points, 1):
             rect(76, end + 20, width, 2, fg)
             block([f"{number:02}"], 76, end + 36, 30, 44, 600, "ui-monospace,Menlo,monospace")
             end = block(lines, 146, end + 36, 34, 44, 600)
+    elif style == "overlay":
+        top_zone = brief["crop"] == "bottom"
+        if photo:
+            image(0, 0, 1080, 1440)
+        else:
+            body.append(f'<rect x="0" y="0" width="1080" height="1440" fill="{scrim}"/>')
+            block(["选择项目照片"], 76, 660, 48, 60)
+        if top_zone:
+            body.append(
+                f'<defs><linearGradient id="ov-scrim" x1="0" y1="0" x2="0" y2="1">'
+                f'<stop offset="0%" stop-color="{scrim}" stop-opacity="0.86"/>'
+                f'<stop offset="68%" stop-color="{scrim}" stop-opacity="0.62"/>'
+                f'<stop offset="100%" stop-color="{scrim}" stop-opacity="0"/>'
+                f'</linearGradient></defs>'
+                f'<rect x="0" y="0" width="1080" height="720" fill="url(#ov-scrim)"/>'
+            )
+            sub_h = 20 + len(subtitle) * 48 if subtitle else 0
+            brand_h = len(brand) * 48
+            title, size, leading = fit_title(brief["title"], 928, 90, 520 - brand_h - sub_h)
+            cursor = 76
+            if brand:
+                cursor = block(brand, 76, cursor, 30, 48, 600)
+            rect(76, cursor + 4, 88, 6, accent)
+            top = cursor + 26
+            end = block(title, 76, top, size, leading, 800)
+            text_box = (76, top, 928, max(leading, end - top))
+            if subtitle:
+                block(subtitle, 76, end + 20, 36, 48)
+        else:
+            body.append(
+                f'<defs><linearGradient id="ov-scrim" x1="0" y1="0" x2="0" y2="1">'
+                f'<stop offset="0%" stop-color="{scrim}" stop-opacity="0"/>'
+                f'<stop offset="34%" stop-color="{scrim}" stop-opacity="0.64"/>'
+                f'<stop offset="100%" stop-color="{scrim}" stop-opacity="0.88"/>'
+                f'</linearGradient></defs>'
+                f'<rect x="0" y="680" width="1080" height="760" fill="url(#ov-scrim)"/>'
+            )
+            sub_h = 20 + len(subtitle) * 48 if subtitle else 0
+            brand_h = len(brand) * 48
+            title, size, leading = fit_title(brief["title"], 928, 90, 540 - brand_h - sub_h)
+            total_h = brand_h + 26 + len(title) * leading + sub_h
+            cursor = max(740, 1364 - total_h)
+            if brand:
+                cursor = block(brand, 76, cursor, 30, 48, 600)
+            rect(76, cursor + 4, 88, 6, accent)
+            top = cursor + 26
+            end = block(title, 76, top, size, leading, 800)
+            text_box = (76, top, 928, max(leading, end - top))
+            if subtitle:
+                block(subtitle, 76, end + 20, 36, 48)
     else:
         caption_space = 46 + len(brand) * 48 + (16 + len(subtitle) * 48 if subtitle else 0) + 72
         title, size, leading = fit_title(brief["title"], 928, 92, 850 - caption_space)
@@ -284,8 +438,19 @@ def cover_svg(brief, photo):
         rect(0, photo_height, 1080, 10, accent)
         top = block(brand, 76, photo_height + 46, 30, 48, 600)
         end = block(title, 76, top, size, leading, 800)
+        text_box = (76, top, 928, max(leading, end - top))
         block(subtitle, 76, end + 16, 36, 48)
-    parts.append("</g></svg>")
+    box_attr = ",".join(str(max(0, int(v))) for v in text_box)
+    overlay_attr = ' data-overlay="1"' if is_overlay else ""
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="1080" height="1440" viewBox="0 0 1080 1440"{overlay_attr} '
+        f'data-text-box="{box_attr}" data-text-ink="{text_ink}">'
+        f'<rect data-bg="1" width="1080" height="1440" fill="{bg}"/>',
+        f'<g fill="{text_ink}" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif">',
+        *body,
+        "</g></svg>",
+    ]
     return "".join(parts)
 
 
@@ -296,10 +461,12 @@ def render(prepared, final=False):
     warnings = ["发布前请人工核对文字、事实与图片授权。"]
     if b["points"] and style != "method":
         warnings.append("清单内容仅在方法清单方向显示。")
-    if style == "portrait" and not photo:
+    needs_photo = style in ("portrait", "overlay")
+    if needs_photo and not photo:
+        label = "图上落字" if style == "overlay" else "真人方向"
         if final:
-            raise ValueError("真人方向需要选择一张真实照片，请先在项目资料上传图片")
-        warnings.append("真人方向尚未选图，生成前请补充真实照片。")
+            raise ValueError(f"{label}需要选择一张真实照片，请先在项目资料上传图片")
+        warnings.append(f"{label}尚未选图，生成前请补充真实照片。")
     svg = cover_svg(b, photo)
     return {
         "url": "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode(),
@@ -314,10 +481,10 @@ def render(prepared, final=False):
         "style_origin": "DAOLOOK 原创排版",
         "validation": {
             "warnings": warnings,
-            "ready": style != "portrait" or bool(photo),
+            "ready": not needs_photo or bool(photo),
             "checks": [
                 "1080 × 1440 · 3:4",
-                "标题安全区与自动换行已检查",
+                "语义断句与安全区已检查",
                 "中文使用字体排版",
             ],
         },

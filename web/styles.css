@@ -1892,7 +1892,7 @@ tr:last-child td {
 }
 .cover-options {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   margin-bottom: 16px;
 }
@@ -1949,6 +1949,11 @@ tr:last-child td {
   margin-bottom: 16px;
   font-size: 12px;
 }
+.cover-preview-toggles {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .cover-preview-label [aria-pressed="true"] {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1967,6 +1972,22 @@ tr:last-child td {
 }
 #cover-preview.thumbnail img {
   width: 135px;
+}
+#cover-preview.grayscale img,
+#publish-pack .pack-pages.pk-gray img {
+  filter: grayscale(1);
+}
+.cover-p10-warn {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #8c4d19;
+  margin: 4px 0 8px;
+}
+.cover-p10-fail {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #b42318;
+  margin: 4px 0 8px;
 }
 .cover-checks {
   font-size: 13px;

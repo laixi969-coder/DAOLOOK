@@ -18,7 +18,7 @@ KINDS = {
     "pack_image": "remake_board",
     "pack_motion": "remake_render",
 }
-FIELDS = ("构图", "光线", "机位", "动作", "场景", "商品关系")
+FIELDS = ("构图", "光线", "机位", "动作", "场景", "商品关系", "留字区")
 LEVELS = ("保持", "低", "中", "高")
 
 
@@ -285,6 +285,7 @@ def prepare(c, user, ctx, args):
             root = ElementTree.fromstring(layout["svg"])
             frame = root.find(".//{*}svg") if not i else root.find(".//{*}image")
             window = [int(frame.get(k)) for k in ("x", "y", "width", "height")]
+            overlay = root.get("data-overlay") == "1"
             items.append(
                 {
                     **base,
@@ -297,6 +298,7 @@ def prepare(c, user, ctx, args):
                     "still": key,
                     "layout": studio.signature(layout),
                     "window": window,
+                    "overlay": overlay,
                     "align": layout["crop"],
                     "still_svg": layout["svg"] if args.get("with_text") is True else "",
                     "with_text": args.get("with_text") is True,

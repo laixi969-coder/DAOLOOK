@@ -1100,7 +1100,7 @@ async function coverStudio(id, saved) {
     <button type="button" class="cover-option" aria-pressed="${b.style === s.id}" data-action="cover-style" data-style="${esc(s.id)}">
       ${icon("cover-" + s.id)}<strong>${esc(s.name)}</strong>${plan.recommended === s.id ? "<small>推荐</small>" : ""}
     </button>`).join("")}</div>
-  <div class="cover-preview-pane"><div class="cover-preview-label"><span>免费预览</span><button type="button" class="text-btn" data-action="cover-thumbnail" aria-controls="cover-preview" aria-pressed="false">信息流缩略图</button></div>
+  <div class="cover-preview-pane"><div class="cover-preview-label"><span>免费预览</span><span class="cover-preview-toggles"><button type="button" class="text-btn" data-action="cover-thumbnail" aria-controls="cover-preview" aria-pressed="false">信息流缩略图</button><button type="button" class="text-btn" data-action="cover-grayscale" aria-controls="cover-preview" aria-pressed="false">去色灰度</button></span></div>
   <div id="cover-preview" aria-live="polite">正在排版…</div><div id="cover-validation" aria-live="polite"></div></div>
   </div><div class="cover-controls">
   <label class="field"><span>主标题 <small>最多 36 字</small></span><textarea id="cover-title" rows="2" maxlength="36">${esc(b.title)}</textarea></label>
@@ -1179,8 +1179,22 @@ async function previewCover() {
     $("#cover-preview").innerHTML =
       `<img src="${esc(p.url)}" alt="封面预览：${esc(brief.title)}">`;
     $("#cover-validation").innerHTML =
-      `<p class="cover-checks">${p.validation.checks.map(esc).join(" · ")}</p>${p.validation.warnings.map((w) => `<p class="muted">${esc(w)}</p>`).join("")}${p.demo ? '<p class="notice">当前使用演示稿件，请替换为真实内容后发布。</p>' : ""}`;
+      `<p class="cover-checks">${p.validation.checks.map(esc).join(" · ")}</p><p id="cover-p10" class="muted"></p>${p.validation.warnings.map((w) => `<p class="muted">${esc(w)}</p>`).join("")}${p.demo ? '<p class="notice">当前使用演示稿件，请替换为真实内容后发布。</p>' : ""}`;
     save.disabled = !p.validation.ready;
+    if (typeof CoverPalette !== "undefined" && typeof CoverPalette.inspectSvg === "function") {
+      CoverPalette.inspectSvg(p.url).then((stat) => {
+        if (!current() || !stat) return;
+        const slot = $("#cover-p10");
+        if (!slot) return;
+        const label = stat.level === "pass"
+          ? `字区对比 P10 ${stat.p10}:1 · 可读清晰`
+          : stat.level === "warn"
+            ? `字区对比 P10 ${stat.p10}:1 · 局部偏弱，建议微调裁切或配色`
+            : `字区对比 P10 ${stat.p10}:1 · 可读性偏低，建议更换底图、配色或改图文分区`;
+        slot.className = stat.level === "pass" ? "cover-checks" : `cover-p10-${stat.level}`;
+        slot.textContent = label;
+      }).catch(() => {});
+    }
   } catch (e) {
     if (current()) {
       $("#cover-preview").innerHTML =
@@ -1199,7 +1213,7 @@ document.addEventListener("input", (e) => {
   clearTimeout(coverPreviewTimer);
   coverPreviewTimer = setTimeout(previewCover, 250);
 });
-async function rasterizeCover(url, format) {
+async function rasterizeCover(url, format, transparent = false) {
   await document.fonts.ready;
   const image = new Image();
   image.src = url;
@@ -1208,8 +1222,10 @@ async function rasterizeCover(url, format) {
   canvas.width = 1080;
   canvas.height = 1440;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, 1080, 1440);
+  if (!transparent || format === "jpg") {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 1080, 1440);
+  }
   ctx.drawImage(image, 0, 0, 1080, 1440);
   const blob = await new Promise((resolve) =>
     canvas.toBlob(resolve, format === "jpg" ? "image/jpeg" : "image/png", 0.95),
@@ -1243,7 +1259,7 @@ async function exportCover(id, format) {
 }
 function coverCard(i) {
   const d = i.data;
-  return `<section class="generated-cover"><img src="${esc(safeImage(d.url))}" alt="${esc(d.brief?.title || "已生成封面")}"><p class="muted">${esc(d.brief ? { brand: "品牌杂志", method: "方法清单", portrait: "真人冲击" }[d.brief.style] : "历史封面")}${d.demo ? " · 基于演示稿件" : ""}</p><div class="actions">${button("PNG", "cover-png", "secondary small", "download", `data-id="${i.id}"`)}${button("JPG", "cover-jpg", "secondary small", "download", `data-id="${i.id}"`)}${d.brief ? button("编辑新版本", "edit-cover", "secondary small", "edit", `data-id="${i.id}"`) : ""}</div></section>`;
+  return `<section class="generated-cover"><img src="${esc(safeImage(d.url))}" alt="${esc(d.brief?.title || "已生成封面")}"><p class="muted">${esc(d.brief ? { brand: "品牌杂志", method: "方法清单", portrait: "真人冲击", overlay: "图上落字" }[d.brief.style] || "历史封面" : "历史封面")}${d.demo ? " · 基于演示稿件" : ""}</p><div class="actions">${button("PNG", "cover-png", "secondary small", "download", `data-id="${i.id}"`)}${button("JPG", "cover-jpg", "secondary small", "download", `data-id="${i.id}"`)}${d.brief ? button("编辑新版本", "edit-cover", "secondary small", "edit", `data-id="${i.id}"`) : ""}</div></section>`;
 }
 
 function projectsModal() {
@@ -1855,6 +1871,10 @@ const actions = {
   "cover-thumbnail": el => {
     const small = $("#cover-preview").classList.toggle("thumbnail");
     el.setAttribute("aria-pressed", String(small));
+  },
+  "cover-grayscale": el => {
+    const gray = $("#cover-preview").classList.toggle("grayscale");
+    el.setAttribute("aria-pressed", String(gray));
   },
   "cover-png": (el) => exportCover(el.dataset.id, "png"),
   "cover-jpg": (el) => exportCover(el.dataset.id, "jpg"),

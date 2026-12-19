@@ -118,16 +118,20 @@ def layout(ctx, i, plan):
     text = ctx["texts"][i]
     if plan["text_only"]:
         palette = covers.reference_palette(colors)
-        bg, fg = palette[:2] if palette else ("#f4efdf", "#253e37")
-        lines, size, leading = covers.fit_title(text, 920, 76, 1200)
-
+        bg, fg, accent = palette if palette else ("#f4efdf", "#253e37", "#aa543d")
+        lines, size, leading = covers.fit_title(text, 920, 76, 1160)
+        top_y = 720 - len(lines) * leading // 2
         words = "".join(
-            f'<text x="80" y="{720 - len(lines) * leading // 2 + j * leading + size}">{html.escape(line)}</text>'
+            f'<text x="80" y="{top_y + j * leading + size}">{html.escape(line)}</text>'
             for j, line in enumerate(lines)
         )
+        text_box = f"80,{top_y},920,{max(leading, len(lines) * leading)}"
         svg = (
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440">'
-            f'<rect width="1080" height="1440" fill="{bg}"/><g font-family="PingFang SC,sans-serif" '
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440" viewBox="0 0 1080 1440" '
+            f'data-text-box="{text_box}" data-text-ink="{fg}">'
+            f'<rect data-bg="1" width="1080" height="1440" fill="{bg}"/>'
+            f'<rect x="80" y="{max(64, top_y - 36)}" width="96" height="8" fill="{accent}"/>'
+            f'<g font-family="PingFang SC,sans-serif" '
             f'font-size="{size}" font-weight="600" fill="{fg}">{words}</g></svg>'
         )
     elif i:
@@ -231,7 +235,10 @@ def update(c, ctx, args):
         _, key, _ = resolve(c, ctx, i, "deliver" if vid else "preview")
         plan.update(original=key, review=False)
         pack_jobs.event(c, *ctx["key"][:2], "adopt", signature([ctx["key"], i, plan]), {"role": ROLES[i], **plan})
-    for field, allowed in [("crop", ["", *covers.CROP_ALIGN]), ("style", ["", "brand", "method", "portrait"])]:
+    for field, allowed in [
+        ("crop", ["", *covers.CROP_ALIGN]),
+        ("style", ["", "brand", "method", "portrait", "overlay"]),
+    ]:
         if field in patch:
             if patch[field] not in allowed or (field == "style" and i):
                 raise ValueError("版式参数无效")

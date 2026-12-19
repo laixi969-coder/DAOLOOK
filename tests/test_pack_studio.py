@@ -376,3 +376,76 @@ class Studio(TestCase):
             self.assertEqual(
                 self.post(self.path, dict(action="quote", revision=0, state=self.pack["state"], **opts))[0], 400
             )
+
+    @skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg")
+    def test_overlay_style_motion_composites_text_above_video_and_vision_includes_text_zone(self):
+        from server import pack_jobs, pack_render
+
+        self.allow()
+        self.pack = self.call("update", role="cover", patch={"style": "overlay", "crop": "bottom"})
+        cover_svg = self.pack["pages"][0]["resolved"]["svg"]
+        self.assertIn('data-overlay="1"', cover_svg)
+        order = self.call(
+            "quote",
+            kind="pack_motion",
+            confirmed=True,
+            roles=["cover"],
+            size="480p",
+            prompt="镜头轻移",
+            with_text=True,
+        )
+        self.assertTrue(order["items"][0]["overlay"])
+        self.assertEqual(order["items"][0]["window"], [0, 0, 1080, 1440])
+        layer = Path(self.temp.name) / "overlay-layer.png"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=black@0.4:s=1080x1440,format=rgba",
+                "-frames:v",
+                "1",
+                str(layer),
+            ],
+            check=True,
+        )
+        vid = self.call("submit", token=order["token"], layers={"cover": pack_library.inline(layer.read_bytes())})[
+            "task_ids"
+        ][0]
+        jobs.run(vid)
+        self.call("review", id=vid, review="approved", checked=True, watched=True)
+        # Vision suggestions and generate prompt include text-zone & three-view photography constraints.
+        suggestions = pack_render.vision(None, "")
+        self.assertEqual(tuple(suggestions.keys()), pack_jobs.FIELDS)
+        self.assertIn("留字区", suggestions)
+        captured = {}
+
+        def fake_request(url, key, payload, timeout, billing=None):
+            captured["prompt"] = payload["prompt"]
+            return {"data": [{"b64_json": base64.b64encode(b"ok").decode()}]}
+
+        with patch("server.adapters.request_json", side_effect=fake_request):
+            pack_render.generate(
+                ("p", {"base_url": "https://api.example", "api_key": "k"}, "m"),
+                {
+                    "role": "cover",
+                    "sentence": "手冲挂耳",
+                    "category": "通用",
+                    "locks": "颜色",
+                    "framing": {"focus": ""},
+                    "product_frame": {"focus": ""},
+                    "background": "中",
+                    "display": "保持",
+                    "brief": {k: "" for k in pack_jobs.FIELDS},
+                    "variant": 0,
+                    "palette": [],
+                    "product": "p1",
+                    "reference": "",
+                },
+                [],
+            )
+        self.assertIn("负空间", captured["prompt"])
+        self.assertIn("留字区", captured["prompt"])

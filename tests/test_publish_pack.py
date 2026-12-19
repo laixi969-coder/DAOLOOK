@@ -226,3 +226,17 @@ class PublishPackTests(unittest.TestCase):
             visible = "".join(node.text or "" for node in cover.findall(".//{*}text"))
             self.assertEqual("".join(visible.split()), "".join(title.split()))
             self.assertEqual(cover.find(".//{*}image").get("preserveAspectRatio"), "xMidYMax slice")
+
+    def test_inner_svg_groups_multiline_points_into_cards_and_emits_contrast_metadata(self):
+        from xml.etree import ElementTree
+
+        text = "1. 先看豆子烘焙日期\n2. 水温控制在90度\n3. 闷蒸30秒再注水"
+        svg = publish_pack.inner_svg(text, 0, ("#f8f5ec", "#1f241e", "#b4432a"))
+        root = ElementTree.fromstring(svg)
+        self.assertEqual("".join(root.itertext()), text.replace("\n", ""))
+        self.assertRegex(root.get("data-text-box"), r"^\d+,\d+,\d+,\d+$")
+        self.assertEqual(root.get("data-text-ink"), "#1f241e")
+        # Multi-item structured text renders one subtle card rect per item.
+        cards = [r for r in root.findall(".//{*}rect") if r.get("fill-opacity") == "0.06"]
+        self.assertEqual(len(cards), 3)
+        self.assertEqual(root.find(".//{*}image").get("preserveAspectRatio"), "xMidYMid slice")

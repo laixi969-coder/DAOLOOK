@@ -300,7 +300,8 @@ class AppTests(unittest.TestCase):
         before = self.c.req("/api/bootstrap")[1]["credits"]["balance"]
         status, plan = self.post("/api/cover/plan", {"creation_id": cid})
         self.assertEqual(status, 200)
-        self.assertEqual(len(plan["styles"]), 3)
+        self.assertEqual(len(plan["styles"]), 4)
+        self.assertIn("overlay", [s["id"] for s in plan["styles"]])
         brief = {
             **plan["brief"],
             "style": "method",
@@ -316,6 +317,13 @@ class AppTests(unittest.TestCase):
             self.post(
                 "/api/cover",
                 {"creation_id": cid, "brief": {**brief, "style": "portrait"}},
+            )[0],
+            400,
+        )
+        self.assertEqual(
+            self.post(
+                "/api/cover",
+                {"creation_id": cid, "brief": {**brief, "style": "overlay"}},
             )[0],
             400,
         )

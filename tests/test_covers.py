@@ -103,3 +103,48 @@ class CoverTests(unittest.TestCase):
         x, y, w, h, tx, ty = boxes["portrait"]
         self.assertEqual((x, y, w), (0, 0, 1080))
         self.assertGreater(ty, y + h)
+
+    def test_semantic_wrap_preserves_text_avoids_widows_and_respects_punctuation(self):
+        # Prevents lone single-char widow on last line while preserving every character.
+        lines = covers.semantic_wrap("手冲挂耳咖啡怎么选", 8)
+        self.assertEqual("".join(lines), "手冲挂耳咖啡怎么选")
+        self.assertEqual(len(lines), 2)
+        self.assertGreaterEqual(len(lines[-1]), 2)
+        # Never starts a line with closing punctuation or splits digit+unit.
+        sample = "到店只要199元，今天不买就亏了！"
+        wrapped = covers.semantic_wrap(sample, 8)
+        self.assertEqual("".join(wrapped), sample)
+        for line in wrapped:
+            self.assertNotIn(line[0], covers.NO_LINE_START)
+        self.assertTrue(any("199元" in line for line in wrapped))
+        # Words starting with unit chars like 元旦 remain normal standalone words.
+        newyear = covers.semantic_wrap("元旦假期去哪里喝咖啡", 6)
+        self.assertEqual("".join(newyear), "元旦假期去哪里喝咖啡")
+
+    def test_overlay_style_requires_photo_adapts_to_crop_and_emits_text_metadata(self):
+        photo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2uoAAAAASUVORK5CYII="
+        no_photo = covers.prepare({"title": "氛围感大片"}, {"style": "overlay"}, [])
+        self.assertFalse(covers.render(no_photo)["validation"]["ready"])
+        with self.assertRaises(ValueError):
+            covers.render(no_photo, final=True)
+        asset = [{"id": "a", "name": "场景图", "kind": "图片", "content": photo}]
+        center = covers.render(
+            covers.prepare({"title": "氛围感大片"}, {"style": "overlay", "asset_id": "a", "crop": "center"}, asset),
+            final=True,
+        )
+        bottom = covers.render(
+            covers.prepare({"title": "氛围感大片"}, {"style": "overlay", "asset_id": "a", "crop": "bottom"}, asset),
+            final=True,
+        )
+        root_center = ET.fromstring(base64.b64decode(center["url"].split(",")[1]))
+        root_bottom = ET.fromstring(base64.b64decode(bottom["url"].split(",")[1]))
+        self.assertEqual(root_center.get("data-overlay"), "1")
+        self.assertEqual(root_bottom.get("data-overlay"), "1")
+        cy = int(root_center.get("data-text-box").split(",")[1])
+        by = int(root_bottom.get("data-text-box").split(",")[1])
+        # crop=bottom preserves lower subject -> places text at top; crop=center places text at bottom scrim.
+        self.assertLess(by, 300)
+        self.assertGreater(cy, 700)
+        self.assertRegex(root_center.get("data-text-ink"), r"^#[0-9a-fA-F]{6}$")
+        frame = root_center.find(".//{*}svg")
+        self.assertEqual((frame.get("x"), frame.get("y"), frame.get("width"), frame.get("height")), ("0", "0", "1080", "1440"))

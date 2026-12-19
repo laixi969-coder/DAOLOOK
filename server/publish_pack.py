@@ -16,28 +16,69 @@ def inner_svg(text, index, palette=None):
     if palette:
         backgrounds, foregrounds = palette[:2], (palette[1], palette[0])
     bg, fg = backgrounds[index % 2], foregrounds[index % 2]
-    lines = covers.wrap(text, 23)
-    font_size = 40
-    if len(lines) > 8:
-        lines = covers.wrap(text, 32)
-        font_size = 29
-    if len(lines) > 16:
-        lines = covers.wrap(" ".join(text.split()), 32)
-        if len(lines) > 16:
-            raise editing.EditError("封面文案超过图片容量，请调整封面文字并确认新版")
-    line_height = int(font_size * 1.55)
-    block_height = 60 + line_height * len(lines) if lines else 0
-    photo_top = 66 if index % 2 == 0 else 66 + block_height
-    photo_height = 1308 - block_height
-    text_y = (photo_top + photo_height + 58 if index % 2 == 0 else 110)
-    words = "".join(f'<text x="76" y="{text_y + i * line_height}">{html.escape(line)}</text>'
-                    for i, line in enumerate(lines))
+    accent_color = palette[2] if palette else fg
     accent = f'<rect x="66" y="46" width="72" height="5" fill="{palette[2]}"/>' if palette else ""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            f'width="1080" height="1440" viewBox="0 0 1080 1440"><rect width="1080" height="1440" fill="{bg}"/>'
-            f'{accent}<image x="66" y="{photo_top}" width="948" height="{photo_height}" preserveAspectRatio="xMidYMid slice" '
-            f'xlink:href="{PHOTO_MARKER}"/><g fill="{fg}" font-family="PingFang SC,Microsoft YaHei,sans-serif" '
-            f'font-size="{font_size}" font-weight="600">{words}</g></svg>')
+
+    raw_items = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    card_rows = None
+    if 2 <= len(raw_items) <= 5:
+        for size, cap in ((34, 24), (28, 30)):
+            lh = int(size * 1.48)
+            wrapped = [covers.semantic_wrap(item, cap) for item in raw_items]
+            row_heights = [28 + len(lines) * lh for lines in wrapped]
+            total_h = sum(row_heights) + 16 * (len(wrapped) - 1) + 40
+            if 1308 - total_h >= 540:
+                card_rows = (size, lh, wrapped, row_heights, total_h)
+                break
+
+    if card_rows:
+        font_size, line_height, wrapped, row_heights, block_height = card_rows
+        photo_top = 66 if index % 2 == 0 else 66 + block_height
+        photo_height = 1308 - block_height
+        start_y = photo_top + photo_height + 36 if index % 2 == 0 else 76
+        nodes = []
+        cursor = start_y
+        for lines, rh in zip(wrapped, row_heights):
+            nodes.append(
+                f'<rect x="66" y="{cursor}" width="948" height="{rh}" rx="10" fill="{fg}" fill-opacity="0.06"/>'
+                f'<rect x="66" y="{cursor + 12}" width="6" height="{rh - 24}" rx="3" fill="{accent_color}"/>'
+            )
+            ty = cursor + 16 + font_size
+            for j, line in enumerate(lines):
+                nodes.append(f'<text x="94" y="{ty + j * line_height}">{html.escape(line)}</text>')
+            cursor += rh + 16
+        text_box = f"66,{start_y},948,{max(line_height, cursor - start_y - 16)}"
+        content_markup = "".join(nodes)
+    else:
+        lines = covers.semantic_wrap(text, 23)
+        font_size = 40
+        if len(lines) > 8:
+            lines = covers.semantic_wrap(text, 32)
+            font_size = 29
+        if len(lines) > 16:
+            lines = covers.wrap(" ".join(text.split()), 32)
+            if len(lines) > 16:
+                raise editing.EditError("封面文案超过图片容量，请调整封面文字并确认新版")
+        line_height = int(font_size * 1.55)
+        block_height = 60 + line_height * len(lines) if lines else 0
+        photo_top = 66 if index % 2 == 0 else 66 + block_height
+        photo_height = 1308 - block_height
+        text_y = (photo_top + photo_height + 58 if index % 2 == 0 else 110)
+        content_markup = "".join(
+            f'<text x="76" y="{text_y + i * line_height}">{html.escape(line)}</text>'
+            for i, line in enumerate(lines)
+        )
+        text_box = f"76,{max(0, text_y - font_size)},928,{max(line_height, line_height * len(lines))}"
+
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="1080" height="1440" viewBox="0 0 1080 1440" '
+        f'data-text-box="{text_box}" data-text-ink="{fg}">'
+        f'<rect data-bg="1" width="1080" height="1440" fill="{bg}"/>'
+        f'{accent}<image x="66" y="{photo_top}" width="948" height="{photo_height}" preserveAspectRatio="xMidYMid slice" '
+        f'xlink:href="{PHOTO_MARKER}"/><g fill="{fg}" font-family="PingFang SC,Microsoft YaHei,sans-serif" '
+        f'font-size="{font_size}" font-weight="600">{content_markup}</g></svg>'
+    )
 
 
 # A restriction may follow the price in its own sentence or on the next line.

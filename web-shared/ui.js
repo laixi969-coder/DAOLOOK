@@ -31,6 +31,7 @@ const paths = {
   "cover-brand": "M4 2h16v20H4zM7 6h10M7 10h10v9H7z",
   "cover-method": "M4 2h16v20H4zM7 8h4M7 12h4M7 16h4M14 6h6v12h-6z",
   "cover-portrait": "M4 2h16v20H4zM4 14h16M7 18h8",
+  "cover-overlay": "M4 2h16v20H4zM4 13h16M7 16h10M7 19h6",
   help: "M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
   settings:
     "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
