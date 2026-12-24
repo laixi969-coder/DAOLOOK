@@ -410,17 +410,96 @@ RELEASES.append(("skill_release_2026_11_27_hiccai_baokuan", {
     **{platform + "_original": VISUAL_BAOKUAN_PROMPT for platform in ("tiktok", "instagram", "youtube", "overseas")},
 }))
 
+# 国内内容方法论升级（2026-12-24）：品牌主张（文字钉）+ 可拍视觉记忆（视觉锤）+ 同批多任务分化 + 跨批持续重复。
+# 只作用于国内小红书与抖音链路，不影响海外创作、视频复刻与管理员自定义版本。
+BRAND_MEMORY_ANALYSIS_ADDON = BAOKUAN_ANALYSIS_ADDON + """
+- 在第 2 维「选题/核心选题」中，拆出它戳中的具体生活处境、日常小尴尬或行业潜规则，区分它是「当事人口吻的个体独白」还是「居高临下的说教」。
+- 在第 9 维「爆点判断」中，补齐商业目的（拉新截流 / 建立信任 / 筛选转化）、可重复出现的视觉记忆动作或物件、一句话能复述的主张，以及促成转发或讨论的社交性、知识性或轻娱乐看点；明确分开「可借用的表达结构」与「原作者专属事实（不可迁移）」。
+- 在第 10 维「可迁移规则」中，指出迁移到自家项目前必须先核对的真实依据，以及需要避开的熟词套话和说教口吻。"""
+
+BRAND_MEMORY_COMMON = """【品牌主张、视觉记忆与同批分化规范】
+1. 提炼本批主张与可拍记忆点：从选中的 assets、requirements、question_observations 与可核对证据中，提炼 1 条可持续重复表达的主张（brand_memory.claim）和 1 个手机能反复拍到的动作、物件或场景（brand_memory.visual_anchor）。若资料缺少品牌专属依据，严禁编造独有服务、顾客/学员案例、剩余名额或已发生的动作：把 brand_memory.claim 与 visual_anchor 留空，在 brand_memory.gap 和 missing 写明缺口，只写资料能核对的事实与判断方法。
+2. 同批各自有任务，共用识别锚点：保持 6–8 条及 direction/role/angle/missing 契约。围绕同一主张与视觉记忆点，每条稿分别承担不同的消费时刻、人物处境、顾虑、切入方式（借势日常误区或节点、二元反差否定行业潜规则、当事人口吻的个体独白、可验证的现场对比）和转化下一步，不得只换开头或结尾。
+3. 跨批持续重复：若 previous_outputs 已有当前资料仍支持的 brand_memory，跨批沿用同一个识别动作或主张以积累品牌记忆，同时严格遵守 previous_outputs 的切角、标题和钩子去重限制。
+4. 秒懂、去爹味、避熟词：站在当事人处境说一句听一遍能复述的大白话，不居高临下说教，不用烂大街熟词空话；不靠羞辱、造假、卖惨、制造对立或冒充学员/顾客博眼球。
+5. 内外严格分离：内部判断（topic_plan、brand_memory、missing）与拍摄提示绝不混入对外发布的正文和评论中；资料未要求真人出镜时，在 brand_memory.shoot_mode 与拍摄/配图字段给出无出镜、纯桌面手部或实物实拍方案。"""
+
+BRAND_MEMORY_XHS_ADDON = """【小红书落地补充】
+- 首图（cover_text ≤12 字）与标题互补：首图直接抛出当事人的具体顾虑、反差画面或选择分界，标题补充场景与判断依据；正文前两行直入处境，提供可收藏、可转述的对比步骤或判断标尺。
+- image_suggestions 明确手机实拍构图与共用视觉记忆动作（含无出镜桌面/实物实拍方案）；comment_layout 全程使用本账号身份，不冒充学员或路人。"""
+
+BRAND_MEMORY_DOUYIN_ADDON = """【抖音落地补充】
+- 前 3 秒（hook）把共用视觉记忆动作或可见反差直接拍出来，配一句 ≤15 字口语短句（无寒暄、关声音也能看懂）。
+- 口播按说话气口断句，分镜 storyboard 与拍摄清单 shooting_list 明确机位、道具与单人/无出镜桌面手部实拍拍法，结尾用尖锐反问或具体行动收束，不提前说再见。"""
+
+BRAND_MEMORY_XHS_SECTION = (
+    BAOKUAN_XHS_SECTION + "\n\n" + BRAND_MEMORY_COMMON + "\n" + BRAND_MEMORY_XHS_ADDON
+)
+BRAND_MEMORY_DOUYIN_SECTION = (
+    BAOKUAN_DOUYIN_SECTION + "\n\n" + BRAND_MEMORY_COMMON + "\n" + BRAND_MEMORY_DOUYIN_ADDON
+)
+
+XHS_REWRITE_V2 = XHS_REWRITE_V1 + """
+补充要求：
+- 改写时保留本稿既有的品牌主张与视觉记忆动作（除非指令要求调整）；用当事人具体处境的大白话替代说教口吻和烂大街熟词。
+- 不冒充学员或顾客，不杜撰剩余名额或未证实服务；修改配图或拍摄建议时保持手机/无出镜可实拍。"""
+
+DOUYIN_REWRITE_V2 = DOUYIN_REWRITE_V1 + """
+补充要求：
+- 改写时保留本稿既有的品牌主张与视觉记忆动作（除非指令要求调整）；前三秒和口播用 ≤15 字自然短句，去说教、避熟词。
+- 不冒充学员或顾客，不杜撰剩余名额或未证实服务；修改分镜或拍摄清单时保持单人/无出镜可实拍。"""
+
+XHS_REDTEAM_V2 = XHS_REDTEAM_V1.replace(
+    "四、不可突破的 Daolook 事实与边界红线",
+    """三点五、品牌记忆与表达锋利度加查
+- 检查是否保留了可核对的品牌主张与手机能拍到的识别画面（无专属依据时不得硬编）；
+- 检查是否清掉了爹味说教、烂大街熟词和冒充学员/路人的表述，是否给出了读者愿意收藏或转述的具体判断方式。
+
+四、不可突破的 Daolook 事实与边界红线""",
+)
+
+DOUYIN_REDTEAM_V2 = DOUYIN_REDTEAM_V1.replace(
+    "四、不可突破的 Daolook 事实与边界红线",
+    """三点五、品牌记忆与实拍可执行度加查
+- 检查前三秒和分镜是否把共用视觉记忆动作拍了出来（无专属依据时不得硬编），且单人或无出镜桌面实拍也能执行；
+- 检查是否清掉了爹味说教、烂大街熟词和冒充学员/顾客的表述。
+
+四、不可突破的 Daolook 事实与边界红线""",
+)
+
+RELEASES.append(("skill_release_2026_12_24_brand_memory", {
+    "xhs_analysis": _inject_methodology(XHS_ANALYSIS_V4, BRAND_MEMORY_ANALYSIS_ADDON),
+    "douyin_analysis": _inject_methodology(DOUYIN_ANALYSIS_V4, BRAND_MEMORY_ANALYSIS_ADDON),
+    "xhs_creation": _inject_methodology(XHS_CREATION_V5, BRAND_MEMORY_XHS_SECTION),
+    "douyin_creation": _inject_methodology(DOUYIN_CREATION_V5, BRAND_MEMORY_DOUYIN_SECTION),
+    "xhs_original": _inject_methodology(XHS_ORIGINAL_V1, BRAND_MEMORY_XHS_SECTION),
+    "douyin_original": _inject_methodology(DOUYIN_ORIGINAL_V1, BRAND_MEMORY_DOUYIN_SECTION),
+    "xhs_rewrite": XHS_REWRITE_V2,
+    "douyin_rewrite": DOUYIN_REWRITE_V2,
+    "xhs_redteam": XHS_REDTEAM_V2,
+    "douyin_redteam": DOUYIN_REDTEAM_V2,
+}))
+
 def creation_prompt(version, platform):
     """Remove conflicting instructions only from the shipped domestic presets, never an admin edit."""
-    section = BAOKUAN_XHS_SECTION if platform == "xhs" else BAOKUAN_DOUYIN_SECTION
+    baokuan = BAOKUAN_XHS_SECTION if platform == "xhs" else BAOKUAN_DOUYIN_SECTION
+    memory = BRAND_MEMORY_XHS_SECTION if platform == "xhs" else BRAND_MEMORY_DOUYIN_SECTION
+    addon = BRAND_MEMORY_XHS_ADDON if platform == "xhs" else BRAND_MEMORY_DOUYIN_ADDON
     bases = (XHS_CREATION_V5, XHS_ORIGINAL_V1) if platform == "xhs" else (DOUYIN_CREATION_V5, DOUYIN_ORIGINAL_V1)
-    if not any(version == _inject_methodology(base, section) for base in bases):
+    matched = None
+    for section in (memory, baokuan):
+        if any(version == _inject_methodology(base, section) for base in bases):
+            matched = section
+            break
+    if not matched:
         return version
     # The current task supplies the decision rules. Keep the platform form, rhythm and production
     # constraints, without prescribing pain, competitor superiority or a particular example product.
-    concise = section.split("- 语感校准", 1)[0].replace(
+    concise = baokuan.split("- 语感校准", 1)[0].replace(
         BAOKUAN_GLOBAL_CORE, "用一个有依据的动作、物件或短句留下记忆点，避免套话。")
-    text = version.replace(section, concise.rstrip())
+    if matched == memory:
+        concise = concise.rstrip() + "\n\n" + BRAND_MEMORY_COMMON + "\n" + addon
+    text = version.replace(matched, concise.rstrip())
     text = text.replace("正文用「XX」占位", "正文省略缺项").replace("脚本用「XX」占位", "脚本省略缺项")
     text = text.replace("没有就写 XX 并记入 missing", "没有只记入 missing")
     text = text.replace("最→很、第一→少有、治疗→改善", "删去无法证明的主张")

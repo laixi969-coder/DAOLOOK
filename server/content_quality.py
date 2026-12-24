@@ -3,7 +3,7 @@
 import re
 import unicodedata
 import datetime
-from .claim_checks import EXCLUDED_ASSET_KINDS, NO_ROUTE, RULES, check_indexed, extract, index_sources
+from .claim_checks import EXCLUDED_ASSET_KINDS, NO_ROUTE, RULES, STRONG, UNCONFIRMED, check_indexed, extract, index_sources
 
 GOALS = {
     "reach": ("更多人看到", "写出一个能让人认出自己处境的动作，给出值得收藏的判断方法、具体体验或可见差别。无需催单。"),
@@ -11,17 +11,18 @@ GOALS = {
     "sales": ("更多人下单", "说明适合谁、何时不合适，把条件、价格和购买路径与资料逐一对照。不虚构库存或期限。没有购买入口时写一个顾客可以先核对的具体动作，把缺项放入 missing。"),
 }
 
-DECISION_RULES = """写一个人想实现的具体变化，包括喜欢的样子、手感、心意或身份表达。把卖点换成能看见、能比较的好处。
-顾客提问、实际选择与商家证据分开。询价不等于嫌贵，沉默原因未知，不编动机、亲历或评价。标题和首镜承诺在正文兑现。
+DECISION_RULES = """写一个人想实现的具体变化，包括喜欢的样子、手感、心意或身份表达。把卖点换成能看见、能比较的好处，并用消费时刻里顾客心里的直白独白表达，不做居高临下的说教。
+同批围绕所选资料提炼一条可持续表达的品牌主张，以及一个手机能拍到的共用识别动作、物件或对比画面；每篇围绕同一主张变换消费时刻、人物处境、顾虑、证据和下一步。跨批复用共用识别元素，同时避开历史切角。
+顾客提问、实际选择与商家证据分开。询价不等于嫌贵，沉默原因未知，不编动机、亲历、学员反馈或评价；无专属依据或可拍动作时明确保留缺口，不杜撰独有服务、名额或已发生动作。标题和首镜承诺在正文兑现。
 每个承诺只限同款、同条件、同时段。计划、示意图、测试建议不能证明已兑现。明确不适合就说明限制。"""
 
-CHOICE = "选最贴近的替代办法（沿用旧物、自己做、暂缓或另一规格）。用同一条件下能核对的差别说明何时值得换、何时原做法更合适。不臆测对手或顾客放弃的原因。"
-COVER = "封面主句只写一个读者在意的具体疑问、想要的画面或选择分界，小红书尽量12字内，抖音10字内。与标题互补，正文能兑现。别写口号、标签或脱离条件的价格。"
+CHOICE = "选最贴近的替代办法或行业默认惯例（沿用旧物、自己做、暂缓、另一规格或常见做法）。用同一条件下能核对的二元差别说明何时值得换、何时原做法更合适。不臆测对手或顾客放弃的原因。"
+COVER = "封面主句只写一个读者在意的具体疑问、顾客独白、想要的画面或可见反差，小红书尽量12字内，抖音10字内。与标题互补，正文能兑现。别写口号、熟词套话、标签或脱离条件的价格。"
 
 CONTRACT = """交付标准（优先于旧版冲突规则）：
-业务事实只来自 assets，排除禁用词。图片仅证明可见外观。参考、拆解和赛道样本只能借表达。不可偷换说法暗示未经证实的功效。
-按 objective 写作，每条返回 audience（谁）、value（具体收获）、cta（正文结尾唯一下一步）、evidence（数组，逐项用 asset_id 和 quote 引用文字原文）。支撑不足就缩小主张，缺项写进 missing，公开文案不放 XX 或占位符。无可引资料时 evidence 为空。
-同批切角、标题和正文有实质区别。内部判断不进文案，不保证效果。"""
+业务事实只来自 assets，排除禁用词。图片仅证明可见外观。参考、拆解和赛道样本只能借表达结构与传播机制，不得迁移事实或经历。不可偷换说法暗示未经证实的功效。
+按 objective 写作，每条返回 audience（谁）、value（具体收获）、cta（正文结尾唯一下一步）、evidence（数组，逐项用 asset_id 和 quote 引用文字原文），并可在 brand_memory（内部字段，不进正文）写明本批共用的 claim（品牌主张）、visual_anchor（手机可拍的识别动作或物件）与 shoot_mode（含无出镜/商品实拍等可执行拍法）。支撑不足就缩小主张，缺项写进 missing，公开文案不放 XX 或占位符。无可引资料时 evidence 为空。
+同批切角、消费时刻、顾虑、标题和正文有实质区别。内部判断、假设、素材缺口与拍摄提示不混入对外正文，不保证效果。"""
 
 _HISTORY = """history_results 是用户记录。只比较同账号、平台、目标、流量来源和观察期，留意价格和投放差异。windows 为累计快照，不相加，缺值未知，零是实测记录。浏览不代表成交。
 用差异提出一个可证伪的选题，在 relevance 写明下次只改哪个因素、观察哪个目标及反例，不能归因或用统一阈值建议投放。"""
@@ -52,7 +53,7 @@ def guidance(kind, prompt):
         if prompt.get("structured_facts"):
             rules.append("structured_facts 只是检索索引，回看原文前后条件，以 assets 为准。")
     else:
-        rules = ["只改指定字段。原稿和选题仅作线索。用可核验的好处替换自夸，保留限制，只给一个下一步。不代写客户引语，不从沉默推断嫌贵，不承诺计划中的服务。"]
+        rules = ["只改指定字段。原稿和选题仅作线索。保留既有的品牌主张与可拍识别动作（除非指令要求调整）。用当事人具体处境的大白话替代自夸、说教和熟词，保留限制，只给一个下一步。不冒充学员或顾客，不代写客户引语，不从沉默推断嫌贵，不承诺计划中的服务。"]
     # Select one decision lens from the current task, never infer intent from a whole project.
     focus = " ".join((prompt.get("brief", {}).get("topic", ""), prompt.get("requirements", ""),
                       prompt.get("instruction", "") if kind == "rewrite" else "",
@@ -69,8 +70,8 @@ def guidance(kind, prompt):
         rules.append("说明计价单位、包含与另付项，条件不同不比总价。别把问价写成拒绝。")
     elif re.search("试饮|试吃|小样|整盒|正装|尝鲜|口味|香味|茶香", focus):
         rules.append("先看顾客想体验什么，再分清尝鲜和日常用量。各规格的分量、价格分开写，不替顾客保证口味。")
-    elif re.search("体验课|工作坊|自备|自带|买壶", focus):
-        rules.append("区分想亲手试一次与日常练习。看现场实际提供什么，再判断是否值得先添置。人数上限不能当作剩余名额。")
+    elif re.search("体验课|工作坊|自备|自带|买壶|试喝|加奶|手冲|拉花", focus):
+        rules.append("区分想亲手试一次与日常习惯。先写清资料里现场实际提供的动作、体验或器具，再判断是否值得来或先添置。无真实素材时不冒充学员反馈，人数上限不能当作剩余名额，没有名额数字就不杜撰名额。")
     else:
         rules.append("喜欢、体验和自我表达也可成为选择理由，不强加焦虑。")
     return "\n".join(rules)
@@ -149,12 +150,128 @@ _REACH = re.compile(r"收藏|关注|转发|问|评论|留言")
 _AI_CLICHE = re.compile(
     r"在这个快节奏的时代|快节奏的时代|总而言之|综上所述|不仅仅[^，。！？\n]{0,16}更|让我们一起|赋能|抓手|闭环|是一场关于[^，。！？\n]{0,16}的旅程|破局而生|重新定义"
 )
+_PREACHY_CLICHE = re.compile(
+    r"众所周知|不可否认|不难发现|值得信赖|匠心打造|品质生活|高端体验|全方位提升|开启一场|臻享体验|值得拥有|"
+    r"你一定要明白|你必须知道|记住这几点|奉劝大家|听我一句劝|学会这个道理|真正聪明的人都|格局打开|建议每个人都"
+)
+_FAKE_TESTIMONIAL = re.compile(
+    r"(?:上期|往期|之前|昨天|前几天|不少|很多|好多|一位|有位|每位|很多位)?(?:学员|老客|老顾客|顾客|客户|同学|买家)(?:们)?(?:都|一致|纷纷|普遍|喝完|用完|试完|体验完|上完)?(?:反馈|评价|直呼|夸|赞|说(?:很|超|太|真|特别|好喝|值得|不错|绝了|差别)|表示|推荐)|"
+    r"作为(?:一名|一个)?(?:学员|老客|顾客|消费者|过来人)|"
+    r"(?:我|本人)(?:亲自|刚|上次|昨天|周末)?(?:去上了|上完|参加完|报了这门|体验完|刚上完)[^，。！？\n]{0,12}(?:课|工作坊|体验|实操)|"
+    r"(?:学员|顾客|客户|买家)(?:一致|普遍)?好评|好评如潮"
+)
+_INTERNAL_LEAK = re.compile(r"【内部[^】]*】|(?:^|\n)\s*(?:待验证假设|内部假设|内部判断|素材缺口|拍摄提示)\s*[：:]")
+_XHS_SAVEABLE = re.compile(r"对比|对照|分两步|第一步|步骤|清单|避坑|先看|先试|先问|分别|加奶前后|如果[^。！？\n]{1,16}就|什么时候|①|②|1[.、]")
 _DOUYIN_GREETING = re.compile(
     r"^\s*(?:【[^】]*】|\([^)]*\)|（[^）]*）|\s)*(?:哈喽大家好|嗨大家好|大家好|今天[我来]?想?(?:跟|和)大家聊聊|今天给大家(?:分享|科普|介绍))"
 )
 _DOUYIN_OUTRO = re.compile(r"点赞关注下期再见|本期视频就到这里|感谢大家的?观看|下期再见|记得一键三连")
 _XHS_HARD_DIVERSION = re.compile(r"加(?:我)?微信|加\s*(?:VX|V信|vx|wx)|私信领(?:取)?资料|点击下方链接", re.I)
 VISIBLE_COPY = re.compile(r"字幕|口播|台词|旁白|配音|文案|标语|题字|价签|价格牌|屏显|标价|写上|写着|印着")
+_ANCHOR_INTERNAL = re.compile(r"内部|保密|禁用|成本|禁止对外|不得对外|密码|电话|@|https?://|\d{7}|用户补充回答")
+_ANCHOR_ACTION = re.compile(
+    r"分别试喝|加奶前后|前后.{0,6}(?:试喝|试饮|试吃|对比|对照)|试喝|试饮|试吃|亲手|现场.{0,8}(?:提供|试|冲|做|测|比|看|放)|"
+    r"(?:支持|可)(?:定制|刻)(?:一行)?(?:日期|名字|纪念日)|比尺寸|可(?:交还|带走)旧(?:配)?件|不提供配送|不含(?:拆旧|底片|烧制)|现磨|现做"
+)
+
+
+def normalize_brand_memory(value):
+    if not isinstance(value, dict):
+        return None
+    cleaned = {}
+    for key in ("claim", "visual_anchor", "shoot_mode", "gap"):
+        raw = value.get(key)
+        if isinstance(raw, str) and raw.strip():
+            cleaned[key] = raw.strip()[:240]
+    return cleaned or None
+
+
+def extract_brand_anchor(assets, topic=""):
+    """Extract one grounded brand claim & phone-shootable visual cue from selected text assets."""
+    sources = index_sources(assets or ())
+    action_candidates = []
+    fact_candidates = []
+    extra_quotes = []
+    seen = set()
+    for asset in assets or ():
+        if asset.get("kind") in EXCLUDED_ASSET_KINDS:
+            continue
+        aid = asset.get("id") or ""
+        text = (asset.get("content") or "").strip()
+        if not aid or not text or len(text) > 10000:
+            continue
+        for raw_line in STRONG.split(text):
+            line = raw_line.strip().rstrip("。")
+            if not 4 <= len(line) <= 100 or line not in text:
+                continue
+            if _ANCHOR_INTERNAL.search(line) or UNCONFIRMED.search(line) or _FAKE_TESTIMONIAL.search(line):
+                continue
+            key = normalized(line)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            checks, issues = check_indexed(line, sources)
+            if issues:
+                continue
+            if _ANCHOR_ACTION.search(line):
+                action_candidates.append((aid, line))
+                extra_quotes.append((aid, line))
+            elif checks and all(c["status"] == "matched" for c in checks):
+                fact_candidates.append((aid, line))
+                extra_quotes.append((aid, line))
+    shoot_mode = "手机固定机位桌面近景/手部特写（无需真人出镜，有出镜条件时可同机位口播）"
+    if action_candidates:
+        aid, claim = action_candidates[0]
+        if re.search(r"加奶前后|前后", claim):
+            anchor = f"手机近景桌面实拍「{claim}」的前后对照手部动作（无需出镜）"
+        else:
+            anchor = f"手机近景实拍「{claim}」的关键动作或实物细节（无需出镜）"
+        return {
+            "claim": claim,
+            "visual_anchor": anchor,
+            "shoot_mode": shoot_mode,
+            "gap": "",
+            "asset_id": aid,
+            "quote": claim,
+            "extra_quotes": extra_quotes,
+        }
+    if fact_candidates:
+        aid, claim = fact_candidates[0]
+        return {
+            "claim": claim,
+            "visual_anchor": f"手机固定机位近景实拍对应实物、条件或对照过程（依据：{claim}）",
+            "shoot_mode": shoot_mode,
+            "gap": "",
+            "asset_id": aid,
+            "quote": claim,
+            "extra_quotes": extra_quotes,
+        }
+    return {
+        "claim": "",
+        "visual_anchor": "",
+        "shoot_mode": shoot_mode,
+        "gap": "所选资料缺少可核对的品牌专属依据或可拍识别动作，已保留缺口，不编造独有服务、学员案例或剩余名额。",
+        "asset_id": "",
+        "quote": "",
+        "extra_quotes": [],
+    }
+
+
+def _has_testimonial_basis(assets, output=None):
+    for a in assets or ():
+        if a.get("kind") in EXCLUDED_ASSET_KINDS:
+            continue
+        text = a.get("content", "")
+        if _FAKE_TESTIMONIAL.search(text) or re.search(r"学员反馈|学员评价|真实反馈|顾客评价|顾客原话", text):
+            return True
+    basis = (output or {}).get("topic_basis") or {}
+    if basis.get("status") == "sourced":
+        for src in basis.get("sources") or ():
+            if src.get("source") in ("customer_quote", "own_comment", "field_observation", "published_feedback"):
+                quote = src.get("quote", "")
+                if _FAKE_TESTIMONIAL.search(quote):
+                    return True
+    return False
 
 
 def methodology_hints(output, p):
@@ -191,18 +308,26 @@ def methodology_hints(output, p):
     # 创意层：具体细节
     if body.strip() and not _SPECIFIC.search(body[:400]):
         hints.append("开头缺具体细节（数字、时间、分量或场景），容易显得空泛")
-    # 表达层（hiccai-baokuan）：AI 套话黑名单
-    cliche_match = _AI_CLICHE.search("\n".join([output.get("title", ""), output.get("hook", ""), body]))
+    # 表达层（hiccai-baokuan + 秒懂去爹味/熟词避让）：AI 套话与空泛说教黑名单
+    expr_text = "\n".join([output.get("title", ""), output.get("hook", ""), body])
+    cliche_match = _AI_CLICHE.search(expr_text)
     if cliche_match:
         hints.append(f"检测到 AI 套话「{cliche_match.group(0)}」，建议改写为具体场景、数字或大白话")
-    # 载体避坑：抖音前 3 秒寒暄 / 提前说再见；小红书正文硬导流风险
+    else:
+        preachy_match = _PREACHY_CLICHE.search(expr_text)
+        if preachy_match:
+            hints.append(f"检测到空泛熟词或说教口吻「{preachy_match.group(0)}」，建议换成顾客当场会说的大白话或具体动作")
+    # 载体避坑：抖音前 3 秒寒暄 / 提前说再见；小红书正文硬导流风险与可收藏判断方式
     if p == "douyin":
         if _DOUYIN_GREETING.search(output.get("hook", "")) or _DOUYIN_GREETING.search(body[:80]):
             hints.append("抖音前 3 秒忌用寒暄开场，建议第 1 秒直接给画面冲突、反常识结论或具体场景")
         if _DOUYIN_OUTRO.search(body[-160:]):
             hints.append("结尾出现提前收尾套话，容易拉低完播，建议改用反问、反转或首尾闭环")
-    elif p == "xhs" and _XHS_HARD_DIVERSION.search(body):
-        hints.append("正文含易被限流的硬导流表述（如加微信/私信领资料），建议改用评论区软互动或合规入口")
+    elif p == "xhs":
+        if _XHS_HARD_DIVERSION.search(body):
+            hints.append("正文含易被限流的硬导流表述（如加微信/私信领资料），建议改用评论区软互动或合规入口")
+        elif len(body.strip()) >= 100 and not _XHS_SAVEABLE.search(body):
+            hints.append("小红书正文建议补一个可收藏的判断步骤或对照标准，让读者看完能直接照着做")
     cover = output.get("cover_text", "")
     if p in ("xhs", "douyin") and cover and (
             normalized(cover) == normalized(output.get("title", "")) or _VAGUE.search(cover) or len(cover) > 36):
@@ -289,6 +414,10 @@ def assess(output, assets, p, *, additional_claim_text=(), sources=None, gaps=No
     if p in ("xhs", "douyin"):
         if _UNFAIR.search(text):
             issues.append("比较缺少明确对象或范围，请列出同规格、同条件的依据，或改为和原有做法比较。")
+        if _FAKE_TESTIMONIAL.search(text) and not _has_testimonial_basis(assets, output):
+            issues.append("检测到未经资料证实的学员/顾客反馈或亲历表述，无真实素材时请勿冒充学员，请核对或修改。")
+        if _INTERNAL_LEAK.search(copy_text):
+            issues.append("对外文案中出现内部假设、缺口或拍摄提示标注，请与正文分开后再发布。")
         shots = [line for line in output.get("storyboard", []) if isinstance(line, str)]
         # A production checklist can also specify what viewers will read or hear.
         # A crew-only item such as a 500ml measuring cup is not a product claim.
@@ -319,16 +448,22 @@ _MATERIAL = {
 _VERIFY = "先向商家核对所选规格、到手价和购买方式。"
 
 
-def generated_text_filter(output, sources, missing):
+def generated_text_filter(output, sources, missing, assets=None):
     """Filter model inputs and generated copy without mutating the source draft."""
     observations = (output.get("topic_basis") or {}).get("sources", [])
     unsupported_motive = observations and not any(
         re.search("嫌贵|太贵|价格高", s.get("quote", "")) for s in observations)
+    allow_testimonial = _has_testimonial_basis(assets, output) if assets is not None else False
 
     def clean(text):
         if _UNFAIR.search(text):
             missing.append("请核对比较对象、同一条件下的差别和可公开的依据。")
             text = "".join(s for s in re.split(r"(?<=[。！？；\n])", text) if not _UNFAIR.search(s)).strip()
+        if not allow_testimonial and _FAKE_TESTIMONIAL.search(text):
+            missing.append("缺少真实学员或顾客反馈素材，已删去未经证实的亲历与评价表述。")
+            text = "".join(s for s in re.split(r"(?<=[。！？；\n])", text) if not _FAKE_TESTIMONIAL.search(s)).strip()
+        if _INTERNAL_LEAK.search(text):
+            text = "".join(s for s in re.split(r"(?<=\n)", text) if not _INTERNAL_LEAK.search(s)).strip()
         if _BOAST.search(text):
             text = "".join(s for s in re.split(r"(?<=[，。！？；\n])", text)
                            if not _BOAST.search(s) or s.rstrip().endswith(("？","?"))).strip().rstrip("，")
@@ -403,7 +538,8 @@ def cover_choices(output, assets, sources=None):
         line = sentence.strip().removeprefix("【演示稿】").rstrip("。")
         key = normalized(line)
         if (not 5 <= len(line) <= 22 or key in seen or _BOAST.search(line) or _UNFAIR.search(line)
-                or _VAGUE.search(line) or _AI_CLICHE.search(line)
+                or _VAGUE.search(line) or _AI_CLICHE.search(line) or _PREACHY_CLICHE.search(line)
+                or _FAKE_TESTIMONIAL.search(line)
                 or re.search(r"[@#<>【】“”]|https?|\d{7}|私信|留言|咨询|下单|抢购|内部|顾客说|客户|用户|待补|保证|绝对|仅剩|免费|[：:]", line)):
             continue
         # Never turn half a price, a conditional or a private question into a promise.
@@ -429,9 +565,9 @@ def cover_choices(output, assets, sources=None):
     return [{"label": name, "title": options[name]} for name in labels]
 
 
-def _prepare_copy(output, sources):
+def _prepare_copy(output, sources, assets=()):
     missing = list(output.get("missing", []))
-    clean = generated_text_filter(output, sources, missing)
+    clean = generated_text_filter(output, sources, missing, assets=assets)
     original_cta = output.get("cta", "")
     had_hook = bool(output.get("hook"))
     for key in ("body", "title", "cover_text", "hook", "cta", "script"):
@@ -473,9 +609,18 @@ def annotate(outputs, assets, p, selected_goal):
     sources = index_sources(assets)
     covers = set()
     arguments = {}
+    has_shared_anchor = any(
+        isinstance(o.get("brand_memory"), dict) and str(o["brand_memory"].get("visual_anchor", "")).strip()
+        for o in outputs
+    )
     for output in outputs:
         output["goal"] = selected_goal
-        _prepare_copy(output, sources)
+        bm = normalize_brand_memory(output.get("brand_memory"))
+        if bm:
+            output["brand_memory"] = bm
+        else:
+            output.pop("brand_memory", None)
+        _prepare_copy(output, sources, assets=assets)
         cover = output["cover_text"]
         if (normalized(cover) in covers or normalized(cover) == normalized(output["title"])
                 or _VAGUE.search(cover) or len(cover) > 36):
@@ -493,6 +638,10 @@ def annotate(outputs, assets, p, selected_goal):
             del hints[3:]
         elif key:
             arguments[key] = output["title"]
+        if len(outputs) >= 4 and p in ("xhs", "douyin") and not has_shared_anchor:
+            hints = output["quality"]["hints"]
+            if len(hints) < 3:
+                hints.append("本批缺少可跨篇复用的品牌识别动作或物件，建议从真实资料中提炼一个手机可拍的共用画面。")
     return outputs
 
 

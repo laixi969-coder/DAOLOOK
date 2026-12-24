@@ -3,7 +3,7 @@ from contextlib import nullcontext
 from .db import db, uid, now, dumps, setting, ledger
 from .result_imports import HAS_GOAL_METRIC
 from . import adapters, covers, discovery, overseas, overseas_library, spending, resource_limits, audit, access, questions, production
-from . import content_quality, delivery_metrics, draft_sources, editing, remakes, pack_jobs
+from . import content_quality, experience, delivery_metrics, draft_sources, editing, remakes, pack_jobs
 
 MAX_USER_ACTIVE = 20
 MAX_GLOBAL_ACTIVE = 200
@@ -51,10 +51,21 @@ def history_results(project, platform, goal, account_id=None, period=None):
             if entry.get({"sales":"orders","leads":"leads","reach":"views"}.get(goal)) is None:
                 continue
             metrics = {"windows":{period:entry}}
-        result.append({"title": output.get("title"), "angle": output.get("angle"), "platform": row["platform"],
-                       "results": metrics, "source": "用户填写或导入，未经平台验证",
-                       "account_id": row["account_id"], "traffic_type": row["traffic_type"],
-                       "published_at": row["published_at"], "recorded_at": row["updated_at"]})
+        entry = {
+            "title": output.get("title"), "angle": output.get("angle"), "platform": row["platform"],
+            "results": metrics, "source": "用户填写或导入，未经平台验证",
+            "account_id": row["account_id"], "traffic_type": row["traffic_type"],
+            "published_at": row["published_at"], "recorded_at": row["updated_at"],
+        }
+        if not output.get("overseas"):
+            if output.get("direction"):
+                entry["direction"] = output["direction"]
+            if output.get("cover_text"):
+                entry["cover_text"] = output["cover_text"]
+            if isinstance(output.get("brand_memory"), dict) and output["brand_memory"]:
+                entry["brand_memory"] = {k: v for k, v in output["brand_memory"].items()
+                                         if k in ("claim", "visual_anchor", "shoot_mode") and isinstance(v, str) and v.strip()}
+        result.append(entry)
     if period:
         # Do not draw comparisons from a single post in a traffic/platform group.
         from collections import Counter
@@ -136,7 +147,7 @@ def rewrite_original(c, row):
     if initial:
         first = json.loads(initial["data"])
         for key in ("goal", "image_asset_ids", "image_suggestions", "origin", "batch", "demo",
-                    "audience", "value", "evidence", "topic_plan", "topic_basis"):
+                    "audience", "value", "evidence", "topic_plan", "topic_basis", "brand_memory"):
             if key not in original and key in first:
                 original[key] = first[key]
     if "goal" in original and "image_asset_ids" in original:
@@ -320,6 +331,8 @@ def submit_many(user, project, kind, payloads, actor=None, request_id="", *, con
                 ),
             )
             delivery_metrics.record_task(c, ident, kind, mode)
+            if mode == "live" and not actor:
+                experience.admitted(c,user,kind,payload)
             if cost:
                 ledger(c, user, ident, "FREEZE", -cost, "冻结：" + kind)
         if actor:
@@ -563,11 +576,12 @@ def _run(ident):
                 (payload["source_id"],),
             ).fetchone()
             analysis = json.loads(row["data"]).get("sections", []) if row else []
-            # 同一参考再次生成时，把已有稿件的方向与切角告诉模型，避免换词重复。
+            # 同一参考再次生成时，把已有稿件的方向、切角与品牌记忆告诉模型：换切角、续识别。
             previous = [
                 {
-                    k: d.get(k, "")
-                    for k in ("direction", "angle", "title")
+                    **{k: d.get(k, "") for k in ("direction", "angle", "title")},
+                    **({k: d[k] for k in ("cover_text", "hook") if isinstance(d.get(k), str) and d[k].strip()}),
+                    **({"brand_memory": d["brand_memory"]} if isinstance(d.get("brand_memory"), dict) and d["brand_memory"] else {}),
                 }
                 for d in (
                     json.loads(r["data"])
@@ -613,7 +627,11 @@ def _run(ident):
                 (payload["source_id"],),
             ).fetchone()[0]
             previous = [
-                {k: d.get(k, "") for k in ("direction", "angle", "title")}
+                {
+                    **{k: d.get(k, "") for k in ("direction", "angle", "title")},
+                    **({k: d[k] for k in ("cover_text", "hook") if not d.get("overseas") and isinstance(d.get(k), str) and d[k].strip()}),
+                    **({"brand_memory": d["brand_memory"]} if not d.get("overseas") and isinstance(d.get("brand_memory"), dict) and d["brand_memory"] else {}),
+                }
                 for d in (
                     json.loads(r["data"])
                     for r in c.execute(

@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from . import questions, skills
 from .claim_checks import STRONG, UNCONFIRMED, index_sources, check_indexed
-from .content_quality import CONTRACT, normalized, generated_text_filter
+from .content_quality import CONTRACT, extract_brand_anchor, generated_text_filter, normalized
 
 # Each slot names the reader's decision, not merely a different writing style.
 _GENERAL = ("初次尝试", "沿用旧办法", "费用取舍", "使用场景", "如何验证", "何时不选")
@@ -139,6 +139,9 @@ def messages(prompt, retry, rules):
     # Keep the original brief, previous angles, constraints and anonymized context.
     context = {k: v for k, v in prompt.items() if k != "instruction" and v}
     context["可引用原句"] = list(quotes)
+    anchor = extract_brand_anchor(prompt.get("assets", []))
+    if anchor["visual_anchor"]:
+        context["共用识别动作"] = anchor["visual_anchor"]
     return [{"role": "system", "content": rules.replace(CONTRACT, "") + "\n" + instruction + json.dumps(form, ensure_ascii=False)},
             {"role": "user", "content": json.dumps(context, ensure_ascii=False)}]
 
@@ -147,7 +150,13 @@ def expand(rows, retry, prompt, directions, roles):
     platform, slots, quotes, options = retry
     if not isinstance(rows, dict) or set(rows) != set(slots):
         raise ValueError("按六个给定问题各交一稿")
-    clean = generated_text_filter({}, index_sources(prompt["assets"]), [])
+    clean = generated_text_filter({}, index_sources(prompt["assets"]), [], assets=prompt["assets"])
+    anchor = extract_brand_anchor(prompt["assets"])
+    brand_memory = (
+        {"claim": anchor["claim"], "visual_anchor": anchor["visual_anchor"], "shoot_mode": anchor["shoot_mode"]}
+        if anchor["claim"]
+        else {"shoot_mode": anchor["shoot_mode"], "gap": anchor["gap"]}
+    )
     outputs = []
     reasons = set()
     for n, slot in enumerate(slots):
@@ -179,6 +188,7 @@ def expand(rows, retry, prompt, directions, roles):
                     body="\n".join((cover, proof, reason, cta)), cta=cta, audience=audience, value=reason,
                     direction=direction, role=roles[direction], angle=slot, tags=[], missing=[],
                     evidence=[{"asset_id": quotes[quote], "quote": quote}],
+                    brand_memory=dict(brand_memory),
                     topic_plan=dict(problem=cover, relevance=audience + "，" + reason, answer=proof,
                                     takeaway=reason, approach="比较", refs=[]),
                     hook="", image_suggestions=[], storyboard=[], shooting_list=[])

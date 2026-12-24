@@ -213,6 +213,14 @@ class RemakeTests(unittest.TestCase):
             for item in ('actor-photo','garment-photo'):
                 c.execute('INSERT INTO assets VALUES (?,?,?,?,?,?)',
                           (item,self.project,item,'图片',remake_models.inline('image/jpeg',photo),database.now()))
+        from server import workbench
+        mark = dict(id=original,action="mark",revision=3,shot=0,status="changes")
+        workbench.change(self.project,self.user,mark)
+        self.assertEqual(remakes.detail(self.project,original)["marks"],{"0":"changes"})
+        with self.assertRaises(ValueError):
+            workbench.change(self.project,self.user,dict(mark,revision=1))
+        with self.assertRaises(ValueError):
+            workbench.change(self.project,self.user,dict(mark,shot=100))
         request = {'revision':3,'request_id':'1'*32}
         with self.assertRaises(ValueError):
             remakes.variant(self.user,'other-project',original,request)
@@ -223,6 +231,7 @@ class RemakeTests(unittest.TestCase):
         twin = remakes.detail(self.project,duplicate)
         self.assertEqual((twin['stage'],twin['variant_number'],twin['shots']),('board',2,[shot]))
         self.assertNotIn('output_motion',twin)
+        self.assertEqual(twin['marks'],{'0':'changes'})
         with self.assertRaises(ValueError):
             remakes.blob(duplicate,'final')
         with database.db() as c:

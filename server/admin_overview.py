@@ -2,6 +2,7 @@
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
+from . import experience
 from .spending import estimated_microusd
 
 
@@ -290,7 +291,8 @@ def overview(c, days, today=None):
     models = model_costs(c, bounds, daily)
     periods = customer_periods(days, today)
     previous_models = model_costs(c, (periods['previous'], periods['start']))
-    return dict(models=models, start=bounds[0], end=today.isoformat(), daily=list(daily.values()),
+    cutoff = min(datetime.now(timezone.utc).isoformat(), bounds[1])
+    return dict(experience=experience.report(c,bounds,cutoff), models=models, start=bounds[0], end=today.isoformat(), daily=list(daily.values()),
                 previous_models=previous_models, previous_start=periods['previous'],
                 previous_end=(today-timedelta(days=days)).isoformat(), customers=customer_summary(c, periods),
                 states=states, kinds=kinds, outputs=outputs)

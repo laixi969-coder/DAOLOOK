@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAOLOOK · 品牌内容创作 · 免费试用</title>
+<link rel="stylesheet" href="/examples.css">
+<script src="/experience.js" defer></script>
+    <script src="/examples.js" defer></script>
+</head>
+<body>
+<header><div class="head">
+<div class="logo">DAOLOOK<svg class="spark" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 0v30M0 15h30M4.4 4.4l21.2 21.2M4.4 25.6L25.6 4.4" stroke="currentColor" stroke-width="2.3"/></svg></div>
+<nav aria-label="体验案例"><button data-go="start">国内创作</button><button data-go="movie">视频复刻</button><button data-go="world">海外创作</button></nav>
+<button class="enter" id="enter">用我的资料写</button>
+</div></header>
+<main>
+<section id="start" class="mainGrid">
+<div>
+<div class="meta"><span class="numeral">01</span> 商家资料 <span>→</span> 图文与短视频</div>
+<h1>周六的手冲课，怎么发？</h1>
+<form id="begin">
+<div class="box">
+<div class="sourcebar">店主提供的资料<button type="button" class="mini" id="adjust" aria-expanded="false" aria-controls="sampleParams">改价格和名额</button></div>
+<p id="original"></p>
+<div id="sampleParams" hidden>
+<label class="label">每人价格（元）<input type="number" min="1" max="9999" value="69" id="sourcePrice" required></label>
+<label class="label">名额（人）<input type="number" min="1" max="99" value="6" id="sourceSeats" required></label>
+</div></div>
+<div class="row">
+<label class="label">发布平台<select id="platform"><option value="xhs">小红书图文</option><option value="dy">抖音脚本</option></select></label>
+<label class="label">这次想要<select id="goal"><option value="ask">更多人咨询</option><option value="see">更多人看到</option><option value="sales">更多人下单</option></select></label>
+</div>
+<div class="next"><button class="primary" type="submit">挑一篇继续改 <span class="arrow" aria-hidden="true">→</span></button><span class="note">8 种示例 · 不扣积分</span></div>
+</form>
+</div>
+<div class="visual"><div class="row cap"><strong id="kind">小红书图文预览</strong><span>示例稿</span></div><div id="preview" aria-live="polite"></div></div>
+</section>
+<section id="result" hidden>
+<div class="resultTop"><div class="meta"><button class="mini" data-go="start">← 资料</button><span id="outputKind"></span><span> / </span><strong id="rank">优先核对</strong><button class="mini" id="jumpcheck">核对</button></div>
+<select id="choices" aria-label="切换 8 种写法"></select></div>
+<div class="wrap">
+<div><article id="story" aria-live="polite"></article><div id="otherPicks" aria-label="另两种写法"></div></div>
+<aside class="check">
+<div class="row"><h2>对照店主原文</h2><button class="mini" id="simulate">模拟错价</button></div>
+<p id="source" class="source"></p>
+<label class="row f" for="price">稿件单价<span><input id="price" type="number" min="1" max="9999" required> 元 / 人</span></label>
+<label class="row f" for="seats">稿件名额<span><input id="seats" type="number" min="1" max="99" required> 人</span></label>
+<div class="row f"><span>预约方式</span><strong id="channel">私信「手冲」</strong></div>
+<div id="verdict" role="status"></div>
+<button id="approve" class="primary">确认这版</button>
+<p id="next" role="status"></p>
+</aside>
+</div>
+<details id="more"><summary>比较其他写法</summary><div id="editorial"></div></details>
+</section>
+<section id="movie" hidden>
+<div class="mainGrid movieGrid"><div>
+<div class="meta">视频复刻 &nbsp; / &nbsp; 16 秒 · 4 镜 · 竖屏</div>
+<h1>同一套分镜，换个人演。</h1>
+<p class="line">外套搭配 · 插画样片</p>
+<div id="shots" class="shotlist"></div>
+<div class="quote"><div class="row"><b>示例报价 · 全程 37 演示积分</b><span class="note">预览免费</span></div>
+<p>拆解 5　＋　分镜 8　＋　样片 24</p>
+<small>只拿分镜包，前两步共 13 分。正式生成按实际报价分步结算。</small></div>
+<button id="saveShot" class="primary">标记本镜需修改</button>
+<p id="shotSaved" class="note" role="status"></p>
+</div>
+<div class="visual">
+<div class="row cap"><b id="shotName">第 1 镜</b><button class="mini" id="switchPlay">同步播放</button></div>
+<div class="films">
+<figure><video id="movieA" muted playsinline preload="metadata" poster="/art/examples/source.jpg" src="/art/examples/source.mp4" aria-label="项目演示原片"></video><figcaption>原片</figcaption></figure>
+<figure><video id="movieB" muted playsinline preload="metadata" poster="/art/examples/board.jpg" src="/art/examples/board.mp4" aria-label="静音分镜样片"></video><figcaption>示例角色 · 阿栗</figcaption></figure>
+</div>
+<input id="scrub" type="range" aria-label="查看原片与样片的时间" min="0" max="15.99" step=".01" value="0">
+<div class="row note"><span id="time">0.0 秒</span><span>16 秒</span></div>
+</div></div>
+</section>
+<section id="world" hidden>
+<div class="meta">海外创作 &nbsp; / &nbsp; 美国 · 英文与中文 · 12 秒</div>
+<h1>同一家咖啡店，挑个能拍的开场。</h1>
+<div class="worldGrid">
+<div><div class="row"><h3>现场条件</h3><label class="filter"><input type="checkbox" id="solo" checked> 一人拍，不露脸</label></div>
+<div id="ideas"></div>
+<details><summary>这次借了原片的什么？</summary><p>参考项目里的咖啡短片，先说没空，切回来已经拿着两杯。保留前后反差，把人物对白改为手部动作和字幕，方便店员独自拍。</p></details></div>
+<article class="visual"><div class="row cap"><strong id="worldPlatform"></strong><span>免费示例 · 拍摄单</span></div>
+<h2 id="hook"></h2><div id="steps"></div>
+<div class="row"><button class="primary" id="adopt">选用这条拍法</button><button class="mini" id="exportIdea">下载拍摄单</button></div>
+<p class="note" id="ideaStatus" role="status"></p>
+</article>
+</div></section>
+</main></body></html>

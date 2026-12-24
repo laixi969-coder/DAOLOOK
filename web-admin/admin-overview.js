@@ -295,6 +295,19 @@ document.addEventListener("change", event => {
   S.adminCostBasis = event.target.value;
   document.querySelector("#admin-model-ranks").innerHTML = overviewModelRank(S.adminOverview.models, S.adminCostBasis);
 });
+function adoptionPanel(report) {
+  if (!report.experience) return "";
+  const {visits,reuse}=report.experience;
+  const names={discover:"国内创作",remakes:"视频复刻",overseas:"海外创作"};
+  const rate=(n,d)=>d?`${(n*100/d).toFixed(1)}%（${n}/${d}）`:"—";
+  const rows=visits.map(r=>`<tr><th scope="row">${names[r.lane]} · ${r.cohort==="member"?"已登录":"匿名"}</th>
+    <td>${r.visits}</td><td>${r.trials}</td><td>${r.starts}</td><td>${rate(r.converted,r.mature)}</td></tr>`).join("");
+  return `<section class="ov-panel">${overviewHeader("首次使用与七日复用","按期内首次访问去重，匿名按浏览器，已登录按账号，两组可能重叠。转化和复用仅统计已观察满七天的正式环境记录。")}
+    <div class="table-wrap"><table><thead><tr><th>业务线</th><th>首次访问</th><th>操作示例</th><th>转入创作</th><th>七日内提交任务</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="5">暂无访问记录</td></tr>'}</tbody></table></div>
+    <p>七日复用率　${reuse.map(r=>names[r.lane]+" "+rate(r.reused,r.mature)).join("　")||"—"}</p>
+    <small>从用户首次标记交付起，七日内在同项目沿用资料、来源或分镜新版本提交任务。各项括号内为人数和分母。</small></section>`;
+}
 function renderAdminOverview(report) {
   const {daily, states} = report;
   const sum = key => daily.reduce((n,row) => n + row[key], 0);
@@ -314,6 +327,7 @@ function renderAdminOverview(report) {
     <div class="ov-pair ov-lead">${overviewChart(daily,"traffic",overviewLink("tasks","最近任务"))}${overviewStatus(report,tasks)}</div>
     <div class="ov-pair">${customerAnalysis(report)}${overviewChart(daily,"members",overviewLink("users","用户明细"))}</div>
     <section class="ov-panel" id="admin-followups">${followupPanel(report)}</section>
+    ${adoptionPanel(report)}
     ${overviewModelCosts(report)}
     <section class="ov-panel" id="admin-model-comparison">${modelComparison(report)}</section>
     <section class="ov-panel ov-attribution" id="admin-cost-attribution">${costAttributionPanel(report)}</section>

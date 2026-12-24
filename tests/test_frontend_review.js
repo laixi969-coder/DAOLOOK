@@ -23,6 +23,7 @@ function context(admin = false) {
   }
   load('../web/app.js');
   load('../web/overseas.js');
+  load('../web/workbench.js');
   vm.runInContext(`
     S.boot={user:{id:'user'},projects:[{id:'project'}],rules:{},credits:{}};
     S.project='project';S.workspaceKey='user:project';S.workspacePages=1;
@@ -72,6 +73,12 @@ const testAdmin = (name, code) => test(name, code, true);
     assert.equal(nodes['#login-error'].textContent, message);
     assert.deepEqual(requests, ['/api/public','/api/bootstrap']);
     message = '请先登录';
+    let landing;
+    location.replace=url=>{landing=url;};
+    await start();
+    assert.equal(landing,'/examples.html');
+    assert.equal(signedIn,false);
+    location.hash='#discover';
     await start();
     assert.equal(signedIn, true);
     assert.equal(S.boot.user.id, 'demo');
@@ -450,6 +457,23 @@ const testAdmin = (name, code) => test(name, code, true);
     assert.equal(r.task_ids[0],'t');
     assert.equal(S.intakeSkipped['user:project:leads_missing'],true);
   `);
+  await test('batch view never mixes generations or changes a pick by previewing',`
+    S.workspace=page([{id:"reference",platform:"xhs",data:{title:"示例"}}]);
+    const item=(id,task_id)=>({id,source_id:"reference",task_id,created_at:"2026-01-01",revision:0,data:{title:id,body:"正文",angle:id}});
+    const first=item("first","a"),picked=item("picked","a"),other=item("unrelated","b");
+    picked.picked_at="2026-01-01";
+    S.workspace.creations=[first,picked,other];
+    S.page="draft";S.focusCreation=first.id;
+    const html=focusPage();
+    assert.ok(html.includes("核对并编辑") && html.includes("picked") && !html.includes("unrelated"));
+    assert.ok(html.indexOf("核对并编辑")<html.indexOf("正文与话题"));
+    assert.equal(preferred([first,picked]).id,"picked");
+    assert.equal(projectRows().length,2);
+    const change={value:"99 元",suggestion:"69 元",sentence:"价格为99 元"};
+    assert.equal(canFix(change,"价格为99 元"),true);
+    assert.equal(canFix(change,"价格为99 元，另一个99 元"),false);
+    assert.equal(canFix(change,"价格为199 元"),false);
+  `);
   await test('result list restores the domestic shortlist and preserves every card',`
     S.workspace={sources:[{id:"s",platform:"xhs"}],assets:[],images:[],briefs:[]};
     const draft=(id,angle,status)=>({id,source_id:"s",task_id:"batch",data:{title:id,body:"真实正文",angle,quality:{status,issues:status==="needs_input"?["请核对价格"]:[]},shooting_list:["手机"],image_suggestions:["实物图"],comment_layout:{knowledge:["回复顾客"]}}});
@@ -521,7 +545,7 @@ const testAdmin = (name, code) => test(name, code, true);
       S.page='overseas-ideas';
       const ref='edition_'+edition, item={id:'same-video',creation_reference_id:ref,title_zh:'柜台翻牌',url:'https://www.youtube.com/shorts/E8rFu6YYzsw'};
       S.overseasLibrary={items:[item]};
-      assert.ok(!overseasDailyCard(item).includes('用这条拍法创作'));
+      assert.ok(overseasDailyCard(item).includes('用这条拍法创作') && overseasDailyCard(item).includes('data-reference="'+ref+'"'));
       actions['play-overseas-video']({dataset:{id:item.id,reference:ref}});
       assert.ok(dialog.includes('用这条拍法创作') && dialog.includes('data-reference="'+ref+'"'));
       // A subsequent library refresh must not change the reference in an already open player.
@@ -577,6 +601,18 @@ const testAdmin = (name, code) => test(name, code, true);
     await actions['redteam-draft']();
     assert.equal(sent.path,'/api/creations/c/rewrite');
     assert.equal(sent.body.mode,'redteam');assert.equal(sent.body.revision,1);assert.equal(sent.body.instruction,'');
+  `);
+  await test('brand memory renders escaped inside metadata, aids batch picking, and never leaks into public copy',`
+    const bm={claim:'同一杯加奶前后试喝<script>',visual_anchor:'桌面无出镜近景<img src=x>',shoot_mode:'手机固定机位',gap:'缺口<b>'};
+    const draft={id:'c1',source_id:'s',task_id:'t1',created_at:'2026-12-24',data:{title:'咖啡课怎么试',cover_text:'喝不懂黑咖？',body:'正文内容',tags:['咖啡'],direction:'测评',role:'建立信任',angle:'标准对比',brand_memory:bm,image_suggestions:['桌面近景实拍']}};
+    const alt={id:'c2',source_id:'s',task_id:'t1',created_at:'2026-12-24',data:{title:'周末值不值得去',cover_text:'一杯分两次喝？',body:'另一篇正文',tags:[],direction:'钓鱼帖',role:'提问截流',angle:'提问截流',brand_memory:bm,storyboard:['0-3s：桌面近景倒奶']}};
+    assert.equal(CreationTools.publicCopy(draft.data),'咖啡课怎么试\\n\\n正文内容\\n\\n#咖啡');
+    S.workspace={sources:[{id:'s',platform:'xhs'}],assets:[],images:[],briefs:[],creations:[draft,alt],workbench:{movies:[],reviews:[],members:[]}};
+    const card=draftCard(draft);
+    assert.ok(card.includes('品牌主张') && card.includes('共用识别画面') && card.includes('同一杯加奶前后试喝&lt;script&gt;'));
+    assert.equal(card.includes('<script>'),false);assert.equal(card.includes('<img src=x>'),false);
+    const aside=alternatives([draft,alt],draft);
+    assert.ok(aside.includes('钓鱼帖 · 提问截流') && aside.includes('一杯分两次喝？') && aside.includes('0-3s：桌面近景倒奶'));
   `);
   console.log('Frontend review regressions passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

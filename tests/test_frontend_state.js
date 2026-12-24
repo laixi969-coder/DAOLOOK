@@ -29,6 +29,7 @@ const context = vm.createContext({createDraftStore, CreationTools, URL, URLSearc
 vm.runInContext(fs.readFileSync(require.resolve('../web-shared/ui.js'),'utf8'),context);
 vm.runInContext(source,context);
 vm.runInContext(fs.readFileSync(require.resolve('../web/overseas.js'),'utf8'),context);
+vm.runInContext(fs.readFileSync(require.resolve('../web/workbench.js'),'utf8'),context);
 (async()=>{
  await vm.runInContext(`(async()=>{
    S.boot={user:{id:'alice'}};S.project='a';S.workspaceKey='alice:a';

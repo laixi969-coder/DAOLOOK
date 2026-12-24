@@ -43,6 +43,7 @@ const editStore = CreationTools.createEditStore({
 });
 function saveDraft() { if (S.workspaceKey && S.workspaceKey === workspaceKey()) S.draftSaved = drafts.save(S.workspaceKey, S.original); }
 const pageNames = {
+  work: "项目进度", draft: "本批选稿", team: "团队审阅", effects: "发布与效果",
   discover: "开始创作",
   remakes: "视频复刻",
   overseas: "海外创作",
@@ -95,6 +96,8 @@ async function refresh() {
   if (S.workspaceKey !== key) {
     S.original = { goal: "leads", platform: "xhs", topic: "", keyword: "", assets: [], requirements: "", temporary: "", ...(drafts.read(key) || {}) };
     S.selectedAssets = [];
+    S.stage = "all"; S.onlyFavorites = false; S.entry = "original";
+    S.inbox = S.reviewTarget = S.editSession = S.onePerson = null;
     S.feedbackAccount = ""; S.feedbackPeriod="7d";
     S.observation = {};
     S.questionLibrary = S.questionEdit = S.resultsSession = null;
@@ -137,23 +140,28 @@ async function refresh() {
   // A deep link or historical task can select an item outside the loaded pages.
   if (S.page === 'detail' && S.detail) await ensureWorkspaceItem('sources',S.detail);
   if (workspaceKey() !== key || request !== workspaceRequestSequence) return;
+  if (S.page === "draft" && S.focusCreation && (workspace.pagination?.more || !workspace.creations.some(c=>c.id===S.focusCreation))) {
+    try { await loadBatch(S.focusCreation); }
+    catch (error) {
+      if (key !== workspaceKey() || request !== workspaceRequestSequence) return;
+      if (error.status !== 404) throw error;
+      S.page = "work"; S.focusCreation = null; location.hash = "work";
+    }
+  }
   if (S.editSession?.key === key) await ensureWorkspaceItem('creations',S.editSession.id);
 }
 function shell() {
   const project = S.boot.projects.find((p) => p.id === S.project);
   const user = S.boot.user;
   return `<div class="shell"><aside class="sidebar"><button class="close sidebar-mobile-close" data-action="menu" aria-label="关闭菜单">${icon("close")}</button><a class="brand" href="#discover">DAOLOOK<span class="brand-dot">✳</span></a><button class="project-switch" data-action="projects"><span class="project-symbol">${icon("folder")}</span><span>${esc(project?.name || "选择项目")}</span><span class="chevron">⌄</span></button><div class="nav-label">工作空间</div><nav class="nav" aria-label="工作空间">${[
-    ["discover", "spark", "开始创作"],
-    ["remakes", "video", "视频复刻"],
-    ["overseas", "trend", "海外创作"],
-    ["overseas-ideas", "grid", "海外灵感"],
-    ["saved", "grid", "参考收藏"],
-    ["creations", "edit", "我的创作"],
-    ["assets", "folder", "项目资料"],
+    ["discover", "spark", "创作"],
+    ["saved", "grid", "灵感"],
+    ["work", "folder", "项目"],
+    ["effects", "trend", "效果"],
   ]
     .map(
       ([id, ic, label]) =>
-        `<button class="${S.page === id || (S.page === "detail" && id === "discover") ? "active" : ""}" data-page="${id}">${icon(ic)}${label}${id === "creations" ? `<span class="count">${S.workspace.creations.length}</span>` : ""}</button>`,
+        `<button class="${sectionOf(S.page) === id ? "active" : ""}" data-page="${id}">${icon(ic)}${label}</button>`,
     )
     .join(
       "",
@@ -163,8 +171,8 @@ function pageContent() {
   const user=S.boot.user;
   const pending=S.boot.mode==='live' && (user.live_access===false || user.live_access===0);
   const notice=pending?`<div class="notice">${user.demo_account?'演示账号不能使用真实服务，请登录或注册已验证的邮箱账号。':`当前账号需验证邮箱或由管理员开通后使用真实服务。${button('验证邮箱 / 查看开通方式','account','secondary small')}`}</div>`:'';
-  const content=notice+pageBody();
-  return content + (S.page !== "remakes" && S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">当前为已加载内容；筛选与统计基于已加载记录。</span></div>` : "");
+  const content=notice+sectionNav()+pageBody();
+  return content + (!["draft","remakes","team"].includes(S.page) && S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">当前为已加载内容；筛选与统计基于已加载记录。</span></div>` : "");
 }
 async function loadMoreWorkspace() {
   const key=workspaceKey(),cursor=S.workspace.pagination?.cursor,request=workspaceRequestSequence;
@@ -214,6 +222,10 @@ async function ensureCreationContext(id,images=false,force=false) {
 }
 function pageBody() {
   switch (S.page) {
+    case "draft": return focusPage();
+    case "work": return projectHome();
+    case "team": return teamPage();
+    case "effects": return effectsPage();
     case "discover":
       return discover();
     case "remakes":
@@ -274,15 +286,14 @@ function render() {
 }
 function discover() {
   return (
-    heading("开始创作") +
+    heading("今天想写什么？") +
     entryPanel() +
     `${S.entry === "original" ? '<details class="optional-references"><summary>想找一些写法参考？（可选）</summary>' : ""}<section><div class="section-head"><div><h2>${S.workspace.sources.length && S.workspace.sources.every((s) => s.data.demo) ? "拆解体验样本" : "项目参考内容"} <span>${S.workspace.sources.length} 条</span></h2></div><button class="text-btn" data-action="refresh">${icon("refresh")}刷新列表</button></div>${filters()}<div class="cards" id="source-cards">${sourceCards(false)}</div><div class="bottom-note">${icon("shield")}${S.boot.mode === "demo" ? "示例内容与互动数据仅供体验，不代表真实平台数据" : "仅分析公开内容，不长期保存完整原视频"}</div></section>${S.entry === "original" ? "</details>" : ""}`
   );
 }
 function entryPanel() {
   const tabs = [
-    ["original", "spark", "用我的资料创作"],
-    ["single", "link", S.entry === "original" ? "参考内容改写（可选）" : "单条链接"],
+    ["single", "link", "单条链接"],
     ["batch", "layers", "批量链接"],
     ["creator", "user", "博主主页"],
     ["keyword", "search", "关键词 / 品类"],
@@ -293,7 +304,7 @@ function entryPanel() {
     creator: "粘贴博主主页链接",
     keyword: "输入关键词或品类，如：咖啡、家居、生活方式…",
   }[S.entry];
-  return `<section class="entry-panel"><div class="entry-tabs" role="tablist" aria-label="参考入口">${tabs.filter(([id]) => S.entry !== "original" || ["original", "single"].includes(id)).map(([id, ic, label]) => `<button role="tab" aria-selected="${S.entry === id}" tabindex="${S.entry === id ? 0 : -1}" class="${S.entry === id ? "active" : ""}" data-entry="${id}">${icon(ic)}${label}</button>`).join("")}</div>${S.entry === "original" ? originalForm() : `<form id="analyze-form"><div class="input-row"><div class="reference-input">${icon(S.entry === "keyword" ? "search" : "link")}${S.entry === "batch" ? `<textarea id="reference" aria-label="参考内容" placeholder="${placeholder}">${esc(S.entryText)}</textarea>` : `<input id="reference" aria-label="参考内容" value="${esc(S.entryText)}" placeholder="${placeholder}" autocomplete="off">`}</div>${S.entry === "keyword" ? `<select id="keyword-platform" aria-label="搜索平台"><option value="xhs">小红书</option><option value="douyin">抖音</option></select>` : ""}<button type="submit" class="btn primary" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}${S.busy ? "正在提交" : "开始拆解"} ${!S.busy ? icon("arrow") : ""}</button></div>${S.entry === "single" ? `<details class="transcript-box"><summary>视频内容？可补充口播或字幕文字（可选）</summary><textarea id="transcript" rows="4" maxlength="20000" aria-label="视频口播或字幕文字" placeholder="粘贴这条视频的口播或字幕。没有时系统会尝试自动转写；都没有时，口播、镜头、节奏会标注无法判断。">${esc(S.transcript || "")}</textarea></details>` : ""}<div class="entry-bottom"><span class="platform-marks"><span class="xhs-mark">小红书</span><span class="dy-mark">♪</span>${S.entry === "keyword" ? (S.boot.mode === "demo" ? "演示搜索仅返回预置样本，不执行真实检索" : "按所选平台搜索，以结果中位数为赛道基线，按相对表现精选；评分未经校准，不保证为爆款") : "自动识别平台 · 使用对应平台的拆解方式"}</span><span id="entry-cost">${analyzeEstimate()}</span></div></form>`}</section>`;
+  return `<section class="entry-panel"><div class="entry-tabs" role="tablist" aria-label="参考入口">${[["original","spark","用资料写"],[S.entry==="original"?"single":S.entry,"link","参考改写"]].map(([id, ic, label]) => `<button role="tab" aria-selected="${S.entry === id}" tabindex="${S.entry === id ? 0 : -1}" class="${S.entry === id ? "active" : ""}" data-entry="${id}">${icon(ic)}${label}</button>`).join("")}</div>${S.entry==="original"?"":`<div class="entry-kinds">${tabs.map(([id,,label])=>`<button class="chip ${id===S.entry?"active":""}" aria-pressed="${id===S.entry}" data-entry="${id}">${label}</button>`).join("")}</div>`}${S.entry === "original" ? originalForm() : `<form id="analyze-form"><div class="input-row"><div class="reference-input">${icon(S.entry === "keyword" ? "search" : "link")}${S.entry === "batch" ? `<textarea id="reference" aria-label="参考内容" placeholder="${placeholder}">${esc(S.entryText)}</textarea>` : `<input id="reference" aria-label="参考内容" value="${esc(S.entryText)}" placeholder="${placeholder}" autocomplete="off">`}</div>${S.entry === "keyword" ? `<select id="keyword-platform" aria-label="搜索平台"><option value="xhs">小红书</option><option value="douyin">抖音</option></select>` : ""}<button type="submit" class="btn primary" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}${S.busy ? "正在提交" : "开始拆解"} ${!S.busy ? icon("arrow") : ""}</button></div>${S.entry === "single" ? `<details class="transcript-box"><summary>视频内容？可补充口播或字幕文字（可选）</summary><textarea id="transcript" rows="4" maxlength="20000" aria-label="视频口播或字幕文字" placeholder="粘贴这条视频的口播或字幕。没有时系统会尝试自动转写；都没有时，口播、镜头、节奏会标注无法判断。">${esc(S.transcript || "")}</textarea></details>` : ""}<div class="entry-bottom"><span class="platform-marks"><span class="xhs-mark">小红书</span><span class="dy-mark">♪</span>${S.entry === "keyword" ? (S.boot.mode === "demo" ? "演示搜索仅返回预置样本，不执行真实检索" : "按所选平台搜索，以结果中位数为赛道基线，按相对表现精选；评分未经校准，不保证为爆款") : "自动识别平台 · 使用对应平台的拆解方式"}</span><span id="entry-cost">${analyzeEstimate()}</span></div></form>`}</section>`;
 }
 function catalogItems() {
   return S.workspace.sources.filter(
@@ -478,13 +489,14 @@ function draftCard(c, reasons = null, alternative = false) {
     ? `<section class="draft-output-section"><h4>${label}</h4><ul>${values.map(value => `<li>${esc(value)}</li>`).join("")}</ul></section>` : "";
   const textBlock = (label, value) => typeof value === "string" && value.trim()
     ? `<section class="draft-output-section"><h4>${label}</h4><p>${esc(value)}</p></section>` : "";
-  const supplementary = `<div class="draft-output-grid">${textBlock("创意", d.concept || d.angle)}${lineList("画面描述", d.storyboard)}${textBlock("脚本", d.script || d.hook)}${textBlock("中文翻译", d.translation_zh)}${lineList("标题备选", d.titles)}</div>${d.quality?.hints?.length ? `<details class="methodology-hints"><summary>方法论自检 · ${d.quality.hints.length} 条建议</summary><ul>${d.quality.hints.map(h => `<li>${esc(h)}</li>`).join("")}</ul></details>` : ""}${redteamReviewBox(d.redteam_review, false)}`;
+  const bm = d.brand_memory && typeof d.brand_memory === "object" ? d.brand_memory : null;
+  const supplementary = `<div class="draft-output-grid">${textBlock("岗位与切角", [d.direction, d.angle, d.role].filter(Boolean).join(" · ") || d.concept)}${textBlock("首图 / 封面文案", d.cover_text)}${bm ? textBlock("品牌主张", bm.claim) + textBlock("共用识别画面", bm.visual_anchor) + textBlock("拍摄方式", bm.shoot_mode) + textBlock("品牌依据缺口", bm.gap) : ""}${lineList("画面描述", d.storyboard)}${textBlock("脚本", d.script || d.hook)}${textBlock("中文翻译", d.translation_zh)}${lineList("标题备选", d.titles)}</div>${d.quality?.hints?.length ? `<details class="methodology-hints"><summary>方法论自检 · ${d.quality.hints.length} 条建议</summary><ul>${d.quality.hints.map(h => `<li>${esc(h)}</li>`).join("")}</ul></details>` : ""}${redteamReviewBox(d.redteam_review, false)}`;
   const issues = d.quality?.issues || [];
   const check = issues.length ? `<details class="transcript-box"><summary>发布前需核对 · ${issues.length} 项</summary><ul>${issues.map(s => `<li>${esc(s)}</li>`).join("")}</ul>${button("补充资料重新创作","improve-draft","secondary small","edit",`data-id="${c.id}"`)}</details>` : "";
   const materials = lineList("配图建议", d.image_suggestions) + lineList("拍摄清单", d.shooting_list) + commentLayout(d.comment_layout);
   const role = reasons ? `<span class="direction-badge">${c.ready_at ? "已确认可发布" : "优先核对"}</span> ${infoTip("推荐依据", reasons.join("。"))}` : alternative ? '<span class="direction-badge">备选稿</span>' : "";
   const pack = source?.platform === "xhs" ? button(c.ready_at ? "图文发布包" : "查看缺图",c.ready_at ? "publish-pack" : "pack-check","secondary small","download",`data-id="${c.id}" data-revision="${c.revision || 0}"`) : "";
-  return `<article class="draft ${reasons ? "draft-featured" : ""}"><div class="draft-top"><span>${platformLabel(source?.platform)}${d.demo?" · 演示":""}</span><span>${date(c.created_at)}</span></div>${role}<h3>${esc(d.title)}</h3><section class="draft-output-section"><h4>发布内容 / Tags</h4><div class="draft-body">${esc(d.body)}</div>${d.tags?.length ? `<div class="tags">${d.tags.map(t => "#" + esc(t)).join(" ")}</div>` : ""}</section>${check}${supplementary}${topicBasis(d)}${materials ? `<details class="transcript-box"><summary>拍摄与运营资料</summary>${materials}</details>` : ""}${images.map(coverCard).join("")}<details class="transcript-box"><summary>发布与反馈${c.tracking?.status === "published" ? " · 已发布" : ""}</summary>${pipeline(c,source)}${resultSummary(c)}</details><div class="actions">${button("编辑内容","edit-draft","secondary small","edit",`data-id="${c.id}"`)}${button(issues.length && !c.ready_at ? "复制待核对稿" : "复制内容","copy","secondary small","copy",`data-id="${c.id}"`)}${button(c.saved?"已收藏":"收藏","save-creation","secondary small",c.saved?"check":"star",`data-id="${c.id}"`)}${button("封面","cover","secondary small","image",`data-id="${c.id}"`)}${pack}${button("删除","delete-creation","secondary small","trash",`data-id="${c.id}"`)}</div></article>`;
+  return `<article class="draft ${reasons ? "draft-featured" : ""}"><div class="draft-top"><span>${platformLabel(source?.platform)}${d.demo?" · 演示":""}</span><span>${date(c.created_at)}</span></div>${role}<h3>${esc(d.title)}</h3><section class="draft-output-section"><h4>正文与话题</h4><div class="draft-body">${esc(d.body)}</div>${d.tags?.length ? `<div class="tags">${d.tags.map(t => "#" + esc(t)).join(" ")}</div>` : ""}</section>${check}<details class="transcript-box"><summary>创意、脚本与备选标题</summary>${supplementary}${topicBasis(d)}</details>${materials ? `<details class="transcript-box"><summary>拍摄与运营资料</summary>${materials}</details>` : ""}${images.map(coverCard).join("")}<details class="transcript-box"><summary>发布与反馈${c.tracking?.status === "published" ? " · 已发布" : ""}</summary>${pipeline(c,source)}${resultSummary(c)}</details><div class="actions">${S.page==="draft"?"":button("编辑内容","edit-draft","secondary small","edit",`data-id="${c.id}"`)+button("查看本批","focus-draft","secondary small","",`data-id="${c.id}"`)}${button(issues.length && !c.ready_at ? "复制待核对稿" : "复制内容","copy","secondary small","copy",`data-id="${c.id}"`)}${button(c.saved?"已收藏":"收藏","save-creation","secondary small",c.saved?"check":"star",`data-id="${c.id}"`)}${button("封面","cover","secondary small","image",`data-id="${c.id}"`)}${pack}${button("删除","delete-creation","secondary small","trash",`data-id="${c.id}"`)}</div></article>`;
 }
 const DIRECTION_TONE = { 测评: "trust", 建立信任: "trust", 钓鱼帖: "hook", 截流: "hook" };
 function commentLines(layout) {
@@ -513,7 +525,7 @@ function originalCost() {
 }
 const GOAL_LABELS = { reach: "更多人看到", leads: "更多人咨询", sales: "更多人下单" };
 function goalPicker(id, value) {
-  return `<label class="field"><span>这次最想要什么？</span><select id="${id}">${Object.entries(GOAL_LABELS).map(([v, label]) => `<option value="${v}" ${value === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>`;
+  return `<label class="field"><span>创作目标</span><select id="${id}">${Object.entries(GOAL_LABELS).map(([v, label]) => `<option value="${v}" ${value === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>`;
 }
 
 const QUESTION_SOURCES = {
@@ -560,13 +572,13 @@ function originalForm() {
     <div class="original-grid">${goalPicker("original-goal", o.goal)}
     <label class="field"><span>发布平台</span><select id="original-platform">${[["xhs", "小红书图文"], ["douyin", "抖音脚本"]].map(([v, l]) => `<option value="${v}" ${o.platform === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="field original-topic"><span>创作主题</span><input id="original-topic" maxlength="200" value="${esc(o.topic)}" placeholder="例如：店里的冷萃挂耳咖啡" autocomplete="off" required></label></div>
-    <label class="field"><span>业务资料（粘贴或勾选已有资料）</span><textarea id="original-temporary" rows="4" maxlength="100000" placeholder="填写可公开的产品特点、价格、适用条件或预约方式">${esc(o.temporary)}</textarea></label>
-    ${infoTip("资料使用说明", "粘贴或勾选至少一份业务资料。输入在当前标签页保留 24 小时，退出账号后清除。上传图片每张最多 2 MB，一次最多 6 张，保存到项目并自动勾选。") }<div class="actions"><label class="text-btn upload-label">${icon("plus")}上传业务文档<input type="file" id="original-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label><label class="text-btn upload-label">${icon("image")}添加产品 / 人物照片<input type="file" id="original-photo-file" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
-    ${assets.length ? `<details class="transcript-box" ${o.assets.length || !o.temporary.trim() ? "open" : ""}><summary>使用已保存的资料（共 ${assets.length} 份，已选 ${o.assets.length} 份）</summary><div class="original-assets">${assets.map((a) => `<label class="check-row"><input type="checkbox" name="original-asset" value="${esc(a.id)}" ${o.assets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("")}</div></details>` : ""}
-    ${feedbackAccountPicker("original",o.feedback_account_id,o.platform,o.goal)}${questionIntake("original", o.observation)}
-    <details class="transcript-box"><summary>还有想补充的？（可选）</summary><label class="field"><span>语气或特别要求</span><textarea id="original-requirements" rows="2" placeholder="比如：面向第一次买挂耳的上班族，语气轻松">${esc(o.requirements)}</textarea></label><label class="field"><span>参考内容的搜索词</span><input id="original-keyword" maxlength="60" value="${esc(o.keyword)}" placeholder="不用填，系统会根据主题查找"></label></details>
-    <div class="entry-bottom"><span class="platform-marks">${S.boot.mode === "demo" ? "当前为演示模式，生成的是体验模板" : "生成标题、正文、配图建议和评论回复"}</span><span>预计 ${originalCost()} 积分 · 失败自动退还</span></div>
-    <button type="submit" class="btn primary" ${S.busy || S.imageUploading ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}${S.busy ? "正在准备内容" : "生成 6 到 8 条文案"} ${icon("arrow")}</button>
+    <label class="field"><span>业务资料</span><textarea id="original-temporary" rows="3" maxlength="100000" placeholder="填写可公开的产品特点、价格、适用条件或预约方式">${esc(o.temporary)}</textarea></label>
+    <div class="actions wb-upload">${infoTip("资料使用说明", "粘贴或勾选至少一份业务资料。输入在当前标签页保留 24 小时，退出账号后清除。上传图片每张最多 2 MB，一次最多 6 张，保存到项目并自动勾选。") }<label class="text-btn upload-label">${icon("plus")}上传文档<input type="file" id="original-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label><label class="text-btn upload-label">${icon("image")}添加照片<input type="file" id="original-photo-file" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
+    ${assets.length ? `<details class="transcript-box" ${o.assets.length ? "open" : ""}><summary>使用已保存的资料（共 ${assets.length} 份，已选 ${o.assets.length} 份）</summary><div class="original-assets">${assets.map((a) => `<label class="check-row"><input type="checkbox" name="original-asset" value="${esc(a.id)}" ${o.assets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("")}</div></details>` : ""}
+    <details class="wb-options"><summary>客户问题、发布效果与特别要求</summary>${feedbackAccountPicker("original",o.feedback_account_id,o.platform,o.goal)}${questionIntake("original", o.observation)}
+    <label class="field"><span>语气或特别要求</span><textarea id="original-requirements" rows="2" placeholder="比如：面向第一次买挂耳的上班族，语气轻松">${esc(o.requirements)}</textarea></label><label class="field"><span>参考内容的搜索词</span><input id="original-keyword" maxlength="60" value="${esc(o.keyword)}" placeholder="不用填，系统会根据主题查找"></label></details>
+    <div class="wb-submit"><button type="submit" class="btn primary" ${S.busy || S.imageUploading ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}${S.busy ? "正在准备内容" : `生成初稿 · ${originalCost()} 积分`} ${icon("arrow")}</button>
+    <small>${S.boot.mode==="demo"?"演示模板 · ":""}6–8 篇候选 · 失败退还</small>${transferButton("overseas")}</div>
   </form>`;
 }
 
@@ -590,11 +602,12 @@ function editorFactChecks(quality) {
     const name = source?.asset_id === "temporary" ? "临时资料" : S.workspace.assets.find(asset => asset.id === source?.asset_id)?.name || "所选资料";
     const quote = source?.quote ? `<div><strong>${esc(name)}</strong> · ${esc(source.quote)}</div>` : "";
     const reason = check.reason ? `<div>${esc(check.reason)}</div>` : "";
-    return `<li><strong>${esc(check.sentence || check.value)}</strong>${reason}${quote}</li>`;
+    const fix=canFix(check,S.editSession?.body) ? button("按原文改为 "+esc(check.suggestion),"fix-claim","secondary small","",`type="button" data-index="${checks.indexOf(check)}"`) : "";
+    return `<li><strong>${esc(check.sentence || check.value)}</strong>${reason}${quote}${fix}</li>`;
   }).join("")}</ul>`;
   const other = pending.length && matched.length ? `<details><summary>另有 ${matched.length} 项有出处</summary>${list(matched)}</details>` : "";
   const label = pending.length ? `${pending.length} 项待核对` : `${matched.length} 项有出处`;
-  return `<details id="editor-facts" class="transcript-box" ${pending.length ? "open" : ""}><summary>事实核对 · ${label}</summary>${list(pending.length ? pending : matched)}${other}</details>`;
+  return `<details id="editor-facts" class="transcript-box" ${pending.length ? "open" : ""}><summary>事实核对 · ${label}</summary>${list(pending.length ? pending : matched)}${other}<small>仅核对识别出的表述。场地、时间和适用条件仍需人工确认。</small></details>`;
 }
 function editorPreview(values, imageURL = "") {
   return `<div class="post-preview">${imageURL ? `<img src="${esc(safeImage(imageURL))}" alt="已保存封面，文字修改后请核对图片">` : `<div class="preview-placeholder">${icon("image")}<span>正文准备好后，可用产品照片制作封面</span></div>`}<div class="post-preview-copy"><h3>${esc(values.title)}</h3><p>${esc(values.body)}</p><div class="tags">${(values.tags || []).map(t => "#" + esc(t)).join(" ")}</div></div></div>`;
@@ -605,8 +618,7 @@ function updateEditorPreview() {
   const values = editorValues();
   session.dirty = CreationTools.fingerprint(values) !== session.baseline;
   $("#editor-feedback").innerHTML = "";
-  const facts = $("#editor-facts");
-  if (facts) facts.hidden = session.dirty;
+  scheduleChecks(session,values);
   $("#draft-live-preview").innerHTML = editorPreview(values, session.imageURL);
   $("#editor-length").textContent = `标题 ${[...values.title].length} 字 · 正文 ${[...values.body].length} 字`;
   const saved = session.readonly || !session.dirty || editStore.save(session.storageKey, session.revision, values);
@@ -629,9 +641,10 @@ async function openDraftEditor(id) {
   const comments = values.comments;
   const source = [...(S.workspace.sources || []), ...(S.workspace.briefs || [])].find(s => s.id === c.source_id);
   const rewritable = !readonly && source && ["xhs", "douyin"].includes(source.platform);
-  modal("编辑与发布准备", `${local ? `<div class="notice">已找回本标签页未保存的修改。${local.revision !== (c.revision || 0) ? "服务器已有更新；请先复制备份，再打开最新稿。" : ""}</div>` : ""}${readonly ? '<div class="notice">已发布或已记录效果的稿件保留原文，可复制与查看历史。</div>' : ""}<div class="draft-editor-layout"><form id="draft-editor"><div id="editor-feedback"></div><fieldset ${readonly ? "disabled" : ""}>${input("title", "标题", 0, 300)}${input("body", "正文", 12, 30000)}${editorFactChecks(c.data.quality)}${redteamReviewBox(c.data.redteam_review, true)}<label class="field"><span>话题（用空格分隔）</span><input id="edit-tags" data-edit-field="tags" maxlength="1220" value="${esc((values.tags || []).join(" "))}"></label><details class="editor-extra"><summary>更多编辑选项</summary>${input("cover_text", "封面文字", 2, 300)}${input("hook", "开头 / 口播钩子", 3, 2000)}${input("cta", "正文中的下一步行动", 2, 2000)}${comments ? Object.entries({atmosphere:"互动提问",knowledge:"补充说明",pinned:"置顶评论"}).map(([k,label])=>`<label class="field"><span>${label}</span><textarea id="edit-comment-${k}" data-edit-field="comment-${k}" rows="3" maxlength="4000">${esc(comments[k])}</textarea></label>`).join("") : ""}<label class="field"><span>本次手动编辑用时（分钟，可选）</span><input id="edit-minutes" type="number" min="0" max="1440" step="any"></label></details></fieldset>${rewritable ? `<details class="editor-rewrite"><summary>AI 重写与红队精修 · ${S.boot.rules.rewrite ?? 3} 积分/次</summary><label class="field"><span>修改指令或精修侧重</span><textarea id="rewrite-instruction" rows="2" maxlength="500" placeholder="按指令重写必填；红队爆款精修可留空，或写如：开头更锋利、强化对比场景"></textarea></label><div class="actions">${button("红队爆款精修（2.0）", "redteam-draft", "primary small", "spark")}${button("按指令重写", "rewrite-draft", "secondary small", "edit")}${infoTip("红队爆款精修说明", "按五维 10 分制审稿，任意项低于 8 分整段推翻重构为 2.0 终稿并列出改掉的致命问题。消耗与单条重写相同积分，不引入资料之外的新事实，可随时恢复旧版。")}</div></details>` : ""}<p class="hint" id="editor-save-status" aria-live="polite"></p><div class="editor-actions">${!readonly ? '<button class="btn primary" type="submit">保存修改</button>' : ""}<button class="btn secondary" type="button" data-action="copy-editor">复制当前正文</button><button class="text-btn" type="button" data-action="download-editor">下载正文 TXT</button></div><button class="text-btn editor-reload" type="button" data-action="latest-draft" ${local ? "" : "hidden"}>放弃本地修改，打开最新稿</button></form><aside class="draft-preview"><div class="preview-label"><span>正文预览</span><small id="editor-length"></small></div><div id="draft-live-preview"></div><p class="hint">预览用于检查内容与阅读顺序，实际排版以发布平台为准。${image ? "已保存封面不会随改稿自动更新。" : ""}</p>${image ? coverCard(image) : button("制作封面", "editor-cover", "secondary small", "image")}<details class="editor-history"><summary>已保存的历史版本</summary><p class="hint">恢复会新增一个版本。请先保存当前修改。</p><div id="editor-history-list">正在读取…</div></details></aside></div>`, true);
+  modal("编辑与发布准备", `${local ? `<div class="notice">已找回本标签页未保存的修改。${local.revision !== (c.revision || 0) ? "服务器已有更新；请先复制备份，再打开最新稿。" : ""}</div>` : ""}${readonly ? '<div class="notice">已发布或已记录效果的稿件保留原文，可复制与查看历史。</div>' : ""}<div class="draft-editor-layout"><form id="draft-editor"><div id="editor-feedback"></div><fieldset ${readonly ? "disabled" : ""}>${input("title", "标题", 0, 300)}${input("body", "正文", 12, 30000)}<div id="editor-checks" aria-live="polite">${editorFactChecks(c.data.quality)}</div>${redteamReviewBox(c.data.redteam_review, true)}<label class="field"><span>话题（用空格分隔）</span><input id="edit-tags" data-edit-field="tags" maxlength="1220" value="${esc((values.tags || []).join(" "))}"></label><details class="editor-extra"><summary>更多编辑选项</summary>${input("cover_text", "封面文字", 2, 300)}${input("hook", "开头 / 口播钩子", 3, 2000)}${input("cta", "正文中的下一步行动", 2, 2000)}${comments ? Object.entries({atmosphere:"互动提问",knowledge:"补充说明",pinned:"置顶评论"}).map(([k,label])=>`<label class="field"><span>${label}</span><textarea id="edit-comment-${k}" data-edit-field="comment-${k}" rows="3" maxlength="4000">${esc(comments[k])}</textarea></label>`).join("") : ""}<label class="field"><span>本次手动编辑用时（分钟，可选）</span><input id="edit-minutes" type="number" min="0" max="1440" step="any"></label></details></fieldset>${rewritable ? `<details class="editor-rewrite"><summary>重写与审稿 · ${S.boot.rules.rewrite ?? 3} 积分/次</summary><label class="field"><span>修改指令或精修侧重</span><textarea id="rewrite-instruction" rows="2" maxlength="500" placeholder="按指令重写必填；红队爆款精修可留空，或写如：开头更锋利、强化对比场景"></textarea></label><div class="actions">${button("审稿并精修", "redteam-draft", "primary small", "spark")}${button("按指令重写", "rewrite-draft", "secondary small", "edit")}${infoTip("红队爆款精修说明", "按五维 10 分制审稿，任意项低于 8 分整段推翻重构为 2.0 终稿并列出改掉的致命问题。消耗与单条重写相同积分，不引入资料之外的新事实，可随时恢复旧版。")}</div></details>` : ""}<p class="hint" id="editor-save-status" aria-live="polite"></p><div class="editor-actions">${!readonly ? '<button class="btn primary" type="submit">保存修改</button>' : ""}<button class="btn secondary" type="button" data-action="copy-editor">复制当前正文</button><button class="text-btn" type="button" data-action="download-editor">下载正文 TXT</button></div><button class="text-btn editor-reload" type="button" data-action="latest-draft" ${local ? "" : "hidden"}>放弃本地修改，打开最新稿</button></form><aside class="draft-preview"><div class="preview-label"><span>正文预览</span><small id="editor-length"></small></div><div id="draft-live-preview"></div><p class="hint">预览用于检查内容与阅读顺序，实际排版以发布平台为准。${image ? "已保存封面不会随改稿自动更新。" : ""}</p>${image ? coverCard(image) : button("制作封面", "editor-cover", "secondary small", "image")}<details class="editor-history"><summary>已保存的历史版本</summary><p class="hint">恢复会新增一个版本。请先保存当前修改。</p><div id="editor-history-list">正在读取…</div></details></aside></div>`, true);
   $(".dialog").classList.add("draft-editor-dialog");
-  const session = {id, key, project: S.project, storageKey, revision: local?.revision ?? c.revision ?? 0, readonly, imageURL: image?.data.url || "", savedFeedback: "", baseline: CreationTools.fingerprint(CreationTools.editable(c.data)), dirty: false};
+  rememberWork(id);
+  const session = {id, key, domestic:!c.data.overseas, quality:c.data.quality, project: S.project, storageKey, revision: local?.revision ?? c.revision ?? 0, readonly, imageURL: image?.data.url || "", savedFeedback: "", baseline: CreationTools.fingerprint(CreationTools.editable(c.data)), dirty: false};
   S.editSession = session;
   updateEditorPreview();
   try {
@@ -661,7 +674,7 @@ async function saveDraftEdit(restoreRevision) {
     if (c) { if (c.revision !== result.revision) c.ready_at = null; c.data = result.data; c.revision = result.revision; }
     render();
     if (S.editSession === session) await openDraftEditor(session.id);
-    toast(restoreRevision === undefined ? "修改已保存，可继续复制或制作封面" : "历史版本已恢复，原有版本仍保留");
+    toast(restoreRevision !== undefined ? "历史版本已恢复，原有版本仍保留" : result.data.quality?.issues?.length ? "草稿已保存，发布前还有内容待核对" : "修改已保存，请人工确认后发布");
   } catch (error) {
     if (S.editSession === session) {
       showFormError(form, error.message);
@@ -688,7 +701,7 @@ function feedbackAccountPicker(prefix, selected, platform, goal) {
   const items = accounts();
   if (!items.length) return "";
   const period=({create:S.feedbackPeriod,original:S.original.feedback_window,overseas:S.overseasForm?.feedback_window})[prefix];
-  return `<div class="original-grid"><label class="field"><span>参考发布效果</span><select id="${prefix}-feedback-account"><option value="">不引用</option>${items.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select><small id="${prefix}-feedback-count">${feedbackCount(selected,platform,goal)}</small></label>
+  return `<div class="wb-feedback"><label class="field"><span>参考发布效果</span><select id="${prefix}-feedback-account"><option value="">不引用</option>${items.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select><small id="${prefix}-feedback-count">${feedbackCount(selected,platform,goal)}</small></label>
     <label class="field"><span>观察期</span><select id="${prefix}-window" ${selected?"":"disabled"}>${["7d","24h","30d"].map(p=>`<option value="${p}" ${p===period?"selected":""}>发布后 ${RESULT_WINDOWS[p]}</option>`).join("")}</select></label></div>`;
 }
 function feedbackCount(selected, platform, goal) {
@@ -699,7 +712,7 @@ function feedbackCount(selected, platform, goal) {
       counts[g.traffic_type] = (counts[g.traffic_type] || 0) + g.posts;
   }
   const labels = Object.entries(counts).map(([traffic,n]) => `${TRAFFIC_LABELS[traffic]} ${n} 篇`);
-  return labels.length ? "有目标指标的稿件 · " + labels.join("，") : "该账号暂无相同平台和目标的效果记录";
+  return labels.length ? "各期合计 · " + labels.join("，")+"。同平台、目标、流量和观察期至少两篇才引用。" : "该账号暂无相同平台和目标的效果记录";
 }
 function resultImportModal() {
   const items = accounts();
@@ -870,7 +883,7 @@ function productionBoard(items) {
     ["firsthour", "第一小时进行中", count("firsthour")],
   ];
   const stage = S.stage || "all";
-  return `<section class="panel board"><details class="board-overview"><summary>发布与效果 · 已发布 ${published} 条 · ${recorded} 条已记录效果</summary><div class="board-stats"><div><p>今日产出</p><strong>${today}<small> 篇 · 节奏参考 6–8 篇/天</small></strong></div><div><p>已发布内容</p><strong>${published}<small> / ${stats.total != null ? stats.total : items.length}</small></strong></div><div><p>浏览次数</p><strong>${total("views")}</strong></div><div><p>有效咨询</p><strong>${total("leads")}</strong></div><div><p>订单数</p><strong>${total("orders")}</strong></div>${deliveryStats(stats.delivery)}<div><p>方向配比${mix.warn ? " · 提醒：不要整批只做一种岗位" : ""}</p><div class="mix">${mix.html}</div></div></div>${cohortOverview(stats.cohort)}${goalWindowTable(stats.account_goal_windows || stats.goal_windows, Boolean(stats.account_goal_windows))}${infoTip("看板口径","全项目统计，不受列表分页影响。浏览、咨询和订单取已发布正式稿的手动累计值，未填写显示 —。")}${accs.length ? `<div class="board-accounts"><span>账号矩阵</span>${accs.map((a) => { const mine = items.filter((c) => c.tracking?.account_id === a.id); return `<span class="acc">${esc(a.name)}<small>已发 ${stats.account_published?.[a.id] ?? mine.filter(c => c.tracking.status === "published").length}</small></span>`; }).join("")}</div>` : ""}</details><div class="stage-chips">${chips.map(([id, label, n]) => `<button class="chip ${stage === id ? "active" : ""}" data-action="stage" data-stage="${id}">${label} ${n}</button>`).join("")}</div></section>`;
+  return `<section class="panel board"><details class="board-overview" ${S.page==="effects"?"open":""}><summary>发布与效果 · 已发布 ${published} 条 · ${recorded} 条已记录效果</summary><div class="board-stats"><div><p>今日产出</p><strong>${today}<small> 篇 · 节奏参考 6–8 篇/天</small></strong></div><div><p>已发布内容</p><strong>${published}<small> / ${stats.total != null ? stats.total : items.length}</small></strong></div><div><p>浏览次数</p><strong>${total("views")}</strong></div><div><p>有效咨询</p><strong>${total("leads")}</strong></div><div><p>订单数</p><strong>${total("orders")}</strong></div>${deliveryStats(stats.delivery)}<div><p>方向配比${mix.warn ? " · 提醒：不要整批只做一种岗位" : ""}</p><div class="mix">${mix.html}</div></div></div>${cohortOverview(stats.cohort)}${goalWindowTable(stats.account_goal_windows || stats.goal_windows, Boolean(stats.account_goal_windows))}${infoTip("看板口径","全项目统计，不受列表分页影响。浏览、咨询和订单取已发布正式稿的手动累计值，未填写显示 —。")}${accs.length ? `<div class="board-accounts"><span>账号矩阵</span>${accs.map((a) => { const mine = items.filter((c) => c.tracking?.account_id === a.id); return `<span class="acc">${esc(a.name)}<small>已发 ${stats.account_published?.[a.id] ?? mine.filter(c => c.tracking.status === "published").length}</small></span>`; }).join("")}</div>` : ""}</details><div class="stage-chips">${chips.map(([id, label, n]) => `<button class="chip ${stage === id ? "active" : ""}" data-action="stage" data-stage="${id}">${label} ${n}</button>`).join("")}</div></section>`;
 }
 function pipeline(c, source) {
   const t = c.tracking || { status: "draft" };
@@ -902,7 +915,7 @@ function sourceOf(id) {
   return id ? S.workspace.sources.find((s) => s.id === id) : null;
 }
 function sourcePanel(s) {
-  return `<section class="panel brief-panel"><div class="brief-head"><div><p class="eyebrow">再创作 · ${s.platform === "douyin" ? "抖音" : "小红书"}</p><h2>${esc(s.data.title || "参考内容")}</h2></div><div class="actions">${button("再来一批", "create-again", "primary small", "spark", `data-id="${s.id}"`)}${button("回到拆解", "open-source", "secondary small", "back", `data-id="${s.id}"`)}</div></div><p class="muted">再来一批沿用上次的目标、资料与尚未过期的临时资料；想换资料或要求，回到拆解页填写。预计消耗 ${S.boot.rules.create} 积分，失败自动退还。</p></section>`;
+  return `<section class="panel brief-panel"><div class="brief-head"><div><p class="eyebrow">再创作 · ${s.platform === "douyin" ? "抖音" : "小红书"}</p><h2>${esc(s.data.title || "参考内容")}</h2></div><div class="actions">${button(`再来一批 · ${S.boot.rules.create} 积分`, "create-again", "primary small", "spark", `data-id="${s.id}"`)}${button("回到拆解", "open-source", "secondary small", "back", `data-id="${s.id}"`)}</div></div><p class="muted">再来一批沿用上次的目标、资料与尚未过期的临时资料；想换资料或要求，回到拆解页填写。预计消耗 ${S.boot.rules.create} 积分，失败自动退还。</p></section>`;
 }
 function briefPanel(b) {
   if (["overseas","tiktok","instagram","youtube"].includes(b.platform))
@@ -911,7 +924,7 @@ function briefPanel(b) {
   const examples = (bm.examples || [])
     .map((e) => `<li>${esc(e.title || "（无标题）")}<small>${fmt(e.likes)} 赞 · ${fmt(e.saves)} 收藏</small></li>`)
     .join("");
-  return `<section class="panel brief-panel"><div class="brief-head"><div><p class="eyebrow">自主创作 · ${b.platform === "douyin" ? "抖音" : "小红书"}</p><h2>${esc(b.data.topic)}</h2></div>${button("再来一批", "original-again", "primary small", "spark", `data-id="${b.id}"`)}</div><p class="muted">使用了本次提供的业务资料（其中 ${(b.data.assets || []).length} 份来自已保存资料）${b.data.requirements ? " · 有本次要求" : ""}。再来一批沿用目标、资料及尚未过期的临时资料。资料已过期时，请重新补充。</p>${bm.note ? `<div class="notice">${esc(bm.note)}</div>` : ""}${examples ? `<details class="brief-bench"><summary>赛道参考：「${esc(bm.keyword || "")}」候选 ${bm.pool} 条，互动中位数 ${bm.baseline != null ? fmt(Math.round(bm.baseline)) : "—"}；只用来看写法</summary><ul>${examples}</ul></details>` : ""}</section>`;
+  return `<section class="panel brief-panel"><div class="brief-head"><div><p class="eyebrow">自主创作 · ${b.platform === "douyin" ? "抖音" : "小红书"}</p><h2>${esc(b.data.topic)}</h2></div>${button(`再来一批 · ${originalCost()} 积分`, "original-again", "primary small", "spark", `data-id="${b.id}"`)}</div><p class="muted">使用了本次提供的业务资料（其中 ${(b.data.assets || []).length} 份来自已保存资料）${b.data.requirements ? " · 有本次要求" : ""}。再来一批沿用目标、资料及尚未过期的临时资料。资料已过期时，请重新补充。</p>${bm.note ? `<div class="notice">${esc(bm.note)}</div>` : ""}${examples ? `<details class="brief-bench"><summary>赛道参考：「${esc(bm.keyword || "")}」候选 ${bm.pool} 条，互动中位数 ${bm.baseline != null ? fmt(Math.round(bm.baseline)) : "—"}；只用来看写法</summary><ul>${examples}</ul></details>` : ""}</section>`;
 }
 function intakeKey(id) {
   return `${workspaceKey()}:${id}`;
@@ -945,6 +958,7 @@ async function submitWithIntake(bodyData, submit) {
   return r?.ask ? resubmit({ skip: true }) : r;
 }
 async function startOriginal(briefId) {
+  const originPage=S.page, originHash=location.hash;
   const operationKey = workspaceKey();
   if (S.busy) return;
   if (S.imageUploading) throw new Error("图片正在上传，请完成后再生成");
@@ -953,12 +967,12 @@ async function startOriginal(briefId) {
     S.original = {
       goal: $("#original-goal").value,
       feedback_account_id: $("#original-feedback-account")?.value || "",
+      feedback_window: $("#original-feedback-account")?.value ? $("#original-window").value : "off",
       platform: $("#original-platform").value,
       topic: $("#original-topic").value.trim(),
       keyword: $("#original-keyword").value.trim(),
       assets: selectedAssetIDs("original-asset",S.original.assets),
       requirements: $("#original-requirements").value,
-      feedback_window: $("#original-feedback-account")?.value ? $("#original-window").value : "off",
       temporary: $("#original-temporary").value,
       observation: questionValues("original"),
     };
@@ -993,10 +1007,8 @@ async function startOriginal(briefId) {
     S.original.observation = {};
     saveDraft();
     await poll(r.task_ids, async (success) => {
-      S.creationSource = r.brief_id;
-      S.page = "creations";
-      location.hash = "creations";
-      render();
+      if (S.page!==originPage || location.hash!==originHash) return toast("创作已完成，可在项目进度查看");
+      await showBatch(r.task_ids[0], r.brief_id, success[0]);
       let count = "6 到 8";
       try {
         count = JSON.parse(success[0].result).creation_ids.length;
@@ -1047,7 +1059,7 @@ function assets() {
       button("最近删除", "asset-trash", "secondary", "clock") + button("添加资料", "new-asset", "primary", "plus"),
     ) +
     (S.workspace.assets.length
-      ? `<div class="asset-grid">${S.workspace.assets.map((a) => `<article class="asset-card"><span class="status">${esc(a.kind)}</span><h3>${esc(a.name)}</h3>${a.kind === "图片" ? `<img src="${esc(safeImage(a.content))}" alt="${esc(a.name)}">` : `<p>${esc(a.content)}</p>${a.content_truncated?'<small class="hint">仅显示内容预览，打开编辑可查看完整资料。</small>':""}`}${assetFacts(a)}<div class="actions">${button("编辑 / 替换", "edit-asset", "secondary small", "edit", `data-id="${a.id}"`)}${a.kind === "图片" ? "" : button("重新整理", "refine-asset", "secondary small", "refresh", `data-id="${a.id}"`)}${button("删除", "delete-asset", "small", "trash", `data-id="${a.id}"`)}</div></article>`).join("")}</div>`
+      ? `<div class="asset-grid">${S.workspace.assets.map((a) => `<article class="asset-card"><span class="status">${esc(a.kind)}</span><h3>${esc(a.name)}</h3>${a.kind === "图片" ? `<img src="${esc(safeImage(a.content))}" alt="${esc(a.name)}">` : `<p>${esc(a.content)}</p>${a.content_truncated?'<small class="hint">仅显示内容预览，打开编辑可查看完整资料。</small>':""}`}${assetFacts(a)}<div class="actions">${a.kind==="账号"?"":button("用这份资料创作","use-asset","secondary small","spark",`data-id="${a.id}"`)}${button("编辑 / 替换", "edit-asset", "secondary small", "edit", `data-id="${a.id}"`)}${a.kind === "图片" ? "" : button("重新整理", "refine-asset", "secondary small", "refresh", `data-id="${a.id}"`)}${button("删除", "delete-asset", "small", "trash", `data-id="${a.id}"`)}</div></article>`).join("")}</div>`
       : empty(
           "把品牌资料放进来",
           "添加品牌介绍、产品卖点、受众画像或禁用词，<br>创作时选择使用，资料不会自动全选。",
@@ -1079,7 +1091,7 @@ function credits() {
   );
 }
 function ledgerTable() {
-  return `<div class="table-wrap"><table><thead><tr><th>流水说明</th><th>类型</th><th>可用积分变动</th><th>时间</th></tr></thead><tbody>${S.ledger.map((l) => `<tr><td>${esc(l.description.replace(/\b(original|create|analyze|cover)\b/g, key => ({original:"内容创作",create:"参考改写",analyze:"内容拆解",cover:"封面生成"})[key]))}</td><td>${{ GRANT: "发放", DEDUCT: "扣减", FREEZE: "冻结", REFUND: "退回", SETTLE: "结算" }[l.kind] || l.kind}</td><td style="color:${l.amount > 0 ? "#718d42" : "inherit"}">${l.amount > 0 ? "+" : ""}${l.amount}</td><td>${date(l.created_at)}</td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="table-wrap"><table><thead><tr><th>流水说明</th><th>类型</th><th>可用积分变动</th><th>时间</th></tr></thead><tbody>${S.ledger.map((l) => `<tr><td>${ledgerDescription(l)}</td><td>${{ GRANT: "发放", DEDUCT: "扣减", FREEZE: "冻结", REFUND: "退回", SETTLE: "结算" }[l.kind] || l.kind}</td><td style="color:${l.amount > 0 ? "#718d42" : "inherit"}">${l.amount > 0 ? "+" : ""}${l.amount}</td><td>${date(l.created_at)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 async function coverStudio(id, saved) {
   const key=workspaceKey(),request=workspaceRequestSequence;
@@ -1279,11 +1291,11 @@ function projectsModal() {
     `${S.boot.projects.map((p) => `<button class="project-option ${p.id === S.project ? "selected" : ""}" data-project="${p.id}">${icon("folder")}<span>${esc(p.name)}${p.description ? `<small>${esc(p.description)}</small>` : ""}</span></button>`).join("")}${button("修改当前项目", "project-settings", "secondary small", "settings")}<form id="project-form" style="margin-top:24px">${field("新项目名称", "project-name")}<button class="btn primary full" type="submit">${icon("plus")}创建新项目</button></form>`,
   );
 }
-function assetModal(id) {
-  const a = S.workspace.assets.find((a) => a.id === id);
+function assetModal(id, preset) {
+  const a = S.workspace.assets.find((a) => a.id === id) || preset;
   S.editAsset = id;
   modal(
-    a ? "编辑项目资料" : "添加项目资料",
+    preset ? "记录拍摄条件与返工" : a ? "编辑项目资料" : "添加项目资料",
     `<form id="asset-form">${field("资料名称", "asset-name", a?.name || "")}<label class="field"><span>资料类型</span><select id="asset-kind">${["品牌资料", "产品信息", "受众画像", "禁用词", "账号", "图片", "其他"].map((k) => `<option ${a?.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label><label class="field"><span>资料内容</span><textarea id="asset-content" rows="7" placeholder="请输入真实的品牌、产品或受众信息">${esc(a?.content || "")}</textarea></label><label class="field"><span>上传文件 · 文本 / 图片</span><input type="file" id="asset-file" accept=".txt,.md,.csv,.docx,.pdf,image/png,image/jpeg,image/webp"><small>文本、Word（.docx）、PDF 自动提取文字；文件最大 2 MB。资料不会自动在创作中全选。</small></label><button class="btn primary full" type="submit">${icon("check")}保存资料</button></form>`,
   );
 }
@@ -1309,7 +1321,7 @@ function login(register = false, reset = false) {
     ? '<button class="text-btn" data-action="toggle-login">返回登录</button>'
     : `<button class="text-btn" data-action="toggle-login">${register ? "已有账号？去登录" : S.whitelist ? "受邀邮箱注册" : "还没有账号？免费注册"}</button>${register ? "" : '<button class="text-btn" data-action="forgot">忘记密码？</button>'}`;
   $("#app").innerHTML =
-    `<div class="login"><section class="login-art"><div><div class="brand">DAOLOOK<span class="brand-dot">✳</span></div></div><div class="orb"></div></section><section class="login-form"><div><h2>${title}</h2>${intro ? `<p>${intro}</p>` : ""}<form id="login-form">${fields}<div id="login-error" class="inline-error"></div><button type="submit" class="btn primary full" ${(reset || (register && S.publicMode==='live')) && !S.mail ? "disabled" : ""}>${submit} ${icon("arrow")}</button></form>${(reset || (register && S.publicMode==='live')) && !S.mail ? '<p class="muted" style="margin-top:12px">管理员尚未配置邮件服务，请联系管理员开通邮件验证后继续。</p>' : ""}<div class="actions">${links}${S.publicMode === "demo" ? '<button class="text-btn" data-action="demo">体验演示空间 →</button>' : ""}</div><p><a href="/privacy.html" target="_blank" rel="noopener">数据使用说明</a></p></div></section></div>`;
+    `<div class="login"><section class="login-art"><div><div class="brand">DAOLOOK<span class="brand-dot">✳</span></div></div><div class="orb"></div></section><section class="login-form"><div><a class="text-btn" href="/examples.html">免费体验三个案例</a><h2>${title}</h2>${intro ? `<p>${intro}</p>` : ""}<form id="login-form">${fields}<div id="login-error" class="inline-error"></div><button type="submit" class="btn primary full" ${(reset || (register && S.publicMode==='live')) && !S.mail ? "disabled" : ""}>${submit} ${icon("arrow")}</button></form>${(reset || (register && S.publicMode==='live')) && !S.mail ? '<p class="muted" style="margin-top:12px">管理员尚未配置邮件服务，请联系管理员开通邮件验证后继续。</p>' : ""}<div class="actions">${links}${S.publicMode === "demo" ? '<button class="text-btn" data-action="demo">体验演示空间 →</button>' : ""}</div><p><a href="/privacy.html" target="_blank" rel="noopener">数据使用说明</a></p></div></section></div>`;
 }
 function showLoginError(error) {
   $("#login-error").textContent = error.message;
@@ -1327,12 +1339,14 @@ async function loadPublic() {
 async function navigate(page) {
   const key = workspaceKey();
   S.page = page;
+  if(S.boot?.mode==="live") trackExperience(page);
   S.creationSource = null;
   S.focusCreation = null;
   location.hash = page;
   render();
-  if (page === "remakes") {remakeState().target=""; await loadRemakes("");}
+  if (page === "remakes") await openRemake("");
   if (page === "overseas-ideas") await loadOverseasIdeas();
+  if (page === "team") await loadInbox();
   if (page === "credits") {
     const ledger = await api("/api/credits");
     if (key !== workspaceKey() || S.page !== page) return;
@@ -1456,6 +1470,7 @@ async function startAnalyze() {
   }
 }
 async function startCreate(againId) {
+  const originPage=S.page, originHash=location.hash;
   const operationKey = workspaceKey();
   if (S.busy) return;
   const sourceId = againId || S.detail;
@@ -1487,10 +1502,8 @@ async function startCreate(againId) {
     if (operationKey !== workspaceKey()) return;
     S.observation = {};
     await poll(r.task_ids, async (success) => {
-      S.creationSource = sourceId;
-      S.page = "creations";
-      location.hash = "creations";
-      render();
+      if (S.page!==originPage || location.hash!==originHash) return toast("改写已完成，可在项目进度查看");
+      await showBatch(r.task_ids[0], sourceId, success[0]);
       let count = "6 到 8";
       try {
         count = JSON.parse(success[0].result).creation_ids.length;
@@ -1547,6 +1560,7 @@ const actions = {
       toast("稿件或核对结果已更新，请看过后再确认");
       return;
     }
+    if (!c.ready_at && c.data.quality?.issues?.length && !confirm(`还有 ${c.data.quality.issues.length} 项提示。已人工核实并确认这版可发布？`)) return;
     await post(`/api/creations/${c.id}/ready`, body({revision:c.revision ?? 0,source_digest:c.source_digest}));
     if (key !== workspaceKey()) return;
     await refresh();
@@ -1661,9 +1675,11 @@ const actions = {
     const r = c.results || {};
     S.resultsSession = {id:c.id, key:workspaceKey(), period:"lifetime", published:c.tracking?.published_at ?? null, expected:r.recorded_at ?? null, snapshots:{...r.windows, lifetime:r}};
     const age = c.tracking?.status === "published" ? (Date.now() - Date.parse(c.tracking.published_at)) / 3600000 : -1;
+    const primary=({reach:"views",sales:"orders",leads:"leads"})[c.data?.goal||briefOf(c.source_id)?.data.goal]||"views";
+    const metric=([key,label])=>`<label class="field"><span>${label}</span><input type="number" id="result-${key}" min="0" max="1000000000" step="${key === "spend" ? "0.01" : "1"}" value="${r[key] ?? ""}" placeholder="未知留空，没有填 0"></label>`;
     const periods = Object.entries(RESULT_WINDOWS).map(([key,label]) =>
       `<option value="${key}" ${key !== "lifetime" && !(age >= WINDOW_HOURS[key]) ? "disabled" : ""}>${key === "lifetime" ? label : "发布后 " + label}</option>`).join("");
-    modal("记录发布效果", `<form id="results-form"><label class="field"><span>统计截至</span><select id="result-window">${periods}</select></label>${infoTip("如何填写观察期","按所选时点填写当时的累计值。发布满相应时长后可填固定观察期。未知留空，确实没有填 0。有效咨询指目标客户提出具体需求。")}<div class="result-fields">${Object.entries(RESULT_FIELDS).map(([key,label]) => `<label class="field"><span>${label}</span><input type="number" id="result-${key}" min="0" max="1000000000" step="${key === "spend" ? "0.01" : "1"}" value="${r[key] ?? ""}" placeholder="未记录"></label>`).join("")}</div><label class="field"><span>客户追问（这篇共用，可选）</span><textarea id="result-note" maxlength="1000" rows="2" placeholder="记录客户原话和场景，隐去联系方式。">${esc(r.note || "")}</textarea></label><button type="submit" class="btn primary full">保存本次记录</button></form>`);
+    modal("记录发布效果", `<form id="results-form"><label class="field"><span>统计截至</span><select id="result-window">${periods}</select></label>${infoTip("如何填写观察期","按所选时点填写当时的累计值。发布满相应时长后可填固定观察期。未知留空，确实没有填 0。有效咨询指目标客户提出具体需求。")}${metric([primary,RESULT_FIELDS[primary]])}<details class="wb-options"><summary>补充其他指标与客户追问</summary><div class="result-fields">${Object.entries(RESULT_FIELDS).filter(([key])=>key!==primary).map(metric).join("")}</div><label class="field"><span>客户追问（这篇共用，可选）</span><textarea id="result-note" maxlength="1000" rows="2" placeholder="记录客户原话和场景，隐去联系方式。">${esc(r.note || "")}</textarea></label></details><button type="submit" class="btn primary full">保存本次记录</button></form>`);
   },
   "filter-favorites": () => {
     S.onlyFavorites = !S.onlyFavorites;
@@ -1740,6 +1756,7 @@ const actions = {
     editStore.clearUser(S.boot.user.id);
     S.watching = null; S.busy = false; S.workspaceKey = null;
     S.boot = null;
+    try {localStorage.removeItem("daolook-visit");} catch {}
     location.hash = "login";
     S.ledger = null;
     await loadPublic();
@@ -1748,8 +1765,7 @@ const actions = {
   demo: async () => {
     await post("/api/auth/demo", {});
     await bootstrap();
-    S.page = "discover"; location.hash = "discover";
-    render();
+    await enterWorkspace();
   },
   "toggle-login": () => login(S.loginReset ? false : !S.loginRegister),
   forgot: () => login(false, true),
@@ -2012,7 +2028,7 @@ const actions = {
     else if (t.kind === "analyze" && r.source_ids?.length === 1)
       await openSource(r.source_ids[0]);
     else if(t.kind==="search") {await navigate("overseas-ideas");}
-    else if (['original','create','cover'].includes(t.kind)) {
+    else if (['original','create','cover','rewrite'].includes(t.kind)) {
       const key=workspaceKey();
       let source=r.brief_id;
       let ids=r.creation_ids || (r.creation_id?[r.creation_id]:[]);
@@ -2021,14 +2037,8 @@ const actions = {
         if(key!==workspaceKey())return;
         if(image)ids=[image.creation_id];
       }
-      for(const id of ids) {
-        const creation=await ensureCreationContext(id,true);
-        if(key!==workspaceKey())return;
-        source ||= creation?.source_id;
-      }
+      if (ids.length) return ["cover","rewrite"].includes(t.kind) ? focusDraft(ids[0],true) : showBatch(t.id,source,t);
       await navigate("creations");
-      if(key!==workspaceKey())return;
-      S.creationSource=source || null;render();
     }
     else await navigate(t.kind === "analyze" ? "discover" : "creations");
   },
@@ -2068,7 +2078,7 @@ document.addEventListener("click", async (e) => {
       S.ledger = null;
       close();
       await refresh();
-      await navigate("discover");
+      usePreferences(); await navigate(homePage());
     } else if (el.dataset.direction) {
       S.direction = el.dataset.direction;
       $$(".direction").forEach((b) => b.classList.toggle("active", b === el));
@@ -2148,9 +2158,7 @@ document.addEventListener("submit", async (e) => {
         if (loginResult.login_required) { login(false, false); toast("密码已重置，请使用动态验证码登录"); break; }
         S.loginReset = false;
         await bootstrap();
-        S.page = "discover";
-        location.hash = "discover";
-        render();
+        await enterWorkspace();
         break;
       case "project-settings-form": {
         await api('/api/projects/'+S.project,{method:'PATCH',body:JSON.stringify({name:$('#settings-project-name').value,description:$('#settings-project-description').value})});
@@ -2238,6 +2246,7 @@ document.addEventListener("input", (e) => {
     "original-temporary": "temporary",
   }[e.target.id];
   if (originalField) S.original[originalField] = e.target.value;
+  if (["platform","goal"].includes(originalField)) savePreferences();
   if (e.target.name === "original-asset")
     S.original.assets = selectedAssetIDs("original-asset",S.original.assets);
   if (originalField || e.target.name === "original-asset") {
@@ -2343,8 +2352,8 @@ document.addEventListener("change", async (e) => {
   const feedbackField = /^(original|create|overseas)-(feedback-account|platform|goal)$/.exec(e.target.id);
   if (feedbackField) {
     const prefix = feedbackField[1], label = $("#" + prefix + "-feedback-count");
-    const period = $("#" + prefix + "-window");
-    if (period) period.disabled = !$("#" + prefix + "-feedback-account").value;
+    const period=$("#"+prefix+"-window");
+    if (period) period.disabled=!$("#"+prefix+"-feedback-account").value;
     if (label) label.textContent = feedbackCount($("#" + prefix + "-feedback-account").value,
       $("#" + prefix + "-platform")?.value || sourceOf(S.detail)?.platform, $("#" + prefix + "-goal").value);
   }
@@ -2443,14 +2452,16 @@ window.addEventListener("hashchange", () => {
   if (!S.boot) return;
   const hash = location.hash.slice(1);
   if (redirectOldAdminLink()) return;
-  if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
+  if (/^draft\/[a-f0-9]{32}$/.test(hash)) {
+    if (S.page !== "draft" || S.focusCreation !== hash.slice(6)) awaitDraft(hash.slice(6));
+  } else if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
     const id = hash.slice(8);
     if (S.page !== "remakes" || remakeState().target !== id) openRemake(id);
   } else if (hash === "remakes" && S.page === "remakes" && remakeState().target) {
     openRemake("");
   } else if (hash.startsWith("detail/")) {
     openSource(hash.slice(7)).catch(error=>toast(error.message));
-  } else if (pageNames[hash] && S.page !== hash) navigate(hash);
+  } else if (Object.hasOwn(pageNames,hash) && !["detail","draft"].includes(hash) && S.page !== hash) navigate(hash);
 });
 document.addEventListener("DOMContentLoaded", async () => {
   if (redirectOldAdminLink()) return;
@@ -2461,6 +2472,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (error) {
       if (error.status !== 401) throw error;
       const anonymous = error.message === "请先登录";
+      if (anonymous && !location.hash) { location.replace("/examples.html"); return; }
       if (anonymous && S.publicMode === "demo" && location.hash !== "#login") {
         await post("/api/auth/demo", {});
         await bootstrap();
@@ -2470,15 +2482,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
     }
-    const hash = location.hash.slice(1);
-    if (/^remakes\/[a-f0-9]{32}$/.test(hash)) {
-      await openRemake(hash.slice(8));
-    } else if (hash.startsWith("detail/")) {
-      await openSource(hash.slice(7));
-    } else if (pageNames[hash]) S.page = hash;
-    render();
-    if (hash === "remakes") await openRemake("");
-    if (["credits","overseas-ideas"].includes(S.page)) await navigate(S.page);
+    await enterWorkspace();
     const pending = S.tasks.filter(
       (t) => !["SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"].includes(t.state),
     );

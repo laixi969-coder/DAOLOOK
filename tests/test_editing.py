@@ -28,6 +28,72 @@ class EditingTests(unittest.TestCase):
     def history(self):
         return self.c.req(self.path+'/revisions?project_id='+self.p)
 
+    def test_delivery_needs_current_confirmation_and_excludes_demo(self):
+        action=dict(action="deliver",kind="creation",id=self.cid,revision=0,digest=self.original["source_digest"])
+        self.assertEqual(self.post("/api/workbench",action)[0],409)
+        self.assertEqual(self.post(self.path+"/ready",{"revision":0,"source_digest":action["digest"]})[0],200)
+        for _ in range(2):
+            self.assertEqual(self.post("/api/workbench",action)[0],200)
+        self.assertEqual(len(self.ws()["workbench"]["deliveries"]),1)
+        with fixture.D.db() as c:
+            self.assertEqual(c.execute("SELECT formal FROM handoffs").fetchone()[0],0)
+        self.edit({"title":"新稿件"})
+        self.assertEqual(self.post("/api/workbench",action)[0],409)
+
+    def test_preview_and_batch_choices_are_scoped_and_free(self):
+        before = self.c.req('/api/bootstrap')[1]['credits']
+        status, quality = self.post(self.path+'/check', {'revision':0,'changes':{'body':'挂耳咖啡每包12克，每盒10包，99元。'}})
+        self.assertEqual(status, 200, quality)
+        self.assertTrue(any(check["status"]=="review" for check in quality["claim_checks"]))
+        self.assertEqual(self.history()[1][0]["data"], self.original["data"])
+        url = '/api/batches/'+self.cid+'?project_id='+self.p
+        rows = self.c.req(url)[1]
+        self.assertEqual(len(rows), 8)
+        for row in rows[:2]:
+            self.assertEqual(self.post('/api/workbench', {'action':'pick','id':row['id'],'revision':0})[0],200)
+        self.assertEqual([r["id"] for r in self.c.req(url)[1] if r['picked_at']],[rows[1]['id']])
+        self.assertEqual(self.c.req('/api/bootstrap')[1]['credits'],before)
+        self.edit({'title':'版本变化'})
+        self.assertEqual(self.post(self.path+'/check', {'revision':0,'changes':{'body':'旧版'}})[0],409)
+        self.assertEqual(self.post('/api/workbench', {'action':'pick','id':self.cid,'revision':0})[0],409)
+
+    def test_review_has_no_project_access_expires_and_can_be_revoked(self):
+        other = Client(self.c.base) if hasattr(self.c, 'base') else Client(f'http://127.0.0.1:{self.server.server_address[1]}')
+        other.req('/api/auth/demo','POST',{})
+        uid = other.req('/api/bootstrap')[1]['user']['id']
+        def change(**args):
+            return self.post('/api/workbench', args)[0]
+        assignment=dict(action='assign',id=self.cid,kind='creation',reviewer=uid,revision=0,digest=self.original['source_digest'])
+        self.assertEqual(change(**assignment),400)
+        self.assertEqual(change(action='member',id=uid,name='审阅同事'),200)
+        for _ in range(2):
+            self.assertEqual(change(**assignment),200)
+        inbox=other.req('/api/reviews')[1]
+        self.assertEqual(len(inbox),1)
+        url='/api/reviews/'+inbox[0]['id']
+        self.assertNotEqual(other.req('/api/workspace?project_id='+self.p)[0],200)
+        self.assertNotEqual(other.req('/api/workbench','POST',dict(assignment,project_id=self.p))[0],200)
+        self.assertEqual(self.c.req(url)[0],404)
+        view=other.req(url)[1]
+        self.assertEqual(view['copy']['title'],self.original['data']['title'])
+        self.assertNotIn('evidence',view['copy'])
+        self.assertEqual(other.req(url,'POST',{'decision':'changes'})[0],400)
+        for _ in range(2):
+            self.assertEqual(other.req(url,'POST',{'decision':'changes','note':'核对价格'})[0],200)
+        self.assertEqual(other.req(url,'POST',{'decision':'approved'})[0],409)
+        self.assertEqual(self.ws()['workbench']['reviews'][0]['note'],'核对价格')
+        self.edit({'title':'尚未送审的新版本'})
+        self.assertEqual(other.req(url)[0],409)
+        self.assertEqual(other.req('/api/reviews')[1],[])
+        self.assertEqual(change(**assignment),409)
+        assignment['revision']=1
+        self.assertEqual(change(**assignment),200)
+        new=other.req('/api/reviews')[1][0]['id']
+        self.assertEqual(change(action='revoke',id=new),200)
+        self.assertEqual(other.req('/api/reviews/'+new)[0],404)
+        self.assertEqual(change(action='remove',id=uid),200)
+        self.assertEqual(other.req(url)[0],404)
+
     def test_save_restore_export_and_credits(self):
         credits = self.c.req('/api/bootstrap')[1]['credits']
         self.assertEqual(self.history()[1][0]['revision'], 0)

@@ -25,11 +25,12 @@ async function loadRemakes(id="", poll=false) {
     ]);
     if (!current()) return;
     if (work?.id !== previous?.id || work?.revision !== previous?.revision) {
-      state.selected = 0; state.draft = null; state.choosing = false;
+      state.selected = work ? restoreShot(work) : 0; state.draft = null; state.choosing = false;
       state.actor = work?.actor_id || ""; state.garment=work?.garment_asset_id || ""; state.variantKey="";
       state.sound = null; state.motion = false; state.editing = false;
     }
     state.error = ""; state.library = library; state.work = work;
+    if (work) rememberWork(work.id);
     if (poll && workActive(previous) && !workActive(work)) {
       await refresh();
       if (!current()) return;
@@ -62,7 +63,10 @@ function remakePlayer(w, slot, label, muted=false) {
 }
 function remakeLibrary(s) {
   const works = s.library?.works || [], demo = S.boot.mode === "demo";
-  return heading("视频复刻")+
+  const first=remakeCost("analyze"), board=remakeCost("board"), final=remakeCost("render");
+  return heading("视频复刻")+`<div class="wb-quote"><strong>完整生成一次约 ${first+board+final} 积分</strong>
+    <span>拆解 ${first} ＋ 分镜 ${board} ＋ 合成 ${final}。按步扣分，可在 ${first+board} 分时下载分镜包。</span>
+    <a href="/examples.html#movie">免费对照原片与样片 ↗</a></div>`+
     `<div class="rm-intake${demo?"":" rm-intake-live"}"><form id="rm-source-form" class="panel rm-source">
       <h2>导入参考原片</h2>
       <label class="field"><span>分享链接</span><input id="rm-link" type="text" maxlength="3000" value="${esc(s.link)}" placeholder="抖音、小红书分享链接或 MP4 直链"></label>
@@ -119,8 +123,8 @@ function remakeBoard(s,w) {
   const shots=s.draft || w.shots, i=s.selected, shot=shots[i], seconds=shots.reduce((n,v)=>n+v.seconds,0);
   const demo=w.mode==="demo", sound=s.sound || (demo?"silent":w.has_voice?"actor":"native");
   return `<section class="panel rm-panel"><div class="rm-section-title"><h2>核对分镜</h2>${button("更换人物或服装","rm-choose","text-btn","user")}</div>
-    <div class="rm-shot-nav" aria-label="选择分镜">${shots.map((v,n)=>`<button class="${i===n?"selected":""}" aria-pressed="${i===n}" data-action="rm-shot" data-index="${n}"><img alt="" src="${esc(remakeURL(w.id,"/media/board-"+n))}"><span>分镜 ${n+1}</span></button>`).join("")}</div>
-    <h3>${esc(shot.title)}</h3><div class="rm-pair">${[["frame","原片关键帧 · "+timeMark(shot.at)+" 秒"],["board","复刻参考图 · "+w.actor_name]].map(([slot,title])=>`<figure><figcaption>${esc(title)}</figcaption><img src="${esc(remakeURL(w.id,"/media/"+slot+"-"+i))}" alt="${esc(title)}"></figure>`).join("")}</div>
+    <div class="rm-shot-nav" aria-label="选择分镜">${shots.map((v,n)=>`<button class="${i===n?"selected":""}" aria-pressed="${i===n}" data-action="rm-shot" data-index="${n}"><img alt="" src="${esc(remakeURL(w.id,"/media/board-"+n))}"><span>${n+1} · ${markLabels[w.marks?.[n]]||"待看"}</span></button>`).join("")}</div>
+    <h3>${esc(shot.title)}</h3>${shotControls(w,i)}<div class="rm-pair">${[["frame","原片关键帧 · "+timeMark(shot.at)+" 秒"],["board","复刻参考图 · "+w.actor_name]].map(([slot,title])=>`<figure><figcaption>${esc(title)}</figcaption><img src="${esc(remakeURL(w.id,"/media/"+slot+"-"+i))}" alt="${esc(title)}"></figure>`).join("")}</div>
     ${w.garment_asset_id?`<details class="rm-more rm-wardrobe"><summary>服装参考 · ${esc(w.garment_name)}</summary><img alt="所选服装商品图" src="${esc(remakeURL(w.id,"/media/garment"))}"></details>`:""}
     <details class="rm-more rm-motion-review"><summary>查看原片动作参考</summary><video controls muted playsinline preload="none" aria-label="本镜无声动作参考" src="${esc(remakeURL(w.id,"/media/motion-"+i))}"></video>${rmSourceMotion(shot)}</details>
     <details class="rm-more" ${s.editing?"open":""} id="rm-edit-details"><summary>镜头提示词与台词</summary><p>${esc(shot.camera)} · ${esc(shot.action)}</p>
@@ -130,7 +134,7 @@ function remakeBoard(s,w) {
       ${button("保存分镜","rm-save","secondary small","check")}</details>
     ${remakeStyle(w)}<div class="rm-generate"><label class="field"><span>成片声音</span><select id="rm-sound">${(demo?[["silent","演示样片 · 静音"]]:[...(w.has_voice?[["actor","所选人物的声音"]]:[]),["native","模型配音"],["silent","静音"]]).map(([v,l])=>`<option value="${v}" ${sound===v?"selected":""}>${l}</option>`).join("")}</select></label>
     ${demo?"":`<label class="check-row"><input id="rm-motion" type="checkbox" ${s.motion?"checked":""}>同时发送原片无声动作片段</label>${infoTip("动作参考说明","默认按已拆解的动作和分镜图生成。勾选后向视频模型发送本镜无声音轨的画面。方舟对含真人的参考视频有素材权限要求。")}`}
-    <p class="hint" id="rm-runtime">${seconds} 秒 · 9:16 · ${shots.length} 镜</p><div class="actions">${button((demo?"生成分镜样片":"确认并生成成片")+" · "+remakeCost("render")+" 积分","rm-render","primary","video")}${button("下载分镜包","rm-pack","secondary","download")}</div></div></section>`;
+    <p class="hint" id="rm-runtime">${seconds} 秒 · 9:16 · ${shots.length} 镜</p><div class="actions">${button((demo?"生成分镜样片":"确认并生成成片")+" · "+remakeCost("render")+" 积分","rm-render","primary","video")}${button("下载分镜包","rm-pack","secondary","download")}${!w.pack_version?deliveryButton(w):""}</div></div></section>`;
 }
 function remakeCompleted(w) {
   const comparison=w.output_motion;
@@ -140,8 +144,11 @@ function remakeCompleted(w) {
     </tbody></table></details>` : "";
   return `<section class="panel rm-panel"><div class="rm-section-title"><h2>原片与成片</h2>${button("同步对照播放","rm-sync","secondary small","video")}</div>
     <div class="rm-comparison">${remakePlayer(w,"original","参考原片",true)}${remakePlayer(w,"final",w.mode==="demo"?"分镜样片 · 静音演示":"我的成片")}</div>
+    <div class="wb-line wb-zoom">${["original","final"].map((slot,i)=>button(i?"放大成片":"放大原片","rm-zoom","text-btn","",`data-slot="${slot}"`)).join("")}</div>
+    <div class="entry-kinds">${w.shots.map((shot,i)=>`<button data-action="rm-watch" class="chip ${i===remakeState().selected?"active":""}" data-index="${i}">第 ${i+1} 镜 · ${markLabels[w.marks?.[i]]||"待看"}</button>`).join("")}</div>
+    ${shotControls(w,remakeState().selected)}${reviewNotes(w)}
     <p class="hint">${esc(w.actor_name)} · ${w.shots.reduce((n,s)=>n+s.seconds,0)} 秒 · ${w.shots.length} 镜 · 9:16</p>${motion}
-    <div class="actions"><a class="btn primary" download="daolook-remake.mp4" href="${esc(remakeURL(w.id,"/media/final")+"&download=1")}">${icon("download")}下载 MP4</a>${button("下载分镜包","rm-pack","secondary","download")}${button("用这套分镜做新版本","rm-variant","secondary","plus")}</div></section>`;
+    <div class="actions"><a class="btn primary" download="daolook-remake.mp4" href="${esc(remakeURL(w.id,"/media/final")+"&download=1")}">${icon("download")}下载 MP4</a>${button("下载分镜包","rm-pack","secondary","download")}${!w.pack_version?deliveryButton(w):""}${w.pack_version?"":button("送审成片","assign-movie","secondary","")}${button("用这套分镜做新版本","rm-variant","secondary","plus")}</div></section>`;
 }
 function remakePage() {
   const s=remakeState(), w=s.work;
@@ -151,7 +158,7 @@ function remakePage() {
   const active=workActive(w), result=w.task?.result || {};
   const warning=w.task?.state==="FAILED"?`<p class="notice" role="alert">${esc(w.task.error)}。本次积分已退回。</p>`:"";
   const info=w.mode==="demo"?infoTip("演示作品说明","原片采样和 MP4 合成在本机执行。示例形象使用预制插画，自传照片生成构图样片。真实模式使用配置的模型生成新画面和声音。"):"";
-  const title=`<div class="rm-section-title"><button class="back" data-action="rm-home">${icon("back")}复刻记录</button>${active?"":button("删除作品","rm-delete","text-btn","trash")}</div>`+heading(esc(w.title)+(info?" "+info:""))+remakeSteps(w,s.choosing);
+  const title=`<div class="rm-section-title"><button class="back" data-action="rm-home">${icon("back")}复刻记录</button>${active?"":button("删除作品","rm-delete","text-btn","trash")}</div>`+heading(esc(w.title)+(info?" "+info:""))+remakeSteps(w,s.choosing)+remakeCharges(w);
   if(active) return title+`<section class="panel rm-progress" role="status"><span class="spinner"></span><h2>${esc(result.message || "任务已排队")}</h2>${result.total?`<progress max="${Number(result.total)}" value="${Number(result.done)}"></progress>`:"<progress></progress>"}<p class="muted">可以离开此页，稍后从复刻记录继续查看。</p></section>`;
   if(w.stage==="complete") return title+remakeCompleted(w);
   if(w.stage==="source") return title+warning+`<section class="panel rm-panel"><h2>原片已就绪</h2><label class="field"><span>补充口播或字幕（选填）</span><textarea id="rm-transcript" maxlength="12000" rows="3">${esc(w.transcript || "")}</textarea></label>${button("拆解原片 · "+remakeCost("analyze")+" 积分","rm-analyze","primary","spark")}</section>`;
@@ -190,7 +197,7 @@ async function rmSave(refreshView=false) {
   if(!s.draft)return;
   const next=await api(remakeURL(w.id),{method:"PATCH",body:JSON.stringify(body({revision:w.revision,shots:s.draft.map(({prompt,dialogue,seconds})=>({prompt,dialogue,seconds}))}))});
   if(key!==workspaceKey() || s.work?.id!==w.id || S.page!=="remakes") return;
-  s.work=next;s.draft=null;
+  s.work=next;s.draft=null; rememberShot(next,s.selected);
   if(refreshView) {render();toast("分镜已保存");}
 }
 function rmReadFile(file, mime) {
@@ -247,6 +254,7 @@ async function rmPrepareBoard() {
 async function rmVariant() {
   const s=remakeState(), w=s.work, key=workspaceKey();
   if(s.copying)return;
+  if(!confirm(`免费复制原片、人物分镜和需改标记，保留当前成片。新版本确认合成时将扣 ${remakeCost("render")} 积分。继续？`))return;
   s.copying=true;
   try {
     s.variantKey ||= crypto.randomUUID().replaceAll("-","");
@@ -278,7 +286,7 @@ Object.assign(actions,{
   "rm-back-review":()=>{remakeState().choosing=false;render();}, "rm-add-actor":remakeActorModal,
   "rm-save":()=>rmSave(true),
   "rm-seek":el=>{const v=$("#rm-original");v.currentTime=Number(el.dataset.time);return v.play();},
-  "rm-shot":el=>{const s=remakeState();s.editing=$("#rm-edit-details")?.open;s.selected=Number(el.dataset.index);render();},
+  "rm-shot":el=>{const s=remakeState();s.editing=$("#rm-edit-details")?.open;s.selected=Number(el.dataset.index);rememberShot(s.work,s.selected);render();},
   "rm-render":async()=>{const s=remakeState(), w=s.work;const sound=$("#rm-sound").value, motion=Boolean($("#rm-motion")?.checked);await rmSave();if(s.work?.id===w.id && s===remakeState() && S.page==="remakes") await rmSubmit("render",{sound,motion});},
   "rm-pack":async()=>{const s=remakeState(),id=s.work.id;await rmSave();if(s!==remakeState() || S.page!=="remakes" || s.work?.id!==id)return;const a=document.createElement("a");a.href=remakeURL(id,"/prompt-pack");a.download="daolook-storyboard.zip";a.click();},
   "rm-sync":rmSync, "rm-variant":rmVariant,
@@ -307,4 +315,64 @@ document.addEventListener("input",e=>{
   if(!s.draft)s.draft=s.work.shots.map(shot=>({...shot}));
   s.draft[s.selected][fieldName]=fieldName==="seconds"?Number(e.target.value):e.target.value;
   if(fieldName==="seconds")$("#rm-runtime").textContent=s.draft.reduce((n,v)=>n+v.seconds,0)+" 秒 · 9:16 · "+s.draft.length+" 镜";
+});
+
+const markLabels={pending:"待看",approved:"已选",changes:"需改"};
+function remakeCharges(w) {
+  if(!w.costs?.length)return "";
+  const lines=w.costs.map(t=>{
+    const label=t.entries?.includes("REFUND")?"已退回":t.entries?.includes("SETTLE")?"已结算":t.entries?.includes("FREEZE")?"已冻结":"";
+    return `<p>${date(t.created_at)} · ${taskLabels[t.kind]} · ${states[t.state]||t.state} · ${t.cost} 积分 ${label} · ${esc(t.id.slice(-6))}</p>`;
+  });
+  return `<details class="wb-options"><summary>本作品任务与积分 · ${lines.length} 笔</summary>${lines.join("")}</details>`;
+}
+const shotKey=w=>"daolook-shot:"+workspaceKey()+":"+w.id;
+function rememberShot(w,i) {
+  try {localStorage.setItem(shotKey(w),JSON.stringify([w.revision,i]));} catch {}
+}
+function restoreShot(w) {
+  try {
+    const [rev,i]=JSON.parse(localStorage.getItem(shotKey(w))||"[]");
+    if (rev===w.revision && Number.isInteger(i) && w.shots?.[i])return i;
+  }catch {}
+  return Number(Object.keys(w.marks||{}).find(i=>w.marks[i]==="changes")||0);
+}
+function shotControls(w,i) {
+  return `<div class="entry-kinds" aria-label="标记当前镜头"><strong>第 ${i+1} 镜</strong>${Object.entries(markLabels).map(([key,label])=>{
+    const active=(w.marks?.[i]||"pending")===key;
+    return `<button class="chip ${active?"active":""}" data-action="rm-mark" data-mark="${key}" aria-pressed="${active}">${label}</button>`;
+  }).join("")}</div>`;
+}
+Object.assign(actions,{
+  "rm-mark":async el=>{
+    const s=remakeState(), w=s.work, shot=s.selected, status=el.dataset.mark;
+    if(s.draft) return toast("请先保存分镜，再标记当前版本");
+    if(s.marking)return;
+    s.marking=true;
+    try{
+      await post("/api/workbench",body({action:"mark",id:w.id,revision:w.revision,shot,status}));
+      if(s!==remakeState() || s.work!==w || S.page!=="remakes")return;
+      (w.marks||={})[shot]=status;
+      const item=desk().movies.find(m=>m.id===w.id);
+      if(item && item.revision===w.revision)item.marks=w.marks;
+      rememberShot(w,s.selected);
+      const time=$("#rm-final")?.currentTime;
+      render();
+      if(time!=null){$("#rm-final").currentTime=time;$("#rm-original").currentTime=w.shots[s.selected].start;}
+    }finally{s.marking=false;}
+  },
+  "rm-zoom":el=>{
+    const video=$("#rm-"+el.dataset.slot);
+    if(video.requestFullscreen)return video.requestFullscreen();
+    if(video.webkitEnterFullscreen)return video.webkitEnterFullscreen();
+    modal("单片预览",remakePlayer(remakeState().work,el.dataset.slot,"单片预览"));
+  },
+  "rm-watch":el=>{
+    const s=remakeState(),i=Number(el.dataset.index);
+    s.selected=i;rememberShot(s.work,i);
+    render();
+    $("#rm-final").currentTime=s.work.shots.slice(0,i).reduce((n,shot)=>n+shot.seconds,0);
+    $("#rm-original").currentTime=s.work.shots[i].start;
+    return rmSync($('[data-action="rm-sync"]'));
+  }
 });

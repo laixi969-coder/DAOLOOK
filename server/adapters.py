@@ -810,6 +810,13 @@ def _validate_output_fields(output, p):
     for key in ("hook", "audience", "value", "cta"):
         if key in output and not isinstance(output[key], str):
             raise ValueError("稿件文本字段无效：" + key)
+    if "brand_memory" in output and output["brand_memory"] is not None:
+        bm = output["brand_memory"]
+        if not isinstance(bm, dict) or any(
+            k not in ("claim", "visual_anchor", "shoot_mode", "gap") or not isinstance(v, str) or len(v) > 300
+            for k, v in bm.items()
+        ):
+            raise ValueError("稿件品牌记忆字段格式无效")
     if output.get("direction") not in DIRECTIONS[p]:
         raise ValueError(
             "每条稿件必须标明内容方向：" + " / ".join(DIRECTIONS[p])
@@ -925,22 +932,22 @@ def analyze(content, version):
                     for n in fields
                 ]
             },
-            version + "\n在原有栏目区分可见事实和推断。拆开吸引停留的理由与购买理由，互动量不能证明需求或成交。迁移卖点前指出还需什么自家证据。",
+            version + "\n在原有栏目区分可见事实和推断。拆开吸引停留的理由（情绪价值、小尴尬/行业潜规则、个体独白或反差、社交/知识/轻娱乐看点）与商业目的（拉新截流、建立信任或转化），指出可重复的视觉动作或文字主张。互动量不能证明需求或成交；迁移结构前指出还需什么自家证据，不迁移原作者专属事实。",
             "analyze",
             lambda r: validate_analysis(r, fields),
         )
         return result, model
     texts = [
         "围绕日常生活的小问题展开，面向希望改善生活但不想付出过高成本的人。",
-        "把抽象愿望变成具体、可立即尝试的小事，降低行动门槛。",
-        "场景 + 清晰收益 + 具体数量，让读者快速判断内容是否与自己有关。",
-        "温暖自然的生活场景，以大字号突出关键收益，信息层级保持简洁。",
-        "先表达读者熟悉的困境，再给出轻量解决路径，建立共鸣。",
-        "问题引入 → 分步骤建议 → 使用场景 → 总结与互动，阅读节奏清晰。",
-        "使用短句、日常词汇与具体动作，避免夸张承诺和空泛形容。",
+        "用当事人自言自语的口吻点出日常小尴尬，把抽象愿望变成可立即对照的小事，避免说教。",
+        "场景 + 清晰收益 + 具体数量，让读者 1 秒判断与自己有关。",
+        "自然生活场景近景，大字号突出一个具体疑问或对比画面，信息层级简洁。",
+        "先说出读者在具体消费时刻的犹豫，再给出轻量验证动作，建立共鸣。",
+        "处境引入 → 可收藏对比步骤 → 适用边界 → 总结与互动，阅读节奏清晰。",
+        "使用短句、大白话与具体动作，去说教、避熟词，不写空泛形容。",
         "用“你最想先尝试哪一件？”引导读者分享自己的经验。",
-        "示例数据表现为互动相对粉丝量较高；机制假设需真实样本验证。",
-        "迁移具体场景与低门槛步骤，替换为自己的素材；不要复制原作者经历。",
+        "示例数据表现为互动相对粉丝量较高；商业目的偏拉新与建立信任，传播靠低门槛对照动作（机制假设需真实样本验证，原作者事实不可迁移）。",
+        "迁移具体场景、可重复拍出的动作结构与低门槛步骤，替换为自家可核对证据；不要复制原作者经历。",
     ]
     if p == "douyin":
         texts[2:7] = [
@@ -961,20 +968,22 @@ def creation_instruction(p):
         f"每条先写 direction（只能是「{a}」或「{b}」）、role（这篇的岗位）和 angle（切角），再写表达。",
         f"资料够用时，同一批「{a}」和「{b}」都要出现；资料只够一个方向时，整批可以同方向，但每条切角不同，并在 missing 里写明另一个方向缺哪项事实。",
         "同一方向下必须是不同切角，不能只替换少量词语；参考的机制可以复用，但不能整批停在对参考句子的仿写。",
-        "好生产、好复制，按资料语气写，用现有道具拍。每条选不同的理由，如想要的体验、沿用旧办法、投入与回报、使用门槛、取舍边界、现场验证。理由写进 angle，正文各用不同的动作或判断兑现，不能只换开头和结尾。",
+        "提炼本批共用品牌记忆 brand_memory（内部字段，不混入正文）：从所选 assets、requirements、question_observations 提炼 1 条可持续表达的主张 claim 和 1 个手机能反复拍到的共用视觉记忆动作/物件 visual_anchor，并在 shoot_mode 说明无出镜或商品实拍可执行拍法。若资料没有品牌专属依据，把 claim 和 visual_anchor 留空并在 gap 与 missing 写明缺口，严禁编造独有服务、学员/顾客反馈、剩余名额或已发生动作。",
+        "好生产、好复制，按资料语气写，用现有道具拍。围绕同一主张与识别动作，每条变换不同的消费时刻、人物处境、顾虑、证据和下一步（如想要的体验、沿用旧办法、投入与回报、使用门槛、取舍边界、现场验证、打破行业潜规则的二元反差、当事人口吻的个体独白、借势日常误区）。理由写进 angle，正文各用不同的动作或判断兑现，不能只换开头和结尾。",
         "适合比较的稿件：" + CHOICE,
-        "analysis 是这条参考的拆解结果：先读其中的爆点判断与可迁移规则，再决定每条复用哪条机制。",
-        "previous_outputs 是这条参考已经生成过的稿件：新的一批不得重复其中任何「方向+切角」组合，也不要沿用相同标题句式。",
-        "标题和首句的钩子要素选真实问题、人群、数字或可见反差。每批至少两条用创意算子拉开（对照、具体化、身份错位）。去 Logo 测试：换一家也成立的自夸删掉，保留可验证的差别。拒绝套话。",
+        "analysis 是这条参考的拆解结果：先读其中的爆点判断与可迁移规则，再决定每条复用哪条机制，不迁移原作者事实。",
+        "previous_outputs 是这条参考已经生成过的稿件：新的一批不得重复其中任何「方向+切角」组合，也不要沿用相同标题或开头句式；若其中已有当前资料仍支持的 brand_memory，可跨批沿用同一个识别动作或主张以持续建立品牌记忆。",
+        "标题和首句的钩子要素选真实问题、人群、数字或可见反差。每批至少两条用创意算子拉开（对照、具体化、身份错位、借势误区）。去 Logo 测试：换一家也成立的自夸删掉，保留可验证的差别。去爹味说教，避开熟词套话，不靠羞辱、造假、卖惨或制造争议博流量。",
         COVER,
     ]
     if p == "xhs":
         rules += [
             "钓鱼帖只写用户自己账号能发的提问式笔记，不指示另开账号假装路人回答。",
-            "comment_layout 用本账号口吻。气氛问真实偏好，知识补一条可核实的细节，置顶接住正文剩下的疑问并沿用同一个下一步。不伪装用户、不虚构体验或互评。",
+            "首图、标题与正文分工：cover_text 抛出一个当事人处境或对比冲突，正文给出可收藏、可转述的判断步骤或对比标尺，image_suggestions 落到手机可拍画面与共用识别动作（含无出镜/桌面实拍方案）。",
+            "comment_layout 用本账号口吻。气氛问真实偏好，知识补一条可核实的细节，置顶接住正文剩下的疑问并沿用同一个下一步。不伪装用户、不冒充学员、不虚构体验或互评。",
         ]
     else:
-        rules.append("前三秒把封面问题拍出来，给一个能拍的动作配一句口语。首镜和口播接着展示判断依据，不重复报标题。")
+        rules.append("前三秒把封面问题与共用识别动作直接拍出来，给一个手机可拍动作配一句 ≤15 字口语（无寒暄、关声音也能懂）。首镜和口播接着展示判断依据，不重复报标题；分镜与拍摄清单给出单人/无出镜桌面实拍可执行方案，结尾用反问或具体行动收束。")
     return "\n".join(rules)
 
 
@@ -984,6 +993,12 @@ def creation_example(p):
         "value": "读者能得到的具体收获",
         "cta": "正文结尾的一句行动引导",
         "evidence": [{"asset_id": "所选文字资料的 id，临时资料为 temporary", "quote": "资料中的原文短句"}],
+        "brand_memory": {
+            "claim": "本批可持续表达的品牌主张（资料无品牌专属依据时留空）",
+            "visual_anchor": "手机能反复拍到的共用识别动作、物件或对比画面（无依据时留空）",
+            "shoot_mode": "无出镜桌面实拍 / 商品特写 / 真人出镜等可执行拍法",
+            "gap": "无品牌专属依据时写明缺口，有依据时留空",
+        },
         "direction": " / ".join(DIRECTIONS[p]),
         "role": "这篇在账号里承担的岗位，一句话",
         "angle": "切角；同一方向下各条不同",
@@ -1015,10 +1030,14 @@ def creation_example(p):
 def demo_outputs(p, topic, batch, assets=(), goal="reach"):
     # Use only a short, complete customer-facing fact. Never dump a document into a public draft.
     from .claim_checks import LABELS, UNCONFIRMED, check_claims
+    from .content_quality import extract_brand_anchor
     excerpt = ""
+    excerpt_id = "temporary"
     extra = ""
+    extra_id = "temporary"
     detail = "使用条件"
     route = ""
+    anchor = extract_brand_anchor(assets, topic)
     temporary = next((a.get("content","").strip() for a in assets if a.get("id")=="temporary"),"")
     if (4 <= len(temporary) <= 160 and not re.search(r"内部|保密|禁用|成本|不得|不要|不可|密码|电话|@|https?://|\d{7}|用户补充回答",temporary)):
         checks, _ = check_claims(temporary,assets)
@@ -1038,6 +1057,14 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
             supplies = re.search(r"(?:^|。)((?:店里|现场|课程|店内|场馆)提供(?:器具|画具|工具|器材|材料|设备)(?:和(?:咖啡豆|原料|材料|颜料|画纸))?)。", temporary)
             if supplies:
                 extra = supplies[1]
+    if not excerpt and anchor["quote"]:
+        excerpt = anchor["quote"]
+        excerpt_id = anchor["asset_id"]
+        if len(anchor["extra_quotes"]) > 1:
+            extra_id, extra = anchor["extra_quotes"][1]
+    elif excerpt and not extra and anchor["quote"] and anchor["quote"] != excerpt:
+        extra_id, extra = anchor["asset_id"], anchor["quote"]
+    has_before_after = bool(anchor["claim"] and re.search(r"加奶前后|前后.{0,6}(?:试喝|试饮|试吃|对比|对照)|分别试喝", anchor["claim"]))
     goal_cta = {
         "reach": f"把两款的{detail}并排写下，看看哪一款更合适。" if detail in ("规格", "容量", "价格")
                  else "把这条留着，做决定时对照自己的情况。",
@@ -1073,9 +1100,114 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
              "按下计时器再开始准备", "把写着每一步的便签按顺序排开"]
     prompts = ["上次用起来哪里最不顺手？", "你最愿意为哪一项多花钱？", "你想核对哪项额外费用？", "你是给自己用还是送人？",
                "哪一点你想亲自试试？", "你打算多久用一次？", "哪一步最占你的时间？", "你想先省掉哪一步？"]
+    audiences = ["正在了解这个主题的人"] * len(specs)
     if detail == "名额" and "每人" in excerpt and re.search(r"活动|体验|工作坊|课", excerpt):
         from .creation_retry import event_angles
         angles, shots, prompts = event_angles(name, extra)
+    elif has_before_after:
+        audiences = [
+            "平时只点拿铁、担心听不懂黑咖术语的新手",
+            "试过在家自冲却总分不清风味差别的日常喝咖人",
+            "担心体验课只讲抽象名词、怕踩坑的观望者",
+            "第一次报咖啡课、担心跟不上现场节奏的新人",
+            "想拉口味不同的同伴一起体验的人",
+            "犹豫先买家用器具还是先试风味的咖啡爱好者",
+            "已经有固定口粮、正在判断值不值得专程来的人",
+            "想记住一条实用点单与选豆标尺的上班族",
+        ]
+        if batch == 1:
+            specs = [
+                ("测评", "拿铁新手的味觉顾虑"),
+                ("钓鱼帖", "在家自冲vs同一杯前后试"),
+                ("测评", "打破纯背词的行业惯例"),
+                ("钓鱼帖", "零基础怕跟不上节奏"),
+                ("测评", "双人口味相反的同伴场景"),
+                ("钓鱼帖", "先买器具还是先试风味"),
+                ("测评", "何时不用专程报课的边界"),
+                ("钓鱼帖", "带走可复用点单标尺"),
+            ]
+            angles = [
+                (f"平时只喝拿铁，{name}能听懂吗", "喝不懂黑咖怎么办？", "先尝未加奶的一口，再尝同一杯加奶后的变化。不用背专业词，凭舌头就能分辨甜感与苦度的差别。"),
+                (f"{name}，为什么不在家自己试", "一杯分两次喝有差吗？", "在家冲容易把两杯冲成不同浓度，同一杯先后对比才看得出奶到底改变了哪一段风味。"),
+                (f"选{name}，别只看听起来多专业", "光听课还是亲口对比？", "只听风味词容易记混，能亲口对比加奶前后的同一杯，才算把标准带回家。"),
+                (f"第一次报{name}，怕踩坑先看这步", "怕跟不上节奏？", "把你最常点的那款口味带进心里当参照，先喝原液再加奶对照，哪怕零基础也能判断自己喜不喜欢。"),
+                (f"{name}，自己去还是约朋友", "口味不同也能一起？", "一个人喝爱偏酸、另一个爱加奶，刚好用同一杯前后试喝比出各自偏好的区间。"),
+                (f"想买器具前，先看{name}怎么试", "该先买豆还是先尝？", "还没分清自己喜欢加奶前还是加奶后的味道，先别急着囤一整套设备，试完口味再添置。"),
+                (f"{name}，这趟值得专程去吗", "什么时候不用专门报？", "如果你早就明确只喝固定口粮、不想换风味，日常照旧买就行；想搞清为什么同一款豆加奶差别这么大，再安排这一趟。"),
+                (f"{name}，带走哪一条判断最实用", "点单老踩雷怎么破？", "记下加奶前不酸不苦、加奶后仍保留香味的那一档，以后点单或选豆按这条标尺对照就够。"),
+            ]
+            shots = [
+                "手机固定机位桌面俯拍：同一杯咖啡先舀一勺试喝，再缓缓倒入牛奶后二次试喝对比（无出镜手部特写）",
+                "桌面近景一镜到底：左侧空奶缸与右侧原杯并排，先标出加奶前风味卡，再倒奶对比（无需出镜）",
+                "手部特写：把印着复杂风味词的卡片翻扣，换成「加奶前 / 加奶后」两张空白对照卡",
+                "桌面实拍：手机支在杯旁，依次拍黑咖液面与倒奶融合瞬间的色泽变化（无出镜）",
+                "双人手部同框：两只勺子先后在同一杯加奶前后试喝，桌面放两张口味记录便签",
+                "桌面平拍：将购物清单折起，镜头切到同一杯咖啡加奶前后的近景对比动作",
+                "日历与咖啡杯同框近景：先拍原液试喝，再拍倒奶动作，字幕标出适合与不适合的人群边界",
+                "手部特写：在便签分两栏写下「加奶前感受 / 加奶后感受」，旁放刚倒完奶的同一只杯子",
+            ]
+            prompts = [
+                "你平时是习惯喝黑咖，还是更常点加奶款？",
+                "你在家试过同一杯先喝原液再加奶吗？",
+                "你最怕体验课里听不懂哪一块？",
+                "你平时点单最常踩雷的是太酸还是太苦？",
+                "你打算自己来试，还是拉上口味相反的朋友？",
+                "你是准备先搞清口味，还是已经在挑家用器具？",
+                "你现在买豆或点单，最拿不准哪一步？",
+                "如果只能记一条选豆标准，你最想先弄清什么？",
+            ]
+        else:
+            suffix = "" if batch == 2 else f"·第{batch}批"
+            specs = [
+                ("测评", f"上班族抽空试喝值不值{suffix}"),
+                ("钓鱼帖", f"拿铁没咖啡味的真因对比{suffix}"),
+                ("测评", f"送礼选体验还是选豆子{suffix}"),
+                ("钓鱼帖", f"老喝家加奶瞬间的变化观察{suffix}"),
+                ("测评", f"报名前先核对三项条件{suffix}"),
+                ("钓鱼帖", f"防推销看现场可验证动作{suffix}"),
+                ("测评", f"外卖点单备注的避坑对照{suffix}"),
+                ("钓鱼帖", f"明确劝退不适合报的人群{suffix}"),
+            ]
+            audiences = [
+                "工作忙、想一次试清自己口味的上班族",
+                "总觉得拿铁喝不出豆香的日常奶咖消费者",
+                "想送爱喝咖啡朋友一份体面礼物的送礼人",
+                "喝过几年咖啡、想细看奶咖融合的进阶喝家",
+                "准备报名、想提前核对条件与预算的谨慎买家",
+                "担心体验课只做推销的防踩坑读者",
+                "平时主要靠外卖点咖啡、常纠结备注的通勤族",
+                "正在评估自己是不是目标人群的理性观众",
+            ]
+            angles = [
+                (f"{name}｜上班族抽空去值不值得", "这一趟能带走什么？", "把路程和时间算进去，能用同一杯加奶前后试出自己长期爱喝的口味档，比盲买几包豆省心。"),
+                (f"总觉得拿铁没咖啡味？看{name}这步", "是奶太多还是豆不对？", "先喝一口加奶前的原液确认底味，再加奶对照，一眼分清是豆子偏淡还是奶把香气盖住了。"),
+                (f"{name}，送给爱喝咖啡的朋友合适吗", "送体验还是送礼盒？", "送礼盒容易猜错口味，一起用同一杯加奶前后对比，收礼人能当场试出自己真正喜欢的方向。"),
+                (f"喝了几年咖啡，还需要{name}吗", "老喝家能看出什么差？", "换一种思路：不背产地名词，专盯同一杯在加奶瞬间风味是怎么变圆润或变淡的。"),
+                (f"{name}，报名前先核对这三项", "条件和现场配齐吗？", "先把具体费用、现场提供什么器具和能否按同一杯加奶前后试喝核对清楚，再决定要不要约。"),
+                (f"怕被推销？看{name}到底在练什么", "只看动作不听大饼", "看清现场有没有明确可验证的动作：同一杯加奶前后都能亲自尝到，就不靠空口形容判断。"),
+                (f"平时只点外卖，{name}能帮上忙吗", "外卖点单怎么避坑？", "尝过同一杯原液和加奶后的差别，以后看外卖备注选浅烘还是深烘、少奶还是标准奶心里有底。"),
+                (f"{name}，这几种情况先别急着报", "哪些人其实不用来？", "只想拍打卡照或已经有固定手冲方案的人可以略过；想靠一次直观对比搞懂奶咖关系的再来更值。"),
+            ]
+            shots = [
+                "手机固定机位桌面近景：杯旁放时间记录卡，先拍原液试喝再拍缓慢倒奶对比（无出镜）",
+                "手部特写：同一杯咖啡加奶前拍清澈液面，倒入牛奶后停留 2 秒展示分层与融合变化",
+                "桌面实拍：拆开礼盒与同一杯加奶前后对比画面左右切镜，无需真人出镜",
+                "桌面近景：把产地标签挪到一旁，镜头只锁定同一杯加奶前后两次舀勺试喝动作",
+                "便签核对表与咖啡杯同框：依次勾选费用、器具与加奶前后试喝三栏（手机俯拍）",
+                "固定机位手部特写：完整拍下倒出原液试喝→加奶→二次试喝的无剪辑真实过程",
+                "手机屏显外卖点单页挪开，切到同一杯咖啡加奶前后对比的桌面近景实拍",
+                "手部特写：在白纸写「适合来 / 可先不来」两栏，旁配同一杯加奶前后对比镜头",
+            ]
+            prompts = [
+                "专门抽空学咖啡，你最想先解决哪个痛点？",
+                "你平时喝拿铁，更在意奶香还是咖啡味够不够？",
+                "如果是送朋友，你会更倾向体验还是直接送豆？",
+                "你平时喝黑咖和奶咖的比例大概是多少？",
+                "报名这类体验课前，你最想先核对哪一项条件？",
+                "你更看重现场自己动手，还是先看示范？",
+                "你点外卖咖啡最常纠结备注怎么选？",
+                "对照这两栏，你觉得自己现在更偏向哪一边？",
+            ]
     elif detail == "容量" and "杯" in topic:
         shots[0], shots[5] = "把常用杯里的水倒进量杯", "在水杯旁记下接水的时间"
         prompts[0], prompts[5] = "你一次想装多少水？", "你一天通常接几次水？"
@@ -1088,25 +1220,39 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
         mark = "名字" if "名字" in excerpt else "日子"
         shots[0], prompts[0] = "把写好刻字内容的纸条贴在杯身上试位置", "你准备什么时候送出这份礼物？"
         angles[0] = (f"{name}，把心意留在手边", "杯上刻什么好？", f"把有纪念意义的{mark}刻在杯上。赶着送礼，来不及预订就选不刻字的现成礼物。")
+    brand_memory = (
+        {"claim": anchor["claim"], "visual_anchor": anchor["visual_anchor"], "shoot_mode": anchor["shoot_mode"]}
+        if anchor["claim"]
+        else {"shoot_mode": anchor["shoot_mode"], "gap": anchor["gap"]}
+    )
     outputs = []
     for i, (kind, angle) in enumerate(specs):
         direction = DIRECTIONS[p][0 if kind == "测评" else 1]
         title, cover, takeaway = angles[i]
-        if batch > 1:
+        if (batch > 1 and not has_before_after) or batch > 2:
             title += f"·{batch}"
-        quotes = [q for q in (excerpt, extra if i >= 6 else "") if q]
-        fact = "".join(q + "。" for q in quotes if not (goal == "sales" and route == q))
+        quote_pairs = []
+        if excerpt:
+            quote_pairs.append((excerpt_id, excerpt))
+        if extra and (i >= 6 or has_before_after) and extra != excerpt:
+            quote_pairs.append((extra_id, extra))
+        fact = "".join(q + "。" for _, q in quote_pairs if not (goal == "sales" and route == q))
         cta = goal_cta or prompts[i]
         action = takeaway.split("。")[0]
         body = "\n\n".join((f"【演示稿】{cover}", fact + takeaway, cta))
-        if batch > 1:
+        if (batch > 1 and not has_before_after) or batch > 2:
             body += f"\n\n（演示版本 {batch}）"
+        missing = ["演示模板，请在发布前逐项核实业务信息。"]
+        if anchor["gap"]:
+            missing.append(anchor["gap"])
+        shared_shot = anchor["visual_anchor"] if anchor["visual_anchor"] and anchor["visual_anchor"] not in shots[i] else ""
         outputs.append(
             {
-                "audience": "正在了解这个主题的人",
+                "audience": audiences[i],
                 "value": takeaway,
                 "cta": cta,
-                "evidence": [{"asset_id":"temporary","quote":q} for q in quotes],
+                "evidence": [{"asset_id": aid, "quote": q} for aid, q in quote_pairs],
+                "brand_memory": dict(brand_memory),
                 "title": title,
                 "titles": [title, cover, action],
                 "direction": direction,
@@ -1116,9 +1262,9 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
                 "body": body,
                 "tags": ["生活方式", "创作灵感", "日常记录"],
                 "image_suggestions": [
-                    "真实日常场景全景",
                     shots[i],
-                    "步骤清单图",
+                    *( [f"共用识别画面：{shared_shot}"] if shared_shot else ["无出镜桌面/实物实拍特写（手机固定机位）"] ),
+                    "可收藏判断步骤清单图",
                 ],
                 "hook": f"台词：{cover}画面：{shots[i]}。"
                 if p == "douyin"
@@ -1131,10 +1277,13 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
                 ]
                 if p == "douyin"
                 else [],
-                "shooting_list": ["手机、固定机位、自然光", "真实使用场景和道具"]
+                "shooting_list": [
+                    "手机固定机位、桌面自然光（无需真人出镜，可纯手部与实物实拍）",
+                    shared_shot or "真实使用场景与手边现有道具",
+                ]
                 if p == "douyin"
                 else [],
-                "missing": ["演示模板，请在发布前逐项核实业务信息。"],
+                "missing": missing,
                 "demo": True,
                 "batch": batch,
             }
@@ -1186,7 +1335,7 @@ def validate_topic_creation(result, p, previous, assets, observations):
     sources = index_sources(assets)
     arguments = set()
     for output in result["outputs"]:
-        clean = generated_text_filter(output, sources, [])
+        clean = generated_text_filter(output, sources, [], assets=assets)
         key = argument_key(clean(output["body"]), clean(output["cta"]))
         if len(key) >= 12 and key in arguments:
             raise BatchError("稿件正文理由重复，换一个真实场景、替代做法或判断依据")
@@ -1474,6 +1623,10 @@ def _rewrite_setup(output, p):
             "pinned": (layout.get("pinned") or {}).get("text", ""),
         }
     context = {key: output[key] for key in ("goal", "audience", "value", "direction", "role", "angle") if key in output}
+    if isinstance(output.get("brand_memory"), dict) and output["brand_memory"]:
+        bm = {k: v for k, v in output["brand_memory"].items() if k in ("claim", "visual_anchor", "shoot_mode") and isinstance(v, str) and v.strip()}
+        if bm:
+            context["brand_memory"] = bm
     if output.get("topic_plan") and not (output.get("topic_basis") or {}).get("review_required"):
         context["problem"] = questions.model_text(output["topic_plan"].get("problem", "")[:300])
         context["basis"] = (output.get("topic_basis") or {}).get("status", "hypothesis")
@@ -1551,7 +1704,7 @@ def rewrite(output, instruction, version, p, demo=False, assets=()):
         return editing.edited_data({**output, "demo": True}, changes, p, assets), "demo"
 
     from .claim_checks import index_sources
-    clean = generated_text_filter(output, index_sources(assets), [])
+    clean = generated_text_filter(output, index_sources(assets), [], assets=assets)
     model_draft = {k:v for k,v in draft.items() if k in fields or k in ("title", "body", "cta", "cover_text")}
     for key in ("title", "body", "cta", "cover_text"):
         if key in model_draft:
@@ -1586,10 +1739,13 @@ def rewrite(output, instruction, version, p, demo=False, assets=()):
 
     # The original built-ins demand a full draft and XX placeholders. Resolve
     # those conflicts at request time without publishing over an admin version.
-    from .skills import XHS_REWRITE_V1, DOUYIN_REWRITE_V1
+    from .skills import XHS_REWRITE_V1, DOUYIN_REWRITE_V1, XHS_REWRITE_V2, DOUYIN_REWRITE_V2
+    builtin_xhs = (XHS_REWRITE_V1, XHS_REWRITE_V2)
+    builtin_douyin = (DOUYIN_REWRITE_V1, DOUYIN_REWRITE_V2)
+    builtin_rewrites = (*builtin_xhs, *builtin_douyin)
     # Keep specific editorial requests on the open rewrite path. Selection is only for
     # general requests for a decision aid, with both alternatives grounded in the draft.
-    if (target and version in (XHS_REWRITE_V1, DOUYIN_REWRITE_V1)
+    if (target and version in builtin_rewrites
             and (not instruction[target.end():].strip(" ，。,！!")
                  or re.search("最在意|最关心|点击理由|何时不用|适合谁|怎么选|顾虑|购买理由", instruction))
             and not re.search("保留|必须|删|语气|风格|字以|不提|不要|加入|改成|改为|押韵|幽默|英文|双语|突出价格|[0-9]", instruction)):
@@ -1606,13 +1762,13 @@ def rewrite(output, instruction, version, p, demo=False, assets=()):
         choices = []
     # Comparing sizes or formats needs the full choice context, even for a short cover.
     variants = re.search("试饮|试吃|小样|正装|(?:基础|升级)版", draft.get("body", ""))
-    concise = version in (XHS_REWRITE_V1, DOUYIN_REWRITE_V1) and fields == {"cover_text"} and not variants
+    concise = version in builtin_rewrites and fields == {"cover_text"} and not variants
     if concise:
         version = "你是小红书主笔。" if p == "xhs" else "你是抖音编导。"
-    elif version == XHS_REWRITE_V1:
-        version = "你是小红书主笔。保留方向、角色、切角及气氛、知识、置顶评论的职能，不伪装路人。"
-    elif version == DOUYIN_REWRITE_V1:
-        version = "你是抖音编导。保留方向、角色、切角、钩子、分镜和拍摄清单，口语短句，保证可拍。"
+    elif version in builtin_xhs:
+        version = "你是小红书主笔。保留方向、角色、切角、既有品牌记忆点及气氛、知识、置顶评论的职能，去说教避熟词，不冒充学员或路人。"
+    elif version in builtin_douyin:
+        version = "你是抖音编导。保留方向、角色、切角、既有品牌记忆点、钩子、分镜和拍摄清单，口语短句，保证单人或无出镜可拍。"
     if fields == {"body"}:
         version += "\n只写正文。先回答顾客的问题，再给一个顾客能自己做的动作。疑问中的日期、交期和期望均未确认。删去自夸、套话和催促。不能替商家承诺服务。"
     if "body" in fields and re.search(r"选|比较|取舍|替代|差异|卖点|买|对比|值得|理由|竞品", instruction):
@@ -1674,7 +1830,7 @@ def redteam_rewrite(output, instruction, version, p, demo=False, assets=()):
     from .claim_checks import index_sources
     from .content_quality import CHOICE, COVER, generated_text_filter
     fields, draft, context, properties = _rewrite_setup(output, p)
-    clean = generated_text_filter(output, index_sources(assets), [])
+    clean = generated_text_filter(output, index_sources(assets), [], assets=assets)
     rewritten = None
 
     def merge(result):

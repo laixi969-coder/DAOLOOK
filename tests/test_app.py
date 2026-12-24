@@ -523,6 +523,23 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.c.req(path.replace('media/original','media/upload'))[0],404)
         self.assertEqual(self.c.req('/api/remakes/upload?project_id='+self.p,'POST',{})[0],415)
 
+        reviewer=other.req("/api/bootstrap")[1]["user"]["id"]
+        self.assertEqual(self.post("/api/workbench",dict(action="member",id=reviewer,name="同事"))[0],200)
+        submit=dict(action="assign",kind="movie",id=ident,revision=0,reviewer=reviewer)
+        self.assertEqual(self.post("/api/workbench",submit)[0],409)
+        with sqlite3.connect(self.db) as connection:
+            connection.execute("UPDATE video_remakes SET stage='complete',revision=1 WHERE id=?",(ident,))
+            connection.execute("INSERT INTO remake_media VALUES (?,'final',?)",(ident,b"finished-media"))
+        self.assertEqual(self.post("/api/workbench",dict(submit,revision=1))[0],200)
+        review=other.req("/api/reviews")[1][0]["id"]
+        url="/api/reviews/"+review+"/video"
+        with other.http.open(urllib.request.Request(self.base+url,headers={"Range":"bytes=0-7"})) as response:
+            self.assertEqual(response.status,206)
+            self.assertEqual(response.read(),b"finished")
+        self.assertEqual(other.req(path)[0],404)
+        self.assertEqual(self.post("/api/workbench",dict(action="revoke",id=review))[0],200)
+        self.assertEqual(other.req(url)[0],404)
+
     def test_model_provider_routes_and_key_masking(self):
         status, result = self.admin.req(
             "/api/admin/provider",

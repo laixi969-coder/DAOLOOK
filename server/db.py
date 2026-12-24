@@ -145,11 +145,15 @@ def init():
         CREATE INDEX IF NOT EXISTS idx_image_output_time ON generated_images(created_at) WHERE task_id IS NOT NULL;
         CREATE INDEX IF NOT EXISTS idx_tasks_active ON tasks(state,user_id);
         CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id,created_at);
+        CREATE INDEX IF NOT EXISTS idx_remake_charges ON tasks(project_id,kind) WHERE kind IN ('remake_analyze','remake_board','remake_render');
+        CREATE INDEX IF NOT EXISTS idx_ledger_task ON credit_ledger(task_id);
         CREATE INDEX IF NOT EXISTS idx_creation_project ON creation_outputs(project_id,deleted_at);
         CREATE INDEX IF NOT EXISTS idx_creation_project_created ON creation_outputs(project_id,deleted_at,created_at,id);
         """)
-        from . import finance
+        from . import finance, workbench, experience
         finance.initialize(c)
+        workbench.initialize(c)
+        experience.initialize(c)
         if "mfa_verified" not in {row[1] for row in c.execute("PRAGMA table_info(sessions)")}:
             c.execute("ALTER TABLE sessions ADD COLUMN mfa_verified INTEGER NOT NULL DEFAULT 0")
         if "mfa_fingerprint" not in {row[1] for row in c.execute("PRAGMA table_info(sessions)")}:

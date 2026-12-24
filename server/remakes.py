@@ -128,6 +128,8 @@ def variant(user, project, ident, args):
         data.update(variant_root=root, variant_of=ident, variant_title=base, variant_number=version)
         c.execute('INSERT INTO video_remakes VALUES (?,?,?,?,?,?,?,?,?)',
                   (variant_id,project,base[:125]+f' · 版本 {version}',row['mode'],'board',0,dumps(data),None,now()))
+        c.execute("INSERT INTO shot_marks SELECT ?,0,shot,status FROM shot_marks WHERE work=? AND revision=? AND status='changes'",
+                  (variant_id, ident, row['revision']))
         c.execute("INSERT INTO remake_media SELECT ?,slot,bytes FROM remake_media WHERE remake_id=? AND "
                   "(slot IN ('original','garment') OR slot GLOB 'frame-[0-5]' OR slot GLOB 'board-[0-5]' "
                   "OR slot GLOB 'motion-[0-5]' OR slot GLOB 'plate-[0-5]')", (variant_id, ident))
@@ -151,7 +153,14 @@ def detail(project, ident):
         c.execute('BEGIN')
         row = row_for(c, project, ident)
         data = json.loads(row['data'])
-        return {'id': ident, 'title': row['title'], 'mode': row['mode'], 'stage': row['stage'],
+        from .workbench import marks
+        costs = [dict(r) for r in c.execute("""
+            SELECT t.id,t.kind,t.state,t.created_at,t.cost,group_concat(l.kind) AS entries
+            FROM tasks t LEFT JOIN credit_ledger l ON l.task_id=t.id
+            WHERE t.project_id=? AND t.kind IN ('remake_analyze','remake_board','remake_render')
+            AND json_extract(t.payload,'$.remake_id')=? GROUP BY t.id ORDER BY t.created_at DESC LIMIT 100
+        """, (project, ident))]
+        return {'costs': costs, 'marks': marks(c,row), 'id': ident, 'title': row['title'], 'mode': row['mode'], 'stage': row['stage'],
                 'revision': row['revision'], 'task': last_task(c, row), **data}
 
 
@@ -303,6 +312,7 @@ def update_board(project, ident, args):
         changes = args.get('shots')
         if not isinstance(changes, list) or len(changes) != len(data['shots']):
             raise ValueError('镜头数量已变化，请刷新后重试')
+        old = [dict(shot) for shot in data['shots']]
         for shot, change in zip(data['shots'], changes):
             if not isinstance(change, dict):
                 raise ValueError('无效的分镜')
@@ -316,6 +326,10 @@ def update_board(project, ident, args):
                 raise ValueError('每镜成片时长须为 4–15 秒')
             shot['seconds'] = seconds
         c.execute('UPDATE video_remakes SET data=?,revision=revision+1,updated_at=? WHERE id=?', (dumps(data), now(), ident))
+        for i, shot in enumerate(data["shots"]):
+            if shot == old[i]:
+                c.execute("UPDATE shot_marks SET revision=revision+1 WHERE work=? AND shot=? AND revision=?",
+                          (ident,i,row["revision"]))
         owner = c.execute('SELECT user_id FROM projects WHERE id=?', (project,)).fetchone()[0]
         resource_limits.check_storage(c, owner)
 
@@ -570,6 +584,8 @@ def run(task, payload):
                                                                         ident, task['id'], payload['revision']))
         if not updated.rowcount:
             raise ValueError('作品版本已变化，生成结果未覆盖当前版本')
+        if kind == 'remake_render':
+            c.execute("UPDATE shot_marks SET revision=revision+1 WHERE work=? AND revision=?", (ident,payload["revision"]))
         if kind == 'remake_board':
             c.execute("DELETE FROM remake_media WHERE remake_id=? AND (slot GLOB 'prep-*' OR slot GLOB 'plate-*' "
                       "OR slot GLOB 'input-garment-*' OR slot='garment')", (ident,))

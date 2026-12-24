@@ -10,7 +10,7 @@ from .ranking import score
 from .skills import SKILL_NAMES
 from . import audit, secret_store, spending, resource_limits, workspace, access, intake, account_deletion, mfa
 from .config import load_env, database_path
-from . import remakes, model_platforms, admin_overview, finance
+from . import workbench, experience, remakes, model_platforms, admin_overview, finance
 from .defaults import ENDPOINTS, REMAKE_PRICES, REMAKE_ROUTES
 from .frontend import static_file
 from .http_security import BoundedHTTPServer, RateLimiter, StaticCache, Rejected, client_ip, validate_request
@@ -326,6 +326,8 @@ class Handler(BaseHTTPRequestHandler):
                 ".css": "text/css; charset=utf-8",
                 ".svg": "image/svg+xml",
                 ".webp": "image/webp",
+                ".mp4": "video/mp4",
+                ".jpg": "image/jpeg",
             }
             body, etag = STATIC_CACHE.read(target)
             tags = [tag.strip().removeprefix("W/") for tag in self.headers.get("If-None-Match", "").split(",")]
@@ -497,6 +499,17 @@ class Handler(BaseHTTPRequestHandler):
                     "Set-Cookie": "daolook_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"
                 },
             )
+        if path == "/api/experience" and method == "POST":
+            if setting("mode") == "live" and self.headers.get("DNT") != "1" and self.headers.get("Sec-GPC") != "1":
+                RATE.check(("experience", self.remote_ip), 120)
+                try:
+                    user = self.user()["id"]
+                except Error as exc:
+                    if exc.status != 401:
+                        raise
+                    user = None
+                experience.record(user, data)
+            return self.send({"ok":True})
         if path == "/api/public":
             return self.send(
                 {
@@ -601,7 +614,9 @@ class Handler(BaseHTTPRequestHandler):
                 rows = [
                     dict(r)
                     for r in c.execute(
-                        "SELECT * FROM credit_ledger WHERE user_id=? AND (created_at,id)<(?,?) ORDER BY created_at DESC,id DESC LIMIT 200",
+                        "SELECT l.*,t.kind task_kind,t.project_id,t.state task_state FROM credit_ledger l "
+                        "LEFT JOIN tasks t ON t.id=l.task_id AND t.user_id=l.user_id "
+                        "WHERE l.user_id=? AND (l.created_at,l.id)<(?,?) ORDER BY l.created_at DESC,l.id DESC LIMIT 200",
                         (u["id"],q.get("before",["9999"])[0],q.get("before_id",["~"])[0]),
                     )
                 ]
@@ -619,8 +634,41 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 ]
             return self.send(rows)
+        if path == "/api/reviews" and method == "GET":
+            return self.send(workbench.inbox(u["id"]))
+        review = re.fullmatch(r"/api/reviews/([a-f0-9]{32})(/video)?", path)
+        if review:
+            if review[2] and method == 'GET':
+                return self.remake_media(None, None, 'final', False, review=(u['id'],review[1]))
+            if not review[2] and method in ('GET','POST'):
+                return self.send(workbench.inbox(u["id"], review[1], data if method == "POST" else None))
+            raise Error("不支持的审阅操作",405)
         project_id = data.get("project_id") or q.get("project_id", [""])[0]
         self.project(project_id, u)
+        if path == "/api/workbench" and method == "POST":
+            return self.send(workbench.change(project_id, u["id"], data))
+        batch = re.fullmatch(r"/api/batches/([a-f0-9]{32})", path)
+        if batch and method == "GET":
+            with db() as c:
+                c.execute("BEGIN")
+                selected = editing.creation(c, batch[1], project_id)
+                rows = c.execute("""SELECT * FROM creation_outputs WHERE project_id=? AND deleted_at IS NULL
+                                    AND coalesce(task_id,id)=? ORDER BY created_at DESC,id DESC LIMIT 50""",
+                                 (project_id,selected["task_id"] or selected["id"])).fetchall()
+                versions = {}
+                return self.send([workspace.creation_view(c,r,source_versions=versions) for r in rows])
+        preview = re.fullmatch(r"/api/creations/([a-f0-9]{32})/check", path)
+        if preview and method == "POST":
+            with db() as c:
+                c.execute("BEGIN")
+                ident = preview[1]
+                row = editing.creation(c, ident, project_id)
+                if type(data.get("revision")) is not int or editing.revision(c,ident) != data["revision"]:
+                    raise Error("版本已变化，请重新打开稿件",409)
+                assets = draft_sources.for_creation(c, ident, project_id)
+                draft = editing.edited_data(json.loads(row["data"]),data.get("changes"),row["platform"],assets)
+                return self.send(editing.recheck(draft,row["platform"],assets)["quality"])
+
         if path.startswith(('/api/remakes', '/api/remake-actors')):
             return self.remake_api(method, path, q, data, project_id, u['id'])
         if path == '/api/overseas/ideas' and method == 'GET':
@@ -1510,11 +1558,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.remake_media(project, ident, action[6:], q.get('download') == ['1'])
         raise Error('不支持的复刻操作', 405)
 
-    def remake_media(self, project, ident, slot, download):
+    def remake_media(self, project, ident, slot, download, review=None):
         if not remakes.PUBLIC_SLOTS.fullmatch(slot):
             raise Error('素材不存在', 404)
         with db() as c:
             c.execute('BEGIN')
+            if review:
+                assignment, _ = workbench.assigned(c, *review)
+                if not assignment["movie"] or slot != "final":
+                    raise Error("没有可审阅的成片", 404)
+                project, ident = assignment["project_id"], assignment["movie"]
             row = c.execute('SELECT m.rowid,length(m.bytes) FROM remake_media m JOIN video_remakes w '
                             'ON w.id=m.remake_id WHERE w.project_id=? AND w.id=? AND m.slot=?',
                             (project, ident, slot)).fetchone()
@@ -1587,6 +1640,7 @@ class Handler(BaseHTTPRequestHandler):
                 *(period + metric for period in ("24小时", "7天", "30天")
                   for metric in ("浏览次数", "有效咨询", "订单数", "推广花费")),
                 "拍摄人数", "拍摄地点", "所需道具", "简化拍法",
+                "品牌主张", "共用视觉记忆", "拍摄方式",
             ]
         ]
         with db() as c:
@@ -1607,6 +1661,7 @@ class Handler(BaseHTTPRequestHandler):
                 effect = json.loads(r["result_data"] or "{}")
                 windows = production.current_windows(effect, r["published_at"])
                 shoot = d.get("shoot_setup", {})
+                bm = d.get("brand_memory") if isinstance(d.get("brand_memory"), dict) else {}
                 rows.append(
                     [
                         r["id"],
@@ -1656,7 +1711,8 @@ class Handler(BaseHTTPRequestHandler):
                         dumps(d["topic_basis"].get("answer_sources",[])) if d.get("topic_basis") else "",
                         r["confirmed_at"] if r["confirmed_at"] and r["source_digest"] == draft_sources.signature(c,r["id"],project,r["task_id"],source_versions) else "",
                         *(windows.get(period, {}).get(metric, "") for period in production.WINDOWS for metric in production.METRICS),
-                        shoot.get("people",""), "、".join(shoot.get("locations",[])), "、".join(shoot.get("props",[])), shoot.get("simpler_take","")]
+                        shoot.get("people",""), "、".join(shoot.get("locations",[])), "、".join(shoot.get("props",[])), shoot.get("simpler_take",""),
+                        bm.get("claim",""), bm.get("visual_anchor",""), bm.get("shoot_mode","")]
                 )
         if fmt == "xlsx":
             out = io.BytesIO()

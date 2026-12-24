@@ -5,7 +5,7 @@ import json
 import os
 import statistics
 from zoneinfo import ZoneInfo
-from . import result_imports
+from . import result_imports, workbench
 from .db import db
 from .ranking import score
 from . import catalog, delivery_metrics, draft_sources, editing, production
@@ -33,6 +33,9 @@ def creation_view(c,row,review_facts=False,source_versions=None):
     ready=c.execute('SELECT confirmed_at,source_digest FROM creation_readiness WHERE creation_id=? AND revision=?',(ident,value['revision'])).fetchone()
     value['readiness_stale'] = bool(ready and ready['source_digest'] != value['source_digest'])
     value['ready_at']=ready['confirmed_at'] if ready and not value['readiness_stale'] else None
+    choice = c.execute("SELECT picked_at FROM batch_choices WHERE project_id=? AND batch=? AND creation_id=?",
+                       (row["project_id"], row["task_id"] or ident, ident)).fetchone()
+    value["picked_at"] = choice[0] if choice else None
     value['tracking']=production.row_view(c.execute('SELECT * FROM creation_tracking WHERE creation_id=?',(ident,)).fetchone(), result_imports.binding(c,ident))
     results=c.execute('SELECT data,updated_at FROM creation_results WHERE creation_id=?',(ident,)).fetchone()
     value['results']={**json.loads(results[0]),'recorded_at':results[1]} if results else {}
@@ -198,6 +201,7 @@ def page(project,raw='',limit=25):
                     value=image_view(row,project)
                 result[name].append(value)
         if not raw:
+            result['workbench'] = workbench.dashboard(c, project)
             result['feedback_accounts'] = result_imports.account_summary(c, project)
         if result['assets']:
             placeholders=','.join('?'*len(result['assets']))

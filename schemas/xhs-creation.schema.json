@@ -195,6 +195,16 @@
             },
             "description": "仅引用本次用户文字资料的原文；无法引用时空数组并记录缺项"
           },
+          "brand_memory": {
+            "type": "object",
+            "description": "内部字段（不混入对外正文）：本批可持续表达的品牌主张、手机可拍共用识别动作/物件及可执行拍摄方式；无品牌专属依据时保留 gap 缺口。",
+            "properties": {
+              "claim": { "type": "string", "maxLength": 300 },
+              "visual_anchor": { "type": "string", "maxLength": 300 },
+              "shoot_mode": { "type": "string", "maxLength": 300 },
+              "gap": { "type": "string", "maxLength": 300 }
+            }
+          },
           "topic_plan": {
             "type": "object",
             "description": "新生成稿件必须具备；历史稿件允许缺省。原话引用由服务端逐字校验。",
