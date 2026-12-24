@@ -95,7 +95,7 @@ async function refresh() {
   if (S.workspaceKey !== key) {
     S.original = { goal: "leads", platform: "xhs", topic: "", keyword: "", assets: [], requirements: "", temporary: "", ...(drafts.read(key) || {}) };
     S.selectedAssets = [];
-    S.feedbackAccount = "";
+    S.feedbackAccount = ""; S.feedbackPeriod="7d";
     S.observation = {};
     S.questionLibrary = S.questionEdit = S.resultsSession = null;
     S.requirements = S.temporary = S.entryText = S.transcript = "";
@@ -524,7 +524,7 @@ const QUESTION_SOURCES = {
 };
 function questionFields(prefix, value = {}) {
   value ||= {};
-  return `<label class="field"><span>客户原话或发生的事</span><textarea id="${prefix}-question-text" rows="2" maxlength="2000" placeholder="例如：客户问，套餐之外还会有哪些费用？请去掉姓名和联系方式。">${esc(value.text || "")}</textarea></label><label class="field"><span>这条记录来自哪里？</span><select id="${prefix}-question-source">${Object.entries(QUESTION_SOURCES).map(([key,label])=>`<option value="${key}" ${(value.source || "merchant_record")===key ? "selected" : ""}>${label}</option>`).join("")}</select></label><details><summary>补充场景或出处（可选）</summary><label class="field"><span>谁在什么情况下遇到的</span><input id="${prefix}-question-context" maxlength="300" value="${esc(value.context || "")}" placeholder="例如：第一次拍写真的客户，正在比较套餐"></label><label class="field"><span>原始链接或记录位置</span><input id="${prefix}-question-reference" maxlength="500" value="${esc(value.reference || "")}" placeholder="评论链接、咨询记录位置等"></label><label class="field"><span>发生日期（不知道可留空）</span><input type="date" id="${prefix}-question-occurred_on" value="${esc(value.occurred_on || "")}"></label></details>`;
+  return `<label class="field"><span>客户原话或发生的事</span><textarea id="${prefix}-question-text" rows="2" maxlength="2000" placeholder="例如，想给朋友刻上搬家日期，问能否当天取。请去掉姓名和联系方式。">${esc(value.text || "")}</textarea></label><label class="field"><span>这条记录来自哪里？</span><select id="${prefix}-question-source">${Object.entries(QUESTION_SOURCES).map(([key,label])=>`<option value="${key}" ${(value.source || "merchant_record")===key ? "selected" : ""}>${label}</option>`).join("")}</select></label><details><summary>补充场景或出处（可选）</summary><label class="field"><span>谁在什么情况下遇到的</span><input id="${prefix}-question-context" maxlength="300" value="${esc(value.context || "")}" placeholder="例如，送礼人最后选了现货，原因未知"></label><label class="field"><span>原始链接或记录位置</span><input id="${prefix}-question-reference" maxlength="500" value="${esc(value.reference || "")}" placeholder="评论链接、咨询记录位置等"></label><label class="field"><span>发生日期（不知道可留空）</span><input type="date" id="${prefix}-question-occurred_on" value="${esc(value.occurred_on || "")}"></label></details>`;
 }
 function questionValues(prefix) {
   const value = {};
@@ -533,7 +533,7 @@ function questionValues(prefix) {
   return value;
 }
 function questionIntake(prefix, value) {
-  return `<details class="transcript-box" ${value?.text ? "open" : ""}><summary>最近客户问过什么？（可选）</summary>${questionFields(prefix,value)}<p class="hint">提交创作时保存到当前项目，以后可自动参考。没有记录也能继续，探索选题会标明待验证。</p><button type="button" class="text-btn" data-action="question-library">查看已有记录与发布追问</button></details>`;
+  return `<details class="transcript-box" ${value?.text ? "open" : ""}><summary>顾客想做什么，后来怎么选？（可选）</summary>${questionFields(prefix,value)}<p class="hint">提交创作时保存到当前项目，以后可自动参考。没有记录也能继续，探索选题会标明待验证。</p><button type="button" class="text-btn" data-action="question-library">查看已有记录与发布追问</button></details>`;
 }
 function topicBasis(d) {
   const b=d.topic_basis, p=d.topic_plan;
@@ -560,7 +560,7 @@ function originalForm() {
     <div class="original-grid">${goalPicker("original-goal", o.goal)}
     <label class="field"><span>发布平台</span><select id="original-platform">${[["xhs", "小红书图文"], ["douyin", "抖音脚本"]].map(([v, l]) => `<option value="${v}" ${o.platform === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="field original-topic"><span>创作主题</span><input id="original-topic" maxlength="200" value="${esc(o.topic)}" placeholder="例如：店里的冷萃挂耳咖啡" autocomplete="off" required></label></div>
-    <label class="field"><span>业务资料（粘贴或勾选已有资料）</span><textarea id="original-temporary" rows="4" maxlength="100000" placeholder="直接粘贴产品介绍、客户常问的问题或服务说明。比如：卖给谁、能解决什么、有什么真实特点、怎么咨询或购买。">${esc(o.temporary)}</textarea></label>
+    <label class="field"><span>业务资料（粘贴或勾选已有资料）</span><textarea id="original-temporary" rows="4" maxlength="100000" placeholder="填写可公开的产品特点、价格、适用条件或预约方式">${esc(o.temporary)}</textarea></label>
     ${infoTip("资料使用说明", "粘贴或勾选至少一份业务资料。输入在当前标签页保留 24 小时，退出账号后清除。上传图片每张最多 2 MB，一次最多 6 张，保存到项目并自动勾选。") }<div class="actions"><label class="text-btn upload-label">${icon("plus")}上传业务文档<input type="file" id="original-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label><label class="text-btn upload-label">${icon("image")}添加产品 / 人物照片<input type="file" id="original-photo-file" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
     ${assets.length ? `<details class="transcript-box" ${o.assets.length || !o.temporary.trim() ? "open" : ""}><summary>使用已保存的资料（共 ${assets.length} 份，已选 ${o.assets.length} 份）</summary><div class="original-assets">${assets.map((a) => `<label class="check-row"><input type="checkbox" name="original-asset" value="${esc(a.id)}" ${o.assets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("")}</div></details>` : ""}
     ${feedbackAccountPicker("original",o.feedback_account_id,o.platform,o.goal)}${questionIntake("original", o.observation)}
@@ -687,7 +687,9 @@ const TRAFFIC_LABELS = {unknown:"未区分流量", organic:"自然流量", paid:
 function feedbackAccountPicker(prefix, selected, platform, goal) {
   const items = accounts();
   if (!items.length) return "";
-  return `<label class="field"><span>参考哪个账号的发布效果</span><select id="${prefix}-feedback-account"><option value="">本项目全部账号</option>${items.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select><small id="${prefix}-feedback-count">${feedbackCount(selected,platform,goal)}</small></label>`;
+  const period=({create:S.feedbackPeriod,original:S.original.feedback_window,overseas:S.overseasForm?.feedback_window})[prefix];
+  return `<div class="original-grid"><label class="field"><span>参考发布效果</span><select id="${prefix}-feedback-account"><option value="">不引用</option>${items.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select><small id="${prefix}-feedback-count">${feedbackCount(selected,platform,goal)}</small></label>
+    <label class="field"><span>观察期</span><select id="${prefix}-window" ${selected?"":"disabled"}>${["7d","24h","30d"].map(p=>`<option value="${p}" ${p===period?"selected":""}>发布后 ${RESULT_WINDOWS[p]}</option>`).join("")}</select></label></div>`;
 }
 function feedbackCount(selected, platform, goal) {
   if (!selected) return "";
@@ -840,9 +842,9 @@ function goalWindowTable(rows, byAccount = false) {
   if (!rows?.length) return "";
   const metrics = {reach:"浏览",leads:"咨询",sales:"订单"};
   const rate = row => row.goal === "reach" ? `${(row.total / row.posts).toFixed(1)} 浏览/篇` :
-    row.paired_views ? `${(row.paired_actions * 1000 / row.paired_views).toFixed(1)} ${metrics[row.goal]}/千次浏览（${row.paired_posts} 篇）` : "—";
+    row.paired_views ? `<details><summary>${(row.paired_actions * 1000 / row.paired_views).toFixed(1)} ${metrics[row.goal]}/千次浏览（${row.paired_posts} 篇）</summary><small>${row.paired_actions} 次${metrics[row.goal]} ÷ ${row.paired_views} 次浏览 × 1000</small></details>` : "—";
   const account = row => row.account_name || (row.account_id ? "历史账号 " + row.account_id.slice(-6) : "未绑定账号");
-  return `<div class="section-head"><h3>同观察期效果</h3>${infoTip("比较口径","有相同发布账号、流量类型、平台、目标和观察期的稿件才一起比较。每千次浏览只使用同时填了目标数和正浏览量的稿件。")}</div><div class="table-wrap"><table><thead><tr>${byAccount ? "<th>账号 / 流量</th>" : ""}<th>平台 / 目标</th><th>发布后</th><th>已填篇数</th><th>目标合计</th><th>平均表现</th></tr></thead><tbody>${rows.map(r => `<tr>${byAccount ? `<td>${esc(account(r))} · ${esc(TRAFFIC_LABELS[r.traffic_type] || TRAFFIC_LABELS.unknown)}</td>` : ""}<td>${esc(platformLabel(r.platform))} · ${esc(GOAL_LABELS[r.goal])}</td><td>${RESULT_WINDOWS[r.window]}</td><td>${r.posts}</td><td>${r.total} ${metrics[r.goal]}</td><td>${rate(r)}</td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="section-head"><h3>同观察期效果</h3>${infoTip("比较口径","有相同发布账号、流量类型、平台、目标和观察期的稿件才一起比较。每千次浏览只使用同时填了目标数和正浏览量的稿件。下次保持价格和投放相近，只换一个卖点，用同一指标复查。")}</div><div class="table-wrap"><table><thead><tr>${byAccount ? "<th>账号 / 流量</th>" : ""}<th>平台 / 目标</th><th>发布后</th><th>已填篇数</th><th>目标合计</th><th>平均表现</th></tr></thead><tbody>${rows.map(r => `<tr>${byAccount ? `<td>${esc(account(r))} · ${esc(TRAFFIC_LABELS[r.traffic_type] || TRAFFIC_LABELS.unknown)}</td>` : ""}<td>${esc(platformLabel(r.platform))} · ${esc(GOAL_LABELS[r.goal])}</td><td>${RESULT_WINDOWS[r.window]}</td><td>${r.posts}</td><td>${r.total} ${metrics[r.goal]}</td><td>${rate(r)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function productionBoard(items) {
   const stats = S.workspace?.stats || {};
@@ -929,7 +931,7 @@ function intakeDecision(ask) {
     S.intakeAsk = ask;
     modal(
       "补一个关键信息",
-      `<div class="notice">${esc(ask.question)}</div><label class="field"><span>你的回答</span><textarea id="intake-answer" rows="3" maxlength="500" placeholder="直接写答案，例如：128 元，抖音小店下单"></textarea></label><div class="actions">${button("回答并继续", "intake-answer", "primary", "check")}${button("跳过，直接生成", "intake-skip", "secondary")}</div><p class="hint">回答会并入本次创作的临时资料；跳过则按现有资料生成，缺失信息会在稿件里标注待补充。</p>`,
+      `<div class="notice">${esc(ask.question)}</div><label class="field"><span>你的回答</span><textarea id="intake-answer" rows="3" maxlength="500" placeholder="${ask.id === "price_answer" ? "例如，每平方米 39 元，清运另计" : "例如，单盒 128 元，抖音小店下单"}"></textarea></label><div class="actions">${button("回答并继续", "intake-answer", "primary", "check")}${button("跳过，直接生成", "intake-skip", "secondary")}</div><p class="hint">回答会并入本次创作的临时资料；跳过则按现有资料生成，缺失信息会在稿件里标注待补充。</p>`,
     );
   });
 }
@@ -956,6 +958,7 @@ async function startOriginal(briefId) {
       keyword: $("#original-keyword").value.trim(),
       assets: selectedAssetIDs("original-asset",S.original.assets),
       requirements: $("#original-requirements").value,
+      feedback_window: $("#original-feedback-account")?.value ? $("#original-window").value : "off",
       temporary: $("#original-temporary").value,
       observation: questionValues("original"),
     };
@@ -972,7 +975,7 @@ async function startOriginal(briefId) {
         ? { brief_id: briefId }
         : {
             goal: S.original.goal,
-            feedback_account_id: S.original.feedback_account_id,
+            feedback_account_id: S.original.feedback_account_id, feedback_window:S.original.feedback_window,
             platform: S.original.platform,
             topic: S.original.topic,
             keyword: S.original.keyword,
@@ -1091,6 +1094,7 @@ async function coverStudio(id, saved) {
   S.coverBrief = structuredClone(saved || plan.brief);
   S.coverPaletteSample = null;
   const b = S.coverBrief;
+  const choices = (plan.choices || []).filter(item => item.title !== b.title);
   const photos = plan.photos || S.workspace.assets.filter((a) => a.kind === "图片");
   modal(
     "封面工作台",
@@ -1104,6 +1108,10 @@ async function coverStudio(id, saved) {
   <div id="cover-preview" aria-live="polite">正在排版…</div><div id="cover-validation" aria-live="polite"></div></div>
   </div><div class="cover-controls">
   <label class="field"><span>主标题 <small>最多 36 字</small></span><textarea id="cover-title" rows="2" maxlength="36">${esc(b.title)}</textarea></label>
+  ${choices.length ? `<div class="field" id="cover-choice" role="group" aria-label="从正文选一句">
+    <div class="actions"><span>从正文选一句</span><button type="button" class="text-btn" data-action="cover-restore" hidden>撤销选句</button></div>
+    ${choices.map(item => `<button type="button" class="btn secondary small" data-action="cover-use" aria-pressed="false" data-title="${esc(item.title)}">${esc(item.label)} · ${esc(item.title)}</button>`).join("")}
+  </div>` : ""}
   <label class="field"><span>副标题 · 可选</span><textarea id="cover-subtitle" rows="2" maxlength="48">${esc(b.subtitle)}</textarea></label>
   <label class="field" id="cover-points-field" ${b.style !== "method" ? "hidden" : ""}><span>方法清单 · 可选，每行一项，最多 3 项</span><textarea id="cover-points" rows="3" placeholder="填写稿件里已经验证的方法">${esc((b.points || []).join("\n"))}</textarea></label>
   <label class="field"><span>品牌署名 · 可选</span><input id="cover-brand" maxlength="20" value="${esc(b.brand)}"></label>
@@ -1207,6 +1215,9 @@ async function previewCover() {
 document.addEventListener("input", (e) => {
   if (e.target.matches?.("#draft-editor [data-edit-field]")) updateEditorPreview();
   if (!e.target.closest(".cover-controls")) return;
+  if (e.target.id === "cover-title") {
+    $$('[data-action="cover-use"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.title === e.target.value)));
+  }
   ++coverPreviewSequence;
   const save = $('[data-action="generate-cover"]');
   if (save) save.disabled = true;
@@ -1463,7 +1474,7 @@ async function startCreate(againId) {
         ? { source_id: againId, again: true }
         : {
             goal: S.goal,
-            feedback_account_id: S.feedbackAccount || "",
+            feedback_account_id: S.feedbackAccount || "", feedback_window:S.feedbackAccount?S.feedbackPeriod:"off",
             source_id: sourceId,
             requirements: S.requirements,
             temporary: S.temporary,
@@ -1862,6 +1873,23 @@ const actions = {
     toast("这条稿件已删除");
   },
   cover: (el) => coverStudio(el.dataset.id),
+  "cover-use": (el) => {
+    const input = $("#cover-title"), undo = $('[data-action="cover-restore"]');
+    if (input.value === el.dataset.title) return;
+    if (undo.hidden || !$$('[data-action="cover-use"]').some(b => b.dataset.title === input.value)) {
+      undo.dataset.previous = input.value;
+    }
+    undo.hidden = false;
+    input.value = el.dataset.title;
+    input.dispatchEvent(new Event("input", {bubbles: true}));
+  },
+  "cover-restore": (el) => {
+    const input = $("#cover-title");
+    input.value = el.dataset.previous;
+    el.hidden = true;
+    input.dispatchEvent(new Event("input", {bubbles: true}));
+    input.focus();
+  },
   "cover-style": async (el) => {
     S.coverBrief.style = el.dataset.style;
     $$(".cover-option").forEach(b => b.setAttribute("aria-pressed", String(b === el)));
@@ -2194,6 +2222,7 @@ document.addEventListener("input", (e) => {
     else (S.observation ||= {})[observationField[2]]=e.target.value;
   }
   if (e.target.id === "transcript") S.transcript = e.target.value;
+  if (e.target.id === "create-window") S.feedbackPeriod=e.target.value;
   if (e.target.id === "create-feedback-account") S.feedbackAccount = e.target.value;
   if (e.target.id === "create-goal") S.goal = e.target.value;
   if (e.target.id === "requirements") S.requirements = e.target.value;
@@ -2201,6 +2230,7 @@ document.addEventListener("input", (e) => {
   const originalField = {
     "original-goal": "goal",
     "original-feedback-account": "feedback_account_id",
+    "original-window": "feedback_window",
     "original-platform": "platform",
     "original-topic": "topic",
     "original-keyword": "keyword",
@@ -2313,6 +2343,8 @@ document.addEventListener("change", async (e) => {
   const feedbackField = /^(original|create|overseas)-(feedback-account|platform|goal)$/.exec(e.target.id);
   if (feedbackField) {
     const prefix = feedbackField[1], label = $("#" + prefix + "-feedback-count");
+    const period = $("#" + prefix + "-window");
+    if (period) period.disabled = !$("#" + prefix + "-feedback-account").value;
     if (label) label.textContent = feedbackCount($("#" + prefix + "-feedback-account").value,
       $("#" + prefix + "-platform")?.value || sourceOf(S.detail)?.platform, $("#" + prefix + "-goal").value);
   }

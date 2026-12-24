@@ -225,6 +225,24 @@ const testAdmin = (name, code) => test(name, code, true);
     finish({id:'old',source_id:'brief',data:{}});await pending;
     assert.equal(S.workspace.creations.length,0);assert.equal(S.workspace.images.length,0);
   `);
+  await test('a cover suggestion only changes the title and undo restores the last hand edit',`
+    globalThis.Event=class { constructor(type){this.type=type;} };
+    const undo={hidden:true,dataset:{}}, titles=['要先买工具吗？','现场提供工具'].map(title=>({dataset:{title}}));
+    const changes=[],input={value:'手写标题',focus(){},dispatchEvent(e){changes.push([e.type,this.value]);}};
+    document.querySelector=s=>s==='#cover-title'?input:undo;
+    document.querySelectorAll=s=>titles;
+    actions['cover-use'](titles[0]);
+    actions['cover-use'](titles[1]);
+    actions['cover-restore'](undo);
+    assert.equal(input.value,'手写标题');
+    assert.equal(undo.hidden,true);
+    actions['cover-use'](titles[0]);
+    input.value='第二次手写';
+    actions['cover-use'](titles[1]);
+    actions['cover-restore'](undo);
+    assert.deepEqual(changes.at(-1),['input','第二次手写']);
+    assert.equal(changes.length,6);
+  `);
   await test('cover plan hydrates its off-page photo before building selector',`
     S.workspace.creations=[{id:'draft',source_id:'source',data:{}}];S.workspace.sources=[{id:'source',data:{}}];
     api=async path=>path.includes('/images?')?[]:{id:'old-photo',kind:'图片',name:'Old photo',content:'data:image/png;base64,AAAA'};
@@ -474,6 +492,9 @@ const testAdmin = (name, code) => test(name, code, true);
     const group={account_id:"account",account_name:"分店<一>",platform:"xhs",goal:"sales",window:"7d",
       traffic_type:"paid",posts:2,total:2,paired_views:90,paired_actions:2,paired_posts:1};
     const table=goalWindowTable([group],true);
+    assert.ok(table.includes("2 次订单 ÷ 90 次浏览 × 1000"));
+    assert.ok(goalWindowTable([{...group,paired_actions:0}]).includes("0.0 订单/千次浏览"));
+    assert.ok(!goalWindowTable([{...group,paired_views:0}]).includes("÷ 0"));
     assert.ok(table.includes("分店&lt;一&gt;") && table.includes("含付费流量"));
   `);
   await test('results editor preserves unknowns, prevents accidental loss and saves the selected window',`

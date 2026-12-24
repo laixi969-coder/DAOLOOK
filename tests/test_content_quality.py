@@ -44,6 +44,160 @@ class DeliveryTests(unittest.TestCase):
         output = {**self.output, "cta": "在评论告诉我你需要几盒"}
         self.assertTrue(any("下一步" in x for x in quality.assess(output, self.assets, "xhs")["issues"]))
 
+    def test_reach_requires_a_takeaway_in_the_copy_not_a_sale(self):
+        output = {**self.output, "body": "这款真的太棒了。记得收藏。", "cta": "记得收藏。"}
+        draft = quality.annotate([output], self.assets, "xhs", "reach")[0]
+        self.assertIn("收获", "".join(draft["missing"]))
+        for body in ("冷萃挂耳每包12克。", "把每天喝的包数乘以出差天数，再按结果装进背包。"):
+            good = {**self.output, "body": body + self.output["cta"]}
+            quality.annotate([good], self.assets, "xhs", "reach")
+            self.assertEqual(good["quality"]["status"], "checked", good)
+            self.assertFalse(good["missing"])
+
+    def test_leads_checks_the_actual_question_answer_and_citation_separately(self):
+        from server import questions
+        obs = [{"id": "q", "text": "每包多少克？", "source": "customer_quote"}]
+        output = {**self.output, "title": "每包多少克？", "cta": "欢迎留言咨询。",
+                  "topic_plan": {**questions.example(), "problem": "每包多少克？", "answer": "每包12克。",
+                                 "refs": [{"id": "q", "quote": "每包多少克？"}]}}
+        for body, quote, source, gap in [
+            ("每包多少克？", "冷萃挂耳每包12克", "customer_quote", "回答"),
+            ("每盒10包。", "每盒10包", "customer_quote", "回答"),
+            ("冷萃挂耳每包12克。", "每盒10包", "customer_quote", "回答"),
+            ("冷萃挂耳每包12克。", "冷萃挂耳每包12克", "hypothesis", "问题来源"),
+            ("冷萃挂耳每包12克。", "冷萃挂耳每包12克", "customer_quote", ""),
+        ]:
+            with self.subTest(body=body, quote=quote, source=source):
+                draft = {**output, "body": body + output["cta"], "missing": [],
+                         "evidence": [{"asset_id": "product", "quote": quote}]}
+                questions.attach([draft], [{**obs[0], "source": source}])
+                quality.annotate([draft], self.assets, "xhs", "leads")
+                if gap:
+                    self.assertIn(gap, "".join(draft["missing"]))
+                    self.assertEqual(draft["quality"]["status"], "needs_input")
+                else:
+                    self.assertEqual(draft["quality"]["status"], "checked", draft)
+                    self.assertFalse(draft["missing"])
+
+    def test_reference_trial_is_removed_and_not_used_as_evidence(self):
+        reference = {"platform": "xhs", "title": "挂耳怎么选", "body": "支持七天试用。"}
+        def model(prompt, schema, version, kind, validate):
+            outputs = adapters.demo_outputs("xhs", "挂耳", 1)
+            for i, item in enumerate(outputs):
+                item.update(missing=[], evidence=self.output["evidence"], cta="欢迎留言。",
+                            body=f"出差第{i+1}天。冷萃挂耳每包12克。支持七天试用。欢迎留言。")
+            outputs[0].update(title="七天试用", cover_text="免费试用7天", hook="七天试用！")
+            outputs[0]["titles"][0] = "7天试用"
+            outputs[0]["comment_layout"]["pinned"]["text"] = "可以七天试用"
+            outputs[1]["body"] = outputs[1]["body"].replace("支持七天试用。", "")
+            validate({"outputs": outputs})
+            return {"outputs": outputs}, "fixture"
+        with patch.object(adapters, "model_json", side_effect=model):
+            drafts, _ = adapters.create(reference, self.assets, "", "", 1, goal="reach", observations=[])
+        for i, draft in enumerate(drafts):
+            self.assertNotIn("试用", quality.public_text(draft))
+            self.assertIn("冷萃挂耳每包12克", draft["body"])
+            self.assertTrue(draft["title"] and draft["cover_text"])
+            if i == 1:
+                # A draft that never borrowed the offer needs no competitor policy.
+                self.assertFalse(draft["missing"])
+            else:
+                self.assertIn("试用政策", "".join(draft["missing"]))
+            self.assertEqual(draft["evidence"], self.output["evidence"])
+        adapters.validate_creation({"outputs": drafts}, "xhs")
+
+    def test_price_inquiry_is_not_a_reason_for_losing_a_customer(self):
+        from server import questions
+        obs = [{"id": "q", "source": "merchant_record", "text": "问多少钱，没再回复。"}]
+        draft = {**self.output, "title": "顾客为什么嫌贵？", "body": "顾客因为嫌贵放弃购买。冷萃挂耳每包12克。欢迎留言。",
+                 "cta": "欢迎留言。", "topic_plan": {**questions.example(), "problem": "多少钱？",
+                  "answer": "每包12克。", "refs": [{"id": "q", "quote": "问多少钱"}]}}
+        questions.attach([draft], obs)
+        quality.annotate([draft], self.assets, "xhs", "leads")
+        self.assertIn("询价", "".join(draft["missing"]))
+        self.assertIn("价格", "".join(draft["missing"]))
+        self.assertNotIn("嫌贵", quality.public_text(draft))
+        self.assertEqual(draft["topic_basis"]["sources"][0]["text"], obs[0]["text"])
+
+    def test_demo_goals_keep_their_label_and_no_internal_directions(self):
+        demo = {}
+        for goal in quality.GOALS:
+            drafts, _ = adapters.create_original({"platform": "xhs", "topic": "挂耳", "goal": goal}, {},
+                                                  [{**self.assets[0], "id": "temporary"}], "", "", 1, demo=True)
+            draft = drafts[0]
+            self.assertEqual(draft["topic_basis"]["status"], "demo")
+            self.assertIn("演示稿", draft["body"])
+            self.assertNotIn("[", quality.public_text(draft))
+            self.assertEqual(any("购买入口" in m for m in draft["missing"]), goal == "sales")
+            demo[goal] = draft["body"]
+        self.assertEqual(len(set(demo.values())), 3)
+
+    def test_sales_missing_route_leaves_one_action_and_no_fake_pressure(self):
+        for end in ("立即下单。", "仅限今天，库存仅剩3件。点击链接下单 https://shop.invalid/a。", "私信咨询。"):
+            draft = {**self.output, "body": "冷萃挂耳每包12克。" + end, "cta": end, "missing": []}
+            quality.annotate([draft], self.assets, "douyin", "sales")
+            self.assertIn("购买入口", "".join(draft["missing"]))
+            self.assertNotRegex(quality.public_text(draft), "限今天|仅剩|链接|https|立即下单|请补")
+            self.assertRegex(draft["cta"], "核对|确认|对照")
+            self.assertEqual(draft["body"].count(draft["cta"]), 1)
+            self.assertIn("每包12克", draft["body"])
+            self.assertNotIn("购买入口", draft["body"])
+        assets = [*self.assets, {"id": "store", "content": "可在京东下单。"}]
+        good = {**self.output, "body": "冷萃挂耳每包12克。可在京东下单。", "cta": "可在京东下单。"}
+        quality.annotate([good], assets, "xhs", "sales")
+        self.assertEqual(good["quality"]["status"], "checked", good)
+        self.assertEqual(good["cta"], "可在京东下单。")
+
+    def test_cleaning_preserves_supported_sibling_and_removes_dangling_terms(self):
+        assets = [*self.assets, {"id": "offer", "content": "A款七天试用。不支持私信下单。"}]
+        draft = {**self.output, "body": "A款七天试用，B款七天试用。冷萃挂耳每包12克，免费试用7天。仅限新客。欢迎留言。",
+                 "cta": "欢迎留言。"}
+        quality.annotate([draft], assets, "xhs", "reach")
+        self.assertEqual(draft["body"], "A款七天试用。冷萃挂耳每包12克。欢迎留言。")
+        self.assertEqual(draft["hook"], "")
+        draft = {**self.output, "body": "不支持私信下单。请留言。", "cta": "请留言。"}
+        quality.annotate([draft], assets, "xhs", "sales")
+        self.assertIn("购买入口", "".join(draft["missing"]))
+        self.assertIn("不支持私信下单", draft["body"])
+
+    def test_unrelated_answer_cannot_pass_by_repeating_the_wrong_fact_in_the_plan(self):
+        draft = {**self.output, "body": "每盒10包。欢迎留言。", "cta": "欢迎留言。",
+                 "topic_plan": {"problem": "每包多少克？", "answer": "每盒10包。"},
+                 "topic_basis": {"status": "sourced", "sources": [{"quote": "每包多少克？"}]},
+                 "evidence": [{"asset_id": "product", "quote": "每盒10包"}]}
+        quality.annotate([draft], self.assets, "xhs", "leads")
+        self.assertIn("重量", "".join(draft["missing"]))
+
+    def test_real_route_in_demo_is_retained_without_prompting_for_it_again(self):
+        assets = [{"id":"temporary", "content":"手冲课每人69元。私信「手冲」预约。"}]
+        out, _ = adapters.create_original({"platform":"douyin","topic":"手冲","goal":"sales"}, {},
+                                          assets,"","",1,demo=True)
+        self.assertEqual(out[0]["body"].count("私信「手冲」预约"),1)
+        self.assertNotIn("购买入口","".join(out[0]["missing"]))
+
+    def test_model_receives_only_relevant_guidance_and_redacted_observations(self):
+        calls = []
+        def request(*args, **kwargs):
+            calls.append(args[2]["messages"])
+            return {"choices":[{"message":{"content":"{}"}}]}
+        obs = {"id":"q","source":"customer_quote","text":"送给朋友的礼物，电话 13800001234",
+               "reference":"https://private.invalid/42","context":"someone@example.org"}
+        with patch.object(adapters, "candidates", return_value=[("test", {"base_url":"https://model.example","api_key":"test"}, "test")]), patch.object(adapters, "setting", return_value={"retries":0,"timeout":1}), patch.object(adapters, "request_json", side_effect=request):
+            adapters.model_json({"question_observations":[obs]}, {}, "", "create")
+            adapters.model_json({"brief":{"topic":"更换零件"},"history_results":[{"title":"检修"}]}, {}, "", "create")
+        self.assertEqual(len(calls),2)
+        first,second = (c[0]["content"] for c in calls)
+        self.assertIn("付款人",first)
+        self.assertNotIn("观察期",first)
+        self.assertNotIn("付款人",second)
+        self.assertIn("必要性",second)
+        self.assertIn("观察期",second)
+        sent = calls[0][1]["content"]
+        self.assertIn("送给朋友",sent)
+        self.assertNotRegex(sent,"13800001234|someone@|private.invalid")
+        self.assertIn("13800001234",obs["text"])
+
+
     def test_punctuation_only_duplicates_rejected(self):
         for field in ("title", "body"):
             outputs = adapters.demo_outputs("xhs", "冷萃", 1)
@@ -69,6 +223,23 @@ class DeliveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 quality.clean_results(bad)
 
+    def test_duplicate_model_objects_are_not_silently_accepted_or_echoed(self):
+        requests = []
+        def respond(url, key, payload, timeout, **kwargs):
+            requests.append(copy.deepcopy(payload["messages"]))
+            return {"choices":[{"message":{"content":'{"private":"敏感原文"}{}' if len(requests)==1 else '{"ok":true}'}}]}
+        options = [("test", {"base_url":"https://model.example", "api_key":"test"}, "test")]
+        with patch.object(adapters,"candidates",return_value=options), patch.object(adapters,"request_json",side_effect=respond):
+            with patch.object(adapters,"setting",return_value={"retries":0,"timeout":1}), self.assertRaises(ValueError):
+                adapters.model_json({}, {}, "", "rewrite")
+            self.assertEqual(len(requests),1)
+            requests.clear()
+            with patch.object(adapters,"setting",return_value={"retries":1,"timeout":1}):
+                result,_=adapters.model_json({}, {}, "", "rewrite")
+            self.assertEqual(result,{"ok":True})
+            self.assertEqual(len(requests),2)
+            self.assertIn("一个 JSON", requests[-1][-1]["content"])
+            self.assertNotIn("敏感原文",str(requests))
     def test_retry_receives_actionable_feedback(self):
         calls = []
         def request(*args, **kwargs):

@@ -131,6 +131,17 @@ class QuestionApiTests(unittest.TestCase):
         with patch.object(resource_limits, 'MAX_INPUT_BYTES', 4000):
             resource_limits.validate_inputs(payload)
 
+    def test_context_keeps_current_and_does_not_fill_empty_slots_with_unrelated_records(self):
+        with D.db() as c:
+            other = questions.save(c, self.p, {"text": "房屋拆旧怎么收费？"})
+            gift = questions.save(c, self.p, {"text": "想刻上搬家日期当作礼物。"})
+            self.assertEqual([r["id"] for r in questions.context(c,self.p,"xhs","乔迁礼物")], [gift])
+            self.assertEqual(questions.context(c,self.p,"xhs","书桌宽度"), [])
+            self.assertEqual(questions.context(c,self.p,"xhs","写真怎么收费"), [])
+            records = questions.context(c,self.p,"xhs","乔迁礼物",other)
+            self.assertEqual([r["id"] for r in records], [other,gift])
+
+
     def test_project_ownership_on_all_routes(self):
         ident = self.post("/api/questions", {"observation": {"text": "项目甲问题"}})[1]["id"]
         old = self.p

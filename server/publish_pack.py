@@ -175,16 +175,18 @@ def layouts(data, pages, reference_colors=None, *, style="brand", crop="center")
 
 def claim_issues(c, project, ident, texts, data, roles=pack_library.ROLES):
     """Validate the exact pages being exported, plus the TXT for complete sets."""
-    assets = draft_sources.for_creation(c, ident, project)
+    sources = claim_checks.index_sources(draft_sources.for_creation(c, ident, project))
     parts = [(pack_library.NAMES[i], text) for i, text in enumerate(texts) if pack_library.ROLES[i] in roles]
     if len(roles) == 3:
-        parts.append(("正文", "\n".join([data["title"], data["body"], *(data.get("tags") or [])])))
+        parts.extend([("标题", data["title"]), ("正文", data["body"]), ("话题", "\n".join(data.get("tags") or []))])
     issues = []
     for name, text in parts:
-        checks, warnings = claim_checks.check_claims(text, assets)
+        if not text:
+            continue
+        checks, warnings = claim_checks.check_indexed(text, sources)
         for check in checks:
-            if check["status"] != "matched" and check["kind"] in ("price", "promotion", "validity", "spec"):
-                issues.append(f"{name} · {check['value']} {check['reason']}")
+            if check["status"] != "matched":
+                issues.append(f"{name} · {claim_checks.LABELS[check['kind']]}「{check['value']}」{check['reason']}")
         if len(checks) >= 60 and any("具体业务陈述较多" in warning for warning in warnings):
             issues.append(f"{name} · 具体业务陈述较多，请分段核对")
     return issues

@@ -1,0 +1,270 @@
+{
+  "model": "mlx-community/Qwen3-1.7B-4bit",
+  "revision": "3b1b1768f8f8cf8351c712464f906e86c2b8269e",
+  "origin": "fixture",
+  "seed": 42,
+  "items": [
+    {"id": "gift-cover_text", "input": {"platform": "xhs", "goal": "reach", "topic": "送给新家的礼物", "body": "把搬家的日子刻在杯上。白瓷杯可刻一行日期，需提前三个工作日预订。", "material": "白瓷杯可刻一行日期，需提前三个工作日预订。", "question": "想把搬家的日子刻上去，周六能拿吗？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "新家第一杯，刻日子", "usage": {"attempts": 1, "input_tokens": 397, "output_tokens": 16}}, "after": {"method": "模型改写", "output": "新家第一杯刻日期", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 411, "output_tokens": 15}}},
+    {"id": "gift-title", "input": {"platform": "xhs", "goal": "reach", "topic": "送给新家的礼物", "body": "把搬家的日子刻在杯上。白瓷杯可刻一行日期，需提前三个工作日预订。", "material": "白瓷杯可刻一行日期，需提前三个工作日预订。", "question": "想把搬家的日子刻上去，周六能拿吗？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "新家纪念杯", "usage": {"attempts": 2, "input_tokens": 861, "output_tokens": 50}}, "after": {"method": "模型从候选选句", "output": "把纪念日刻在礼物上，要提前多久？", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 238, "output_tokens": 6}}},
+    {"id": "gift-body", "input": {"platform": "xhs", "goal": "reach", "topic": "送给新家的礼物", "body": "把搬家的日子刻在杯上。白瓷杯可刻一行日期，需提前三个工作日预订。", "material": "白瓷杯可刻一行日期，需提前三个工作日预订。", "question": "想把搬家的日子刻上去，周六能拿吗？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "把搬家的日子刻在杯上。白瓷杯可刻一行日期，需提前三个工作日预订。顾客可自行选择日期。", "usage": {"attempts": 1, "input_tokens": 472, "output_tokens": 41}}, "after": {"method": "模型改写", "output": "把搬家的日子刻在杯上。白瓷杯可刻一行日期，需提前三个工作日预订。顾客可自行选择日期。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 472, "output_tokens": 41}}},
+    {"id": "fees-cover_text", "input": {"platform": "xhs", "goal": "leads", "topic": "装修费用怎么算", "body": "拆旧也算在内吗？基础版每平方米89元，不含拆旧。拆旧按现场测量单独报价。", "material": "基础版每平方米89元，不含拆旧。拆旧按现场测量单独报价。", "question": "拆旧也算在89元里吗？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "拆旧费用单独算", "usage": {"attempts": 1, "input_tokens": 435, "output_tokens": 14}}, "after": {"method": "模型改写", "output": "拆旧费用单独算", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 459, "output_tokens": 14}}},
+    {"id": "fees-title", "input": {"platform": "xhs", "goal": "leads", "topic": "装修费用怎么算", "body": "拆旧也算在内吗？基础版每平方米89元，不含拆旧。拆旧按现场测量单独报价。", "material": "基础版每平方米89元，不含拆旧。拆旧按现场测量单独报价。", "question": "拆旧也算在89元里吗？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "装修费用怎么算 | 拆旧费用单独报价", "usage": {"attempts": 1, "input_tokens": 403, "output_tokens": 27}}, "after": {"method": "模型改写", "output": "装修费用怎么算 | 拆旧费用单独报价", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 427, "output_tokens": 27}}},
+    {"id": "fees-body", "input": {"platform": "xhs", "goal": "leads", "topic": "装修费用怎么算", "body": "拆旧也算在内吗？基础版每平方米89元，不含拆旧。拆旧按现场测量单独报价。", "material": "基础版每平方米89元，不含拆旧。拆旧按现场测量单独报价。", "question": "拆旧也算在89元里吗？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "拆旧是否包含在基础版每平方米89元中？根据说明，拆旧不包含在基础版每平方米89元内，拆旧按现场测量单独报价。如需拆旧服务，可与项目方沟通确认费用。", "usage": {"attempts": 1, "input_tokens": 458, "output_tokens": 61}}, "after": {"method": "模型改写", "output": "拆旧是否包含在基础版每平方米89元中？根据说明，拆旧不包含在基础版每平方米89元内，拆旧按现场测量单独报价。如需拆旧服务，可与项目方沟通确认费用。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 458, "output_tokens": 61}}},
+    {"id": "class-cover_text", "input": {"platform": "douyin", "goal": "sales", "topic": "周六手冲体验课", "body": "第一次手冲要先买壶吗？店里提供器具和咖啡豆。私信「手冲」预约。", "material": "周六手冲体验课，每人69元。店里提供器具和咖啡豆。私信「手冲」预约。", "question": "第一次手冲要先买壶吗？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "手冲前买壶吗？", "usage": {"attempts": 1, "input_tokens": 400, "output_tokens": 16}}, "after": {"method": "模型改写", "output": "手冲前买壶吗？", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 400, "output_tokens": 16}}},
+    {"id": "class-title", "input": {"platform": "douyin", "goal": "sales", "topic": "周六手冲体验课", "body": "第一次手冲要先买壶吗？店里提供器具和咖啡豆。私信「手冲」预约。", "material": "周六手冲体验课，每人69元。店里提供器具和咖啡豆。私信「手冲」预约。", "question": "第一次手冲要先买壶吗？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "周六手冲体验课 | 每人69元，店提供器具与咖啡豆", "usage": {"attempts": 2, "input_tokens": 880, "output_tokens": 63}}, "after": {"method": "模型改写", "output": "周六手冲体验课 | 每人69元，店里提供器具与咖啡豆", "changed": ["title"], "usage": {"attempts": 2, "input_tokens": 880, "output_tokens": 63}}},
+    {"id": "class-body", "input": {"platform": "douyin", "goal": "sales", "topic": "周六手冲体验课", "body": "第一次手冲要先买壶吗？店里提供器具和咖啡豆。私信「手冲」预约。", "material": "周六手冲体验课，每人69元。店里提供器具和咖啡豆。私信「手冲」预约。", "question": "第一次手冲要先买壶吗？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "第一次手冲不需要先买壶，店内提供器具和咖啡豆。私信「手冲」预约即可。", "usage": {"attempts": 1, "input_tokens": 478, "output_tokens": 39}}, "after": {"method": "模型改写", "output": "第一次手冲不需要先买壶，店内提供器具和咖啡豆。私信「手冲」预约即可。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 478, "output_tokens": 39}}},
+    {"id": "repair-cover_text", "input": {"platform": "douyin", "goal": "leads", "topic": "换件更放心", "body": "可交还旧件。", "material": "换下的旧件可交还车主。尚未上线维修前检测报告服务。", "question": "我怎么知道这次需要换？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": null, "usage": {"attempts": 2, "input_tokens": 741, "output_tokens": 139}}, "after": {"method": "模型从候选选句", "output": "旧件能证明该换吗？", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 228, "output_tokens": 6}}},
+    {"id": "repair-title", "input": {"platform": "douyin", "goal": "leads", "topic": "换件更放心", "body": "可交还旧件。", "material": "换下的旧件可交还车主。尚未上线维修前检测报告服务。", "question": "我怎么知道这次需要换？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": null, "usage": {"attempts": 2, "input_tokens": 781, "output_tokens": 53}}, "after": {"method": "模型从候选选句", "output": "换件前，先问清故障依据", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 232, "output_tokens": 6}}},
+    {"id": "repair-body", "input": {"platform": "douyin", "goal": "leads", "topic": "换件更放心", "body": "可交还旧件。", "material": "换下的旧件可交还车主。尚未上线维修前检测报告服务。", "question": "我怎么知道这次需要换？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "可交还旧件。未上线维修前检测报告服务。", "usage": {"attempts": 2, "input_tokens": 897, "output_tokens": 58}}, "after": {"method": "模型从候选选句", "output": "拿回旧件无法判断这次是否需要更换。先问清故障现象、检测依据和可选处理，再决定是否同意换件。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 281, "output_tokens": 6}}},
+    {"id": "tea-cover_text", "input": {"platform": "xhs", "goal": "reach", "topic": "选茶攻略", "body": "试饮装每包5克，正装每盒100克。", "material": "试饮装每包5克，正装每盒100克。", "question": "想试试茶香，怕整盒喝不完。", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "怕喝不完？", "usage": {"attempts": 1, "input_tokens": 436, "output_tokens": 13}}, "after": {"method": "模型从候选选句", "output": "试饮装还是整盒？", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 233, "output_tokens": 6}}},
+    {"id": "tea-title", "input": {"platform": "xhs", "goal": "reach", "topic": "选茶攻略", "body": "试饮装每包5克，正装每盒100克。", "material": "试饮装每包5克，正装每盒100克。", "question": "想试试茶香，怕整盒喝不完。", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "选茶攻略 | 5克试饮，100克正装", "usage": {"attempts": 1, "input_tokens": 404, "output_tokens": 31}}, "after": {"method": "模型从候选选句", "output": "试饮装每包5克，正装每盒100克", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 242, "output_tokens": 6}}},
+    {"id": "tea-body", "input": {"platform": "xhs", "goal": "reach", "topic": "选茶攻略", "body": "试饮装每包5克，正装每盒100克。", "material": "试饮装每包5克，正装每盒100克。", "question": "想试试茶香，怕整盒喝不完。", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "试饮装每包5克，正装每盒100克。适合想尝试茶香但不想整盒喝完的顾客。若想长期使用，可考虑正装。", "usage": {"attempts": 1, "input_tokens": 459, "output_tokens": 49}}, "after": {"method": "模型改写", "output": "试饮装每包5克，正装每盒100克。适合想尝试茶香但不想整盒喝完的顾客。若想长期使用，可考虑正装。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 459, "output_tokens": 49}}},
+    {"id": "portrait-cover_text", "input": {"platform": "xhs", "goal": "leads", "topic": "证件照服务", "body": "基础套餐含两张精修照，不含底片。", "material": "基础套餐含两张精修照，不含底片。", "question": "证件照我想带走原片，套餐里有吗？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "原片含在套餐里", "usage": {"attempts": 1, "input_tokens": 359, "output_tokens": 15}}, "after": {"method": "模型从候选选句", "output": "底片也算在内吗？", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 230, "output_tokens": 6}}},
+    {"id": "portrait-title", "input": {"platform": "xhs", "goal": "leads", "topic": "证件照服务", "body": "基础套餐含两张精修照，不含底片。", "material": "基础套餐含两张精修照，不含底片。", "question": "证件照我想带走原片，套餐里有吗？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "证件照服务-可带走原片", "usage": {"attempts": 2, "input_tokens": 785, "output_tokens": 40}}, "after": {"method": "模型从候选选句", "output": "想要底片，先看基础套餐的排除项", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 237, "output_tokens": 6}}},
+    {"id": "portrait-body", "input": {"platform": "xhs", "goal": "leads", "topic": "证件照服务", "body": "基础套餐含两张精修照，不含底片。", "material": "基础套餐含两张精修照，不含底片。", "question": "证件照我想带走原片，套餐里有吗？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "基础套餐含两张精修照，不含底片。如需带走原片，可额外购买原片服务。", "usage": {"attempts": 1, "input_tokens": 434, "output_tokens": 33}}, "after": {"method": "模型从候选选句", "output": "基础套餐含两张精修照，不含底片。如果底片是必需项，单选基础套餐就不够。先把必需项和包含项逐一对照。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 291, "output_tokens": 6}}},
+    {"id": "flower-cover_text", "input": {"platform": "douyin", "goal": "sales", "topic": "花店周订", "body": "周订每周自取一束，不提供配送。", "material": "周订每周自取一束，不提供配送。", "question": "喜欢每周换花，出差时能送上门吗？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "每周换花，送上门", "usage": {"attempts": 1, "input_tokens": 378, "output_tokens": 15}}, "after": {"method": "模型从候选选句", "output": "得自己去取吗？", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 231, "output_tokens": 6}}},
+    {"id": "flower-title", "input": {"platform": "douyin", "goal": "sales", "topic": "花店周订", "body": "周订每周自取一束，不提供配送。", "material": "周订每周自取一束，不提供配送。", "question": "喜欢每周换花，出差时能送上门吗？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "花店周订：每周自取，出差也能送花", "usage": {"attempts": 1, "input_tokens": 401, "output_tokens": 28}}, "after": {"method": "模型从候选选句", "output": "订之前，先把自取时间排进日程", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 235, "output_tokens": 6}}},
+    {"id": "flower-body", "input": {"platform": "douyin", "goal": "sales", "topic": "花店周订", "body": "周订每周自取一束，不提供配送。", "material": "周订每周自取一束，不提供配送。", "question": "喜欢每周换花，出差时能送上门吗？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "周订每周自取一束，不提供配送。适合喜欢每周换花、出差时能送上门的顾客。若需送上门，可提前告知，我们尽力安排。", "usage": {"attempts": 1, "input_tokens": 456, "output_tokens": 54}}, "after": {"method": "模型从候选选句", "output": "周订每周自取一束，不提供配送。能按时去取再订。抽不出时间，先别订。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 281, "output_tokens": 6}}},
+    {"id": "bike-cover_text", "input": {"platform": "xhs", "goal": "leads", "topic": "自行车检修", "body": "旧配件可带走。", "material": "旧配件可带走。计划提供线上诊断。", "question": "怎么判断链条该不该换？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "链条是否该换？", "usage": {"attempts": 1, "input_tokens": 342, "output_tokens": 14}}, "after": {"method": "模型从候选选句", "output": "旧件能证明该换吗？", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 228, "output_tokens": 6}}},
+    {"id": "bike-title", "input": {"platform": "xhs", "goal": "leads", "topic": "自行车检修", "body": "旧配件可带走。", "material": "旧配件可带走。计划提供线上诊断。", "question": "怎么判断链条该不该换？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "自行车链条更换指南", "usage": {"attempts": 1, "input_tokens": 362, "output_tokens": 19}}, "after": {"method": "模型从候选选句", "output": "换件前，先问清故障依据", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 232, "output_tokens": 6}}},
+    {"id": "bike-body", "input": {"platform": "xhs", "goal": "leads", "topic": "自行车检修", "body": "旧配件可带走。", "material": "旧配件可带走。计划提供线上诊断。", "question": "怎么判断链条该不该换？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "旧配件可带走。计划提供线上诊断。判断链条是否需要更换，可以根据链条磨损程度和骑行体验来决定。如果链条较旧、有明显磨损或骑行时有异常噪音，建议更换。日常使用中，定期检查链条状态即可。", "usage": {"attempts": 1, "input_tokens": 417, "output_tokens": 62}}, "after": {"method": "模型从候选选句", "output": "拿回旧件无法判断这次是否需要更换。先问清故障现象、检测依据和可选处理，再决定是否同意换件。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 281, "output_tokens": 6}}},
+    {"id": "kitchen-cover_text", "input": {"platform": "douyin", "goal": "reach", "topic": "家用烤箱", "body": "展示机可现场放入自带烤盘比尺寸。", "material": "展示机可现场放入自带烤盘比尺寸。", "question": "我不想换整套烤盘，能试试尺寸吗？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "烤盘尺寸", "usage": {"attempts": 1, "input_tokens": 355, "output_tokens": 12}}, "after": {"method": "模型从候选选句", "output": "旧烤盘放得下吗？", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 233, "output_tokens": 6}}},
+    {"id": "kitchen-title", "input": {"platform": "douyin", "goal": "reach", "topic": "家用烤箱", "body": "展示机可现场放入自带烤盘比尺寸。", "material": "展示机可现场放入自带烤盘比尺寸。", "question": "我不想换整套烤盘，能试试尺寸吗？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "家用烤箱尺寸", "usage": {"attempts": 2, "input_tokens": 783, "output_tokens": 33}}, "after": {"method": "模型从候选选句", "output": "带上常用的烤盘，现场试尺寸", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 235, "output_tokens": 6}}},
+    {"id": "kitchen-body", "input": {"platform": "douyin", "goal": "reach", "topic": "家用烤箱", "body": "展示机可现场放入自带烤盘比尺寸。", "material": "展示机可现场放入自带烤盘比尺寸。", "question": "我不想换整套烤盘，能试试尺寸吗？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "展示机可现场放入自带烤盘比尺寸。此做法适合追求实用性和性价比的顾客，适合在烤箱使用前确认尺寸。建议顾客在烤箱内放置小物品测试尺寸，避免尺寸不符。", "usage": {"attempts": 1, "input_tokens": 433, "output_tokens": 61}}, "after": {"method": "模型从候选选句", "output": "展示机可现场放入自带烤盘比尺寸。想沿用家里那套，就挑最常用的烤盘试。放不下，先别急着换整套。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 294, "output_tokens": 6}}},
+    {"id": "studio-cover_text", "input": {"platform": "xhs", "goal": "leads", "topic": "手作工坊", "body": "入门套餐含陶泥和工具，不含烧制。", "material": "入门套餐含陶泥和工具，不含烧制。", "question": "想拿到能用的杯子，烧制费算在套餐里吗？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "烧制费含在套餐里", "usage": {"attempts": 1, "input_tokens": 366, "output_tokens": 16}}, "after": {"method": "模型从候选选句", "output": "烧制也算在内吗？", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 234, "output_tokens": 6}}},
+    {"id": "studio-title", "input": {"platform": "xhs", "goal": "leads", "topic": "手作工坊", "body": "入门套餐含陶泥和工具，不含烧制。", "material": "入门套餐含陶泥和工具，不含烧制。", "question": "想拿到能用的杯子，烧制费算在套餐里吗？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "手作工坊｜可烧制杯子套餐", "usage": {"attempts": 1, "input_tokens": 386, "output_tokens": 25}}, "after": {"method": "模型从候选选句", "output": "选入门套餐前，先问清烧制", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 241, "output_tokens": 6}}},
+    {"id": "studio-body", "input": {"platform": "xhs", "goal": "leads", "topic": "手作工坊", "body": "入门套餐含陶泥和工具，不含烧制。", "material": "入门套餐含陶泥和工具，不含烧制。", "question": "想拿到能用的杯子，烧制费算在套餐里吗？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "但不包含烧制费用。若需烧制，费用需由顾客承担。", "usage": {"attempts": 1, "input_tokens": 441, "output_tokens": 34}}, "after": {"method": "模型从候选选句", "output": "入门套餐含陶泥和工具，不含烧制。如果烧制是必需项，单选入门套餐就不够。先把必需项和包含项逐一对照。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 296, "output_tokens": 6}}},
+    {"id": "walk-cover_text", "input": {"platform": "douyin", "goal": "reach", "topic": "夜游路线", "body": "全程步行，沿途有两处休息点。", "material": "全程步行，沿途有两处休息点。", "question": "想边走边拍，带长辈去能歇脚吗？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "边走边拍，带长辈歇脚", "usage": {"attempts": 1, "input_tokens": 355, "output_tokens": 18}}, "after": {"method": "模型改写", "output": "边走边拍，带长辈歇脚", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 355, "output_tokens": 18}}},
+    {"id": "walk-title", "input": {"platform": "douyin", "goal": "reach", "topic": "夜游路线", "body": "全程步行，沿途有两处休息点。", "material": "全程步行，沿途有两处休息点。", "question": "想边走边拍，带长辈去能歇脚吗？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": null, "usage": {"attempts": 2, "input_tokens": 783, "output_tokens": 56}}, "after": {"method": "模型改写", "output": "夜游路线沿途休息点", "changed": ["title"], "usage": {"attempts": 2, "input_tokens": 809, "output_tokens": 54}}},
+    {"id": "walk-body", "input": {"platform": "douyin", "goal": "reach", "topic": "夜游路线", "body": "全程步行，沿途有两处休息点。", "material": "全程步行，沿途有两处休息点。", "question": "想边走边拍，带长辈去能歇脚吗？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "全程步行，沿途有两处休息点。带长辈去是可行的，适合老年人或体力较弱者。若想边走边拍，可安排休息点附近拍照。", "usage": {"attempts": 1, "input_tokens": 433, "output_tokens": 47}}, "after": {"method": "模型改写", "output": "全程步行，沿途有两处休息点。若想边走边拍，可安排休息点附近拍照。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 433, "output_tokens": 47}}},
+    {"id": "food-cover_text", "input": {"platform": "xhs", "goal": "sales", "topic": "午间便当", "body": "工作日午间自取，不提供配送。", "material": "工作日午间自取，不提供配送。", "question": "上班没空去，可以送到办公室吗？", "instruction": "只改封面文案，突出读者最在意的一个点。"}, "before": {"output": "不提供配送", "usage": {"attempts": 1, "input_tokens": 358, "output_tokens": 12}}, "after": {"method": "模型从候选选句", "output": "得自己去取吗？", "changed": ["cover_text"], "usage": {"attempts": 1, "input_tokens": 229, "output_tokens": 6}}},
+    {"id": "food-title", "input": {"platform": "xhs", "goal": "sales", "topic": "午间便当", "body": "工作日午间自取，不提供配送。", "material": "工作日午间自取，不提供配送。", "question": "上班没空去，可以送到办公室吗？", "instruction": "只改标题，给出一个具体点击理由。"}, "before": {"output": "午间便当配送", "usage": {"attempts": 2, "input_tokens": 783, "output_tokens": 35}}, "after": {"method": "模型从候选选句", "output": "只能自取，时间怎么安排？", "changed": ["title"], "usage": {"attempts": 1, "input_tokens": 233, "output_tokens": 6}}},
+    {"id": "food-body", "input": {"platform": "xhs", "goal": "sales", "topic": "午间便当", "body": "工作日午间自取，不提供配送。", "material": "工作日午间自取，不提供配送。", "question": "上班没空去，可以送到办公室吗？", "instruction": "只改正文，和顾客原本的做法比较，写清适合谁、何时不用选。"}, "before": {"output": "工作日午间自取，不提供配送。若需送至办公室，请提前与我们联系，我们将尽力安排。", "usage": {"attempts": 1, "input_tokens": 433, "output_tokens": 34}}, "after": {"method": "模型从候选选句", "output": "工作日午间自取，不提供配送。能按时去取再订。抽不出时间，先别订。", "changed": ["body"], "usage": {"attempts": 1, "input_tokens": 277, "output_tokens": 6}}}
+  ],
+  "batches": [
+    {
+      "platform": "xhs",
+      "topic": "第一次手冲体验课",
+      "assets": [
+        {
+          "id": "temporary",
+          "kind": "产品信息",
+          "name": "门店活动",
+          "content": "周六在南门店办手冲体验课，只收6人，每人69元。店里提供器具和咖啡豆。私信「手冲」预约。"
+        }
+      ],
+      "question": "第一次手冲要自备器具吗？",
+      "attempts": [
+        {
+          "input_tokens": 3145,
+          "output_tokens": 4454,
+          "seconds": 90.281
+        },
+        {
+          "input_tokens": 688,
+          "output_tokens": 44,
+          "seconds": 0.927
+        }
+      ],
+      "selection": "{\"新手准备\": 1, \"同行预算\": 1, \"日程冲突\": 1, \"到店路程\": 1, \"动手体验\": 1, \"人数上限\": 1}",
+      "drafts": [
+        {
+          "title": "第一次手冲体验课，新手怎么准备",
+          "body": "要先买一套器具吗？\n店里提供器具和咖啡豆。\n把买器具的决定留到体验之后。先试试握在手里的感觉，再想自己会不会常用。\n你准备先试哪件器具？",
+          "cover_text": "要先买一套器具吗？",
+          "angle": "新手准备",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "店里提供器具和咖啡豆"
+            }
+          ],
+          "basis": "sourced",
+          "check": "checked"
+        },
+        {
+          "title": "第一次手冲体验课，先算同行预算",
+          "body": "费用按人还是按场算？\n周六在南门店办手冲体验课，只收6人，每人69元。\n把同行人数乘以每人费用，再和各自能接受的预算比。\n你要算几个人的费用？",
+          "cover_text": "费用按人还是按场算？",
+          "angle": "同行预算",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        },
+        {
+          "title": "第一次手冲体验课，约之前先对时间",
+          "body": "哪天能一起空出来？\n周六在南门店办手冲体验课，只收6人，每人69元。\n把大家都有空的日期圈出来。日期对不上，先别急着约。\n你和同伴哪天都方便？",
+          "cover_text": "哪天能一起空出来？",
+          "angle": "日程冲突",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        },
+        {
+          "title": "第一次手冲体验课，这趟路值得跑吗",
+          "body": "来回要留多久？\n周六在南门店办手冲体验课，只收6人，每人69元。\n先看从家出发的路线。把路上时间算进去，再决定要不要专程去一趟。\n你打算从哪里出发？",
+          "cover_text": "来回要留多久？",
+          "angle": "到店路程",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        },
+        {
+          "title": "第一次手冲体验课，在家试还是去现场",
+          "body": "想动手还是先看看？\n周六在南门店办手冲体验课，只收6人，每人69元。\n先看自己想学哪一步。在家看演示能弄懂的部分，可以先自己试，想动手练的部分再问现场能不能做。\n你最想亲手试哪一步？",
+          "cover_text": "想动手还是先看看？",
+          "angle": "动手体验",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        },
+        {
+          "title": "第一次手冲体验课，几个人一起去？",
+          "body": "同行的人都能参加吗？\n周六在南门店办手冲体验课，只收6人，每人69元。\n先看人数上限，再核对还有几个位置。人数上限不代表剩余名额。\n你想和几个人一起去？",
+          "cover_text": "同行的人都能参加吗？",
+          "angle": "人数上限",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        }
+      ]
+    },
+    {
+      "platform": "douyin",
+      "topic": "第一次手冲体验课",
+      "assets": [
+        {
+          "id": "temporary",
+          "kind": "产品信息",
+          "name": "门店活动",
+          "content": "周六在南门店办手冲体验课，只收6人，每人69元。店里提供器具和咖啡豆。私信「手冲」预约。"
+        }
+      ],
+      "question": "第一次手冲要自备器具吗？",
+      "attempts": [
+        {
+          "input_tokens": 2766,
+          "output_tokens": 3021,
+          "seconds": 52.207
+        },
+        {
+          "input_tokens": 690,
+          "output_tokens": 44,
+          "seconds": 0.577
+        }
+      ],
+      "selection": "{\"新手准备\": 1, \"同行预算\": 1, \"日程冲突\": 1, \"到店路程\": 1, \"动手体验\": 1, \"人数上限\": 1}",
+      "drafts": [
+        {
+          "title": "第一次手冲体验课，新手怎么准备",
+          "body": "要先买一套器具吗？\n店里提供器具和咖啡豆。\n把买器具的决定留到体验之后。先试试握在手里的感觉，再想自己会不会常用。\n你准备先试哪件器具？",
+          "cover_text": "要先买一套器具吗？",
+          "angle": "新手准备",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "店里提供器具和咖啡豆"
+            }
+          ],
+          "basis": "sourced",
+          "check": "checked"
+        },
+        {
+          "title": "第一次手冲体验课，先算同行预算",
+          "body": "费用按人还是按场算？\n周六在南门店办手冲体验课，只收6人，每人69元。\n把同行人数乘以每人费用，再和各自能接受的预算比。\n你要算几个人的费用？",
+          "cover_text": "费用按人还是按场算？",
+          "angle": "同行预算",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        },
+        {
+          "title": "第一次手冲体验课，约之前先对时间",
+          "body": "哪天能一起空出来？\n周六在南门店办手冲体验课，只收6人，每人69元。\n把大家都有空的日期圈出来。日期对不上，先别急着约。\n你和同伴哪天都方便？",
+          "cover_text": "哪天能一起空出来？",
+          "angle": "日程冲突",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        },
+        {
+          "title": "第一次手冲体验课，这趟路值得跑吗",
+          "body": "来回要留多久？\n周六在南门店办手冲体验课，只收6人，每人69元。\n先看从家出发的路线。把路上时间算进去，再决定要不要专程去一趟。\n你打算从哪里出发？",
+          "cover_text": "来回要留多久？",
+          "angle": "到店路程",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        },
+        {
+          "title": "第一次手冲体验课，在家试还是去现场",
+          "body": "想动手还是先看看？\n周六在南门店办手冲体验课，只收6人，每人69元。\n先看自己想学哪一步。在家看演示能弄懂的部分，可以先自己试，想动手练的部分再问现场能不能做。\n你最想亲手试哪一步？",
+          "cover_text": "想动手还是先看看？",
+          "angle": "动手体验",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        },
+        {
+          "title": "第一次手冲体验课，几个人一起去？",
+          "body": "同行的人都能参加吗？\n周六在南门店办手冲体验课，只收6人，每人69元。\n先看人数上限，再核对还有几个位置。人数上限不代表剩余名额。\n你想和几个人一起去？",
+          "cover_text": "同行的人都能参加吗？",
+          "angle": "人数上限",
+          "evidence": [
+            {
+              "asset_id": "temporary",
+              "quote": "周六在南门店办手冲体验课，只收6人，每人69元"
+            }
+          ],
+          "basis": "hypothesis",
+          "check": "needs_input"
+        }
+      ]
+    }
+  ]
+}

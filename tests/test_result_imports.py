@@ -147,6 +147,42 @@ class ResultImportTests(unittest.TestCase):
         self.post('/api/tracking/'+cid,{'status':'draft'})
         self.assertFalse(self.post('/api/results/preview',request)[1]['valid'])
 
+    def test_explicit_feedback_window_ignores_unmatched_rows(self):
+        acc=self.account("门店")
+        self.formal(self.ids[:3])
+        for i,cid in enumerate(self.ids[:3]):
+            self.bind(cid,acc,"post"+str(i),"organic" if i!=1 else "paid")
+            self.post("/api/results/"+cid,{"window":"7d","results":{"leads":i}})
+            self.post("/api/results/"+cid,{"window":"24h","results":{"views":13}})
+            if i==1:
+                self.assertEqual(jobs.history_results(self.p,"xhs","leads",acc,"7d"),[])
+        self.assertEqual(jobs.history_results(self.p,"xhs","leads",acc,"off"),[])
+        rows=jobs.history_results(self.p,"xhs","leads",acc,"7d")
+        self.assertEqual(sorted(r["results"]["windows"]["7d"]["leads"] for r in rows),[0,2])
+        self.assertTrue(all(list(r["results"]["windows"])==["7d"] for r in rows))
+
+    def test_feedback_cutoff_does_not_leave_a_single_out_of_group_post(self):
+        acc = self.account("门店")
+        first = self.ids[0]
+        self.formal([first])
+        stamp = "2020-04-01T12:00:00+00:00"
+        with fixtures.D.db() as c:
+            for index in range(13):
+                cid = fixtures.D.uid()
+                c.execute("""INSERT INTO creation_outputs(id,project_id,source_id,task_id,data,created_at)
+                    SELECT ?,project_id,source_id,task_id,data,created_at FROM creation_outputs WHERE id=?""",(cid,first))
+                c.execute("""INSERT INTO creation_tracking(creation_id,project_id,status,account_id,published_at)
+                    VALUES(?,?,'published',?,?)""",(cid,self.p,acc,stamp))
+                metrics = {"windows":{"7d":{"published_at":stamp,"leads":index}}}
+                c.execute("INSERT INTO creation_results VALUES(?,?,?,?)",
+                          (cid,self.p,fixtures.D.dumps(metrics),f"2020-05-{index+1:02d}"))
+                if index < 2:
+                    c.execute("INSERT INTO publication_bindings(creation_id,project_id,account_id,platform,post_id,traffic_type,revision) VALUES(?,?,?,'xhs',?,'paid',0)",
+                              (cid,self.p,acc,cid))
+        rows = jobs.history_results(self.p,"xhs","leads",acc,"7d")
+        self.assertEqual(len(rows),11)
+        self.assertEqual({r["traffic_type"] for r in rows},{"unknown"})
+
     def test_selected_account_filters_goal_metric_before_twelve_work_limit(self):
         acc = self.account('只看有效咨询')
         first, second = self.ids[:2]

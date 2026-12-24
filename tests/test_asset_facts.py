@@ -104,6 +104,14 @@ class AssetFactsTests(unittest.TestCase):
         facts = next(a for a in self.ws()["assets"] if a["id"] == asset["id"])["facts"]
         self.assertEqual([f["category"] for f in facts], ["卖什么", "购买路径"])
         self.assertFalse(any(f["demo"] for f in facts))
+        self.assertEqual(facts[1]["fact"], "私信咨询")
+
+    def test_business_plans_and_negation_do_not_become_available_offers(self):
+        for sentence,quote in (("计划推出七天试用", "七天试用"), ("不支持私信下单","私信下单")):
+            raw = {"facts":[{"category":"购买路径","fact":quote,"quote":quote}]}
+            result = adapters.validate_facts(raw,sentence+"。")
+            self.assertEqual(result[0]["fact"],sentence)
+            self.assertEqual(result[0]["quote"],sentence)
 
     def test_fabricated_quote_rejected(self):
         content = "山野咖啡冷萃挂耳，12 克一包。"

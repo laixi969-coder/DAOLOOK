@@ -410,6 +410,26 @@ RELEASES.append(("skill_release_2026_11_27_hiccai_baokuan", {
     **{platform + "_original": VISUAL_BAOKUAN_PROMPT for platform in ("tiktok", "instagram", "youtube", "overseas")},
 }))
 
+def creation_prompt(version, platform):
+    """Remove conflicting instructions only from the shipped domestic presets, never an admin edit."""
+    section = BAOKUAN_XHS_SECTION if platform == "xhs" else BAOKUAN_DOUYIN_SECTION
+    bases = (XHS_CREATION_V5, XHS_ORIGINAL_V1) if platform == "xhs" else (DOUYIN_CREATION_V5, DOUYIN_ORIGINAL_V1)
+    if not any(version == _inject_methodology(base, section) for base in bases):
+        return version
+    # The current task supplies the decision rules. Keep the platform form, rhythm and production
+    # constraints, without prescribing pain, competitor superiority or a particular example product.
+    concise = section.split("- 语感校准", 1)[0].replace(
+        BAOKUAN_GLOBAL_CORE, "用一个有依据的动作、物件或短句留下记忆点，避免套话。")
+    text = version.replace(section, concise.rstrip())
+    text = text.replace("正文用「XX」占位", "正文省略缺项").replace("脚本用「XX」占位", "脚本省略缺项")
+    text = text.replace("没有就写 XX 并记入 missing", "没有只记入 missing")
+    text = text.replace("最→很、第一→少有、治疗→改善", "删去无法证明的主张")
+    text = text.replace("只使用资料与参考中出现过的事实", "只使用 assets 中的事实").replace(
+        "只使用资料与参考中出现的事实", "只使用 assets 中的事实")
+    text = text.replace("资料和参考里已有的事实", "assets 中的事实").replace("资料和参考里的事实", "assets 中的事实")
+    return "\n".join(line for line in text.splitlines() if not line.startswith("投放不是创作步骤"))
+
+
 SKILL_NAMES = [
     "xhs_analysis",
     "douyin_analysis",

@@ -188,6 +188,23 @@ class RewriteTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     adapters.rewrite(draft, "换标题", "", "douyin")
 
+    def test_body_only_protects_other_fields_and_filters_unsupported_old_and_new_offers(self):
+        draft = {**adapters.demo_outputs("xhs", "体验课", 1)[0], "demo":False, "goal":"sales",
+                 "body":"马上抢购，最后3个名额。"}
+        assets = [{"id":"course","content":"手冲课限6人。私信预约。"}]
+        def provider(prompt, schema, version, kind, validator):
+            self.assertNotIn("最后3个", prompt["draft"]["body"])
+            reply = {"output":{"body":"手冲课限6人，系统自动分配名额。预约即享优惠。私信预约。",
+                               "title":"越界标题", "comments":{"pinned":"越界评论"}, "tags":["改标签"]}}
+            validator(reply)
+            return reply,"local"
+        with patch.object(adapters,"model_json",side_effect=provider):
+            result,_ = adapters.rewrite(draft,"只改正文，写明预约方式。","","xhs",assets=assets)
+        self.assertEqual(result["body"], "手冲课限6人。私信预约。")
+        for key in ("title","comment_layout","tags","titles","image_suggestions"):
+            self.assertEqual(result[key],draft[key])
+        self.assertIn("最后3个", draft["body"])
+
     def test_storyboard_only_edit_checks_spoken_price_and_preserves_metadata(self):
         draft = {**adapters.demo_outputs("douyin", "冷萃", 1)[0], "demo":False, "goal":"sales",
                  "image_asset_ids":["photo"], "campaign_metadata":{"owner":"项目甲"}, "script":"原口播"}

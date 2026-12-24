@@ -148,7 +148,12 @@ def with_current_facts(c, ident, project, output, platform, revision_number):
     assets = draft_sources.for_creation(c, ident, project)
     if revision_number:
         return recheck(output, platform, assets)
-    return {**output, "quality": content_quality.assess(output, assets, platform)}
+    quality = content_quality.assess(output, assets, platform)
+    # Batch comparisons require sibling drafts. Keep the original advisory on revision zero
+    # while recomputing every factual check against the current selection.
+    if output.get("quality", {}).get("hints"):
+        quality["hints"] = output["quality"]["hints"]
+    return {**output, "quality": quality}
 
 
 def save(ident, project, expected, changes=None, restore=None, edit_minutes=None):

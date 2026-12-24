@@ -22,8 +22,10 @@ class TaskAdmissionError(ValueError):
         self.retry_after = retry_after
 
 
-def history_results(project, platform, goal, account_id=None):
+def history_results(project, platform, goal, account_id=None, period=None):
     """Only this project's same-platform, same-objective published results."""
+    if period == "off" or (period and not account_id):
+        return []
     with db() as c:
         rows = c.execute(
             "SELECT o.data,r.data AS results,r.updated_at,k.published_at,k.account_id,COALESCE(b.traffic_type,'unknown') AS traffic_type,COALESCE(json_extract(o.data,'$.target_platform'),s.platform) AS platform FROM creation_results r "
@@ -33,8 +35,8 @@ def history_results(project, platform, goal, account_id=None):
             "AND COALESCE(json_extract(o.data,'$.demo'),0)=0 AND json_extract(o.data,'$.goal')=? "
             "AND (COALESCE(json_extract(o.data,'$.target_platform'),s.platform)=? "
             "OR (?='overseas' AND COALESCE(json_extract(o.data,'$.target_platform'),s.platform) IN ('tiktok','instagram','youtube'))) "
-            f"AND (? IS NULL OR {HAS_GOAL_METRIC}) ORDER BY r.updated_at DESC,o.id DESC LIMIT 12",
-            (account_id, account_id, project, goal, platform, platform, account_id),
+            f"AND (? IS NULL OR {HAS_GOAL_METRIC}) ORDER BY r.updated_at DESC,o.id DESC LIMIT ?",
+            (account_id, account_id, project, goal, platform, platform, account_id, 120 if period else 12),
         ).fetchall()
     result = []
     for row in rows:
@@ -44,10 +46,25 @@ def history_results(project, platform, goal, account_id=None):
         metrics = json.loads(row["results"])
         if "windows" in metrics:
             metrics["windows"] = production.current_windows(metrics, row["published_at"])
+        if period:
+            entry = metrics.get("windows", {}).get(period, {})
+            if entry.get({"sales":"orders","leads":"leads","reach":"views"}.get(goal)) is None:
+                continue
+            metrics = {"windows":{period:entry}}
         result.append({"title": output.get("title"), "angle": output.get("angle"), "platform": row["platform"],
                        "results": metrics, "source": "用户填写或导入，未经平台验证",
                        "account_id": row["account_id"], "traffic_type": row["traffic_type"],
                        "published_at": row["published_at"], "recorded_at": row["updated_at"]})
+    if period:
+        # Do not draw comparisons from a single post in a traffic/platform group.
+        from collections import Counter
+        def group(row):
+            return row["platform"], row["traffic_type"]
+        counts = Counter(map(group, result))
+        result = [row for row in result if counts[group(row)] >= 2][:12]
+        # Truncation can leave just one post from a different traffic source.
+        counts = Counter(map(group, result))
+        result = [row for row in result if counts[group(row)] >= 2]
     return result[:12]
 
 
@@ -94,7 +111,9 @@ def selected_facts(c, assets):
         "JOIN asset_facts f ON f.asset_id=a.id AND instr(a.content,f.quote)>0",
         (dumps(texts),),
     ).fetchall()
-    return [dict(r) for r in rows]
+    # Older summaries may broaden a quote (e.g. consultation to purchase).
+    return [{**dict(r), "fact": r["quote"]} if r["category"] in ("购买路径", "可信证据") else dict(r)
+            for r in rows]
 
 
 def rewrite_target(c, ident, project, revision):
@@ -271,7 +290,7 @@ def submit_many(user, project, kind, payloads, actor=None, request_id="", *, con
                     payload["question_context"] = []
                     resource_limits.validate_inputs(payload)
                     payload["question_context"] = questions.context(
-                        c, project, platform, topic + " " + payload.get("requirements", ""),
+                        c, project, platform, topic + " " + payload.get("temporary", "")[:500] + " " + payload.get("requirements", ""),
                         payload.get("observation_id"), selected_facts(c, rows), rows,
                         account_id=payload.get("feedback_account_id") or payload.get("brief", {}).get("feedback_account_id"))
                     while payload["question_context"]:
@@ -574,7 +593,7 @@ def _run(ident):
             previous=previous,
             demo=demo,
             goal=payload.get("goal", "leads"),
-            history_results=history_results(t["project_id"], content["platform"], payload.get("goal", "leads"), payload.get("feedback_account_id")),
+            history_results=history_results(t["project_id"], content["platform"], payload.get("goal", "leads"), payload.get("feedback_account_id"),payload.get("feedback_window")),
             facts=facts,
             observations=payload.get("question_context", []),
         )
@@ -620,7 +639,7 @@ def _run(ident):
                 batch,
                 previous=previous,
                 demo=demo,
-                history_results=history_results(t["project_id"], brief["platform"], brief.get("goal", "leads"), brief.get("feedback_account_id")),
+                history_results=history_results(t["project_id"], brief["platform"], brief.get("goal", "leads"), brief.get("feedback_account_id"),brief.get("feedback_window")),
                 observations=payload.get("question_context", []),
             )
         else:
@@ -633,7 +652,7 @@ def _run(ident):
                 batch,
                 previous=previous,
                 demo=demo,
-                history_results=history_results(t["project_id"], brief["platform"], brief.get("goal", "leads"), brief.get("feedback_account_id")),
+                history_results=history_results(t["project_id"], brief["platform"], brief.get("goal", "leads"), brief.get("feedback_account_id"),brief.get("feedback_window")),
                 facts=facts,
                 observations=payload.get("question_context", []),
             )

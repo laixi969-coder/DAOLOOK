@@ -36,7 +36,7 @@ class PublishPackTests(unittest.TestCase):
 
     def confirm_with_price(self):
         aid = self.post("/api/assets", {"kind": "产品信息", "name": "门店价格",
-                                        "content": "本周到店价199元，仅限会员。"})[1]["id"]
+                                        "content": "本周到店价199元，仅限会员。营业期间可在门店购买。"})[1]["id"]
         task = self.post("/api/original", {"topic": "价格", "platform": "xhs", "assets": [aid],
                                            "skip_question": True})[1]["task_ids"][0]
         with D.db() as c:
@@ -47,6 +47,31 @@ class PublishPackTests(unittest.TestCase):
 
     def get(self, extra="", project=None, revision=0):
         return self.c.req(self.route + f"/publish-pack?project_id={project or self.project}&revision={revision}" + extra)
+
+    def test_final_title_and_unpictured_body_rechecked_by_both_exports(self):
+        with D.db() as c:
+            self.content.update(title="七天试用", body="拆开纸封。\n冲泡挂耳。\n到京东下单。", goal="sales",
+                                cta="欢迎咨询。", missing=["内部记录"], quality={"status": "checked"})
+            c.execute("UPDATE creation_outputs SET data=? WHERE id=?", (D.dumps(self.content), "b"*32))
+        self.confirm_with_price()
+        path = self.route + "/publish-pack/studio"
+        view = self.post(path, {"revision": 0})[1]
+        self.assertTrue(any("标题" in m and "试用" in m for m in view["issues"]), view["issues"])
+        self.assertTrue(any("正文" in m and "京东" in m for m in view["issues"]), view["issues"])
+        self.assertEqual(set(view["copy"]), {"title", "body", "tags"})
+        args = dict(action="export", confirmed=True, revision=0, state=view["state"],
+                    digests=[p["digest"] for p in view["pages"]], files=["a"*64]*3)
+        self.assertEqual(self.post(path, args)[0], 409)
+        self.assertEqual(self.get("&check=" + self.get()[1]["state"])[0], 409)
+        self.assertEqual(self.post(path, {**args, "roles": ["cover"], "files": ["a"*64]})[0], 200)
+        changes = {"title": "手冲挂耳", "body": "拆开纸封。\n冲泡挂耳。\n先核对包装规格和到手价。"}
+        self.assertEqual(self.post(self.route + "/edit", {"revision": 0, "changes": changes})[0], 200)
+        digest = self.c.req(self.route + "?project_id=" + self.project)[1]["source_digest"]
+        self.assertEqual(self.post(self.route + "/ready", {"revision": 1, "source_digest": digest})[0], 200)
+        fixed = self.post(path, {"revision": 1})[1]
+        self.assertFalse(fixed["issues"])
+        self.assertEqual(self.post(path, {**args, "revision": 1, "state": fixed["state"]})[0], 200)
+        self.assertEqual(self.get("&check=" + self.get(revision=1)[1]["state"], revision=1)[0], 200)
 
     def test_confirmation_project_and_revision_required_for_preview_and_export(self):
         self.assertEqual(self.get()[0], 409)
@@ -147,7 +172,7 @@ class PublishPackTests(unittest.TestCase):
         self.assertNotIn("state", result)
 
     def test_changes_to_selected_facts_invalidate_confirmation_and_open_download(self):
-        product = {"name":"门店价格","kind":"产品信息","content":"本周到店价199元，仅限会员。"}
+        product = {"name":"门店价格","kind":"产品信息","content":"本周到店价199元，仅限会员。营业期间可在门店购买。"}
         aid = self.post("/api/assets", product)[1]["id"]
         task = self.post("/api/original",{"topic":"价格","platform":"xhs","assets":[aid],"skip_question":True})[1]["task_ids"][0]
         cid = "b"*32
@@ -164,7 +189,7 @@ class PublishPackTests(unittest.TestCase):
         original = view()["source_digest"]
         self.assertEqual(confirm(original)[0],200)
         old_pack = self.get()[1]["state"]
-        self.c.req("/api/assets/"+aid,"PATCH",{**product,"project_id":self.project,"content":"目前到店价299元。"})
+        self.c.req("/api/assets/"+aid,"PATCH",{**product,"project_id":self.project,"content":product["content"].replace("199", "299")})
         updated = view()
         self.assertTrue(updated["readiness_stale"])
         self.assertIsNone(updated["ready_at"])

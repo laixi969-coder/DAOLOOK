@@ -24,6 +24,18 @@ class IntakeRuleTests(unittest.TestCase):
     def test_sales_with_purchase_path_ok(self):
         self.assertIsNone(intake.blocking_question("sales", [{"content": "扫码进小店下单"}], ""))
 
+    def test_prices_keep_variants_and_exclude_unconfirmed_or_prohibited_routes(self):
+        for material in ("产品A售价19元，产品B售价29元。京东下单。", "小杯19元，大杯29元。京东下单。",
+                         "产品A售价19.00元。产品A售价19元。京东下单。"):
+            self.assertIsNone(intake.blocking_question("sales", [], material))
+        for material in ("A款19元，A款29元。", "A款19元，另有29元。"):
+            self.assertEqual(intake.blocking_question("sales", [], material)["id"], "price_conflict")
+        for material in ("不支持京东下单。", "计划推出私信预约。", "顾客问能否在小店下单？"):
+            self.assertEqual(intake.blocking_question("sales", [{"kind":"禁用词","content":"电话下单"}],
+                                                      "小杯19元。" + material)["id"], "purchase_path")
+        self.assertIsNone(intake.blocking_question("sales", [], "不支持电话，支持私信预约。"))
+
+
     def test_sales_price_alone_does_not_identify_purchase_path(self):
         q = intake.blocking_question("sales", [], "单盒 128 元，欢迎购买")
         self.assertEqual(q["id"], "purchase_path")
@@ -94,6 +106,24 @@ class IntakeApiTests(unittest.TestCase):
                 (sid, self.p, "xhs", "https://x.example/note", D.dumps({"platform": "xhs", "title": "参考笔记", "likes": 10, "url": "https://x.example/note"}), 1, D.now()),
             )
         return sid
+
+    def test_price_question_precedes_contact_in_original_and_reference(self):
+        common = {"temporary": "拆旧按面积结算，私信咨询。", "goal": "leads",
+                  "observation": {"text": "拆旧每平方米多少钱？", "source": "customer_quote"}}
+        for route, attrs in (("/api/create", {"source_id": self.saved_source()}),
+                             ("/api/original", {"platform": "xhs", "topic": "旧房装修"})):
+            code, res = self.post(route, {**common, **attrs})
+            self.assertEqual(code, 200)
+            self.assertEqual(res["ask"]["id"], "price_answer")
+            self.assertNotIn("task_ids", res)
+            code, res = self.post(route, {**common, **attrs, "answer": "拆旧每平方米39元，清运另计。"})
+            self.assertIn("task_ids", res)
+            with D.db() as c:
+                payload = json.loads(c.execute("SELECT payload FROM tasks WHERE id=?", (res["task_ids"][0],)).fetchone()[0])
+            self.assertIn("清运另计", payload["temporary"])
+            self.assertNotIn("多少钱", payload["temporary"])
+            self.assertIn("多少钱", payload["question_context"][0]["text"])
+
 
     def test_create_asks_once_then_merges_answer(self):
         sid = self.saved_source()

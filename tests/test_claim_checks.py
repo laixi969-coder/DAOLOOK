@@ -16,6 +16,33 @@ class ClaimCheckTests(unittest.TestCase):
                 self.assertIn(quote["quote"], original)
         return checks, issues
 
+    def test_demo_does_not_ask_for_supplied_information_or_echo_private_notes(self):
+        from server import adapters
+        material = dict(id="temporary",content="手冲体验课只收 6 人，每人 69 元。适合初学者。")
+        draft = adapters.demo_outputs("xhs","手冲体验课",1,[material])[0]
+        self.assertIn("69 元",draft["body"])
+        self.assertNotIn("请补充",draft["body"])
+        material["content"]="内部成本 23 元。"
+        self.assertNotIn("23 元",adapters.demo_outputs("xhs","手冲体验课",1,[material])[0]["body"])
+
+    def test_event_capacity_and_store_name_survive_rephrasing(self):
+        source = "周六在南门店办手冲体验课，只收 6 人，每人 69 元，提供器具和咖啡豆。私信「手冲」预约。"
+        for text in (source, source.replace("体验课，", "体验课。")):
+            checks, issues = self.check(source, text)
+            self.assertEqual(issues, [])
+            self.assertEqual({c["kind"] for c in checks}, {"price", "capacity", "channel"})
+        for before, after in [("6 人", "60 人"), ("69 元", "99 元")]:
+            checks, issues = self.check(source, source.replace(before, after))
+            self.assertTrue(issues)
+            pending = [c for c in checks if c["status"] == "review"]
+            self.assertEqual(len(pending), 1)
+            self.assertIn(before, pending[0]["suggestion"])
+        self.assertEqual(self.check(source, "两人团购，镜头前有 6 人")[0], [])
+        for source in ["会员价69元", "线上69元，门店99元", "仅限南门店69元"]:
+            checks, issues = self.check(source, "每人 79 元")
+            self.assertTrue(issues)
+            self.assertNotIn("suggestion", checks[0])
+
     def test_otherwise_valid_citation_cannot_cover_a_changed_price(self):
         output = {"title": "到店体验", "body": "现在只要99元。欢迎留言咨询。", "audience": "顾客",
                   "value": "了解价格", "cta": "欢迎留言咨询。", "evidence": [{"asset_id": "p", "quote": "售价199元"}]}
@@ -33,6 +60,9 @@ class ClaimCheckTests(unittest.TestCase):
             ("美式售价19元", "美式售价19元", "拿铁售价19元"),
             ("小份15元和大份25元", "大份25元", "大份15元"),
             ("小杯每杯250毫升，大杯每杯500毫升", "大杯500ml", "大杯250ml"),
+            ("试饮装每包5克和正装每包100克", "试饮装每包5克", "试饮装每包100克"),
+            ("试吃装9元，正装39元", "试吃装9元", "试吃装39元"),
+            ("小样2毫升，正装50毫升", "小样2ml", "小样50ml"),
             ("250ml装99元、500ml装199元", "0.5升装199元", "0.5升装99元"),
         ]:
             with self.subTest(source=source):
@@ -128,6 +158,51 @@ class ClaimCheckTests(unittest.TestCase):
         self.assertEqual(self.check("咖啡每包12克", "预算100元怎么挑礼物？在淘宝搜灵感。加入250毫升水。欢迎私信咨询。"), ([], []))
         for platform in ("youtube", "tiktok"):
             self.assertEqual(content_quality.assess({"body": "售价99元"}, [], platform)["claim_checks"], [])
+
+    def test_time_sensitive_quantities_and_social_proof_require_evidence(self):
+        self.assertTrue(self.check("库存仅剩3件", "库存仅剩3件")[1])
+        self.assertTrue(self.check("2026年11月25日库存仅剩3件", "2026年11月25日库存仅剩3件")[1])
+        self.assertFalse(self.check("2026年11月26日库存仅剩3件", "2026年11月26日库存仅剩3件")[1])
+        for copy in ("累计售出1万件", "回购率98%", "好评率99.9%", "已有300人报名"):
+            self.assertTrue(self.check("上次活动有不少人咨询", copy)[1], copy)
+            self.assertFalse(self.check(copy, copy)[1], copy)
+            self.assertTrue(self.check("目标" + copy, copy)[1])
+        self.assertTrue(self.check("A款回购率98%", "B款回购率98%")[1])
+        self.assertTrue(self.check("去年累计售出1万件", "累计售出1万件")[1])
+        self.assertFalse(self.check("去年累计售出1万件", "去年累计售出1万件")[1])
+
+
+    def test_booking_is_separate_from_delivery_and_quantity_is_not_remaining_stock(self):
+        reference = "双人套餐399元，含8张精修。选片后五个工作日交付。可到店预约。"
+        self.assertFalse(self.check(reference, "选片后五个工作日交付，可到店预约。")[1])
+        for claim in ("五个工作日交付", "当天交付", "保证按时到货", "名额仅剩2个", "私信预订", "周六能拿"):
+            self.assertTrue(self.check(reference, claim)[1],claim)
+        self.assertTrue(self.check("限6人。", "最后3个名额。")[1])
+        self.assertTrue(self.check("店里提供器具。", "可自行准备茶具。")[1])
+        self.assertFalse(self.check("可以自带手写卡片。", "可自带手写卡片。")[1])
+        self.assertTrue(self.check("可以自带手写卡片。", "需要自带手写卡片。")[1])
+        self.assertFalse(self.check("周六能拿。", "周六能拿。")[1])
+
+    def test_trial_policy_needs_the_same_scope_and_current_business_evidence(self):
+        self.assertFalse(self.check("A款支持七天试用，仅限新客。", "新客A款可试用7天。")[1])
+        for source in ("支持七天退货", "A款试用三天", "A款不支持七天试用", "B款七天试用",
+                       "A款七天试用，仅限新客", "计划推出A款七天试用", "A款七天试用（示意）",
+                       "A款七天试用，截止2026年1月1日", "A款可以七天试用吗？"):
+            with self.subTest(source=source):
+                self.assertTrue(self.check(source, "A款支持七天试用")[1])
+        self.assertTrue(self.check("A款支持七天试用", "支持七天试用")[1])
+        self.assertTrue(self.check("支持七天试用", "免费试用7天")[1])
+        self.assertEqual(self.check("", "一包试用装，七天出差怎么带？"), ([], []))
+
+    def test_order_pressure_and_link_claims_need_support(self):
+        for text in ("仅剩3件", "库存仅剩三件", "仅限今天", "限时抢购", "点击下方链接下单", "立即下单"):
+            self.assertTrue(self.check("杯身有刻度", text)[1], text)
+        self.assertEqual(self.check("", "下单前先核对规格和到手价。欢迎私信咨询。"), ([], []))
+        self.assertTrue(self.check("拟在京东上架", "在京东下单")[1])
+        for source, copy in [("私信咨询购买方式", "私信下单"), ("可私信预约", "私信下单"),
+                             ("支持七天试用吗？", "支持七天试用"), ("七天试用？", "七天试用"), ("顾客问这款99元吗？", "售价99元"),
+                             ("拟免费试用7天", "免费试用7天"), ("七天退货", "七天无理由退货")]:
+            self.assertTrue(self.check(source, copy)[1], source)
 
     def test_demo_edits_show_local_checks_alongside_the_demo_label(self):
         assets = [{"id": "p", "content": "售价199元"}]

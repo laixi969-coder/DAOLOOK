@@ -5,7 +5,7 @@ import html
 import re
 import unicodedata
 
-VERSION = "daolook-cover-1.4"
+VERSION = "daolook-cover-1.5"
 STYLES = [
     {
         "id": "brand",
@@ -40,7 +40,8 @@ TOKEN_RE = re.compile(
 )
 
 
-def plan(output):
+def plan(output, assets=None):
+    from .content_quality import cover_choices
     title = str(
         output.get("cover_text") or output.get("title") or "写下你的封面标题"
     ).strip()
@@ -57,6 +58,7 @@ def plan(output):
     )
     return {
         "styles": STYLES,
+        "choices": cover_choices(output, assets) if assets else [],
         "recommended": recommended,
         "hook": hook,
         "reason": "根据稿件中的方法类关键词推荐。"
@@ -181,12 +183,24 @@ def cover_units(text):
 
 
 def fit_title(value, width, preferred_size, max_height):
+    # A short question may overflow by just its final particle and punctuation.
+    # Fit it on one line if that only takes a small reduction in type size.
+    if value and "\n" not in value:
+        size = min(preferred_size, int(width / cover_units(value)))
+        if size >= preferred_size * .85 and round(size * 1.17) <= max_height:
+            return [value], size, round(size * 1.17)
     # Confirmed publication copy can be longer than a studio headline.
     for wrapper in (semantic_wrap, wrap):
         for size in (preferred_size, 64, 48, 36, 29):
             leading = round(size * 1.17)
             lines = wrapper(value, width / size, cover_units)
             if len(lines) * leading <= max_height:
+                if (len(lines) == 2 and "\n" not in value and cover_units(lines[-1]) <= 3):
+                    # Preserve punctuation and number-unit pairs when balancing the two lines.
+                    for capacity in range(round(cover_units(value) / 2), int(width / size)):
+                        pair = semantic_wrap(value, capacity, cover_units)
+                        if len(pair) == 2 and all(3 <= cover_units(s) <= width / size for s in pair):
+                            return pair, size, leading
                 return lines, size, leading
     if "\n" in value:
         return fit_title(" ".join(value.split()), width, preferred_size, max_height)

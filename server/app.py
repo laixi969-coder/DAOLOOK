@@ -887,6 +887,7 @@ class Handler(BaseHTTPRequestHandler):
                     "observation": data.get("observation"),
                     "observation_id": last.get("observation_id"),
                     "feedback_account_id": data.get("feedback_account_id", last.get("feedback_account_id")),
+                    "feedback_window": data.get("feedback_window",last.get("feedback_window")),
                 }
                 # 追加生成时沿用客户端对追问的显式选择
                 for flag in ("skip_question", "answer"):
@@ -904,6 +905,10 @@ class Handler(BaseHTTPRequestHandler):
                     ("goal", "leads"),
                 ]
             }
+            if data.get("feedback_window") is not None:
+                if data["feedback_window"] not in ("off","24h","7d","30d"):
+                    raise Error("请选择有效的观察期")
+                payload["feedback_window"]=data["feedback_window"]
             if data.get("feedback_account_id"):
                 with db() as c:
                     payload['feedback_account_id'] = result_imports.account(c, project_id, data['feedback_account_id'])
@@ -919,7 +924,7 @@ class Handler(BaseHTTPRequestHandler):
             if not data.get("skip_question"):
                 with db() as c:
                     rows = jobs.selected_assets(c, project_id, selected, text_only=True)
-                question = intake.blocking_question(payload["goal"], rows, payload["temporary"])
+                question = intake.blocking_question(payload["goal"], rows, payload["temporary"], payload["observation"])
             if question:
                 if data.get("answer") is None:
                     return self.send({"ask": question})
@@ -991,6 +996,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise Error("请填写 2 到 200 字的创作主题")
                 requirements = data.get("requirements", "")
             feedback_account = data.get('feedback_account_id', (old_brief or {}).get('feedback_account_id'))
+            period = data.get('feedback_window',(old_brief or {}).get('feedback_window'))
+            if period is not None:
+                if period not in ("off","24h","7d","30d"):
+                    raise Error("请选择有效的观察期")
+                brief["feedback_window"]=period
             if feedback_account:
                 with db() as c:
                     brief['feedback_account_id'] = result_imports.account(c, project_id, feedback_account)
@@ -1025,7 +1035,7 @@ class Handler(BaseHTTPRequestHandler):
             if brief["platform"] in ("xhs", "douyin") and not data.get("skip_question"):
                 with db() as c:
                     rows = jobs.selected_assets(c, project_id, selected, text_only=True)
-                question = intake.blocking_question(brief["goal"], rows, temporary)
+                question = intake.blocking_question(brief["goal"], rows, temporary, payload["observation"])
             if question:
                 if data.get("answer") is None:
                     return self.send({"ask": question})
@@ -1050,8 +1060,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise Error("稿件不存在", 404)
             output_data = json.loads(output["data"])
             if path == "/api/cover/plan":
-                plan = covers.plan(output_data)
                 with db() as c:
+                    plan = covers.plan(output_data, draft_sources.for_creation(c, output["id"], project_id))
                     plan["photos"] = [dict(row) for row in c.execute(
                         "SELECT id,name FROM assets WHERE project_id=? AND kind='图片' ORDER BY created_at DESC,id DESC",
                         (project_id,),

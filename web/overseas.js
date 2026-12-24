@@ -10,6 +10,7 @@ function overseasFormValues() {
     value[name]=$(`#overseas-${name}`).value;
   value.observation=questionValues("overseas");
   value.feedback_account_id=$("#overseas-feedback-account")?.value || "";
+  value.feedback_window=value.feedback_account_id?($("#overseas-window")?.value||"7d"):"off";
   value.duration=Number($("#overseas-duration").value);
   value.assets=selectedAssetIDs("overseas-asset",S.overseasForm?.assets||[]);
   value.reference_id=S.overseasForm?.reference_id || "";
