@@ -420,7 +420,7 @@ function detail() {
   return `<button class="back" data-page="discover">${icon("back")}返回发现灵感</button>
     ${heading(esc(s.data.title),"",toolbar)}
     <div class="two-col"><section class="panel"><div class="detail-cover"><img src="${art(s)}" alt="参考主题插画"></div><div class="source-meta"><span>${esc(s.data.author || "未知作者")}</span><span>${fmt(s.data.likes)} 赞</span><span>${fmt(s.data.saves)} 收藏</span>${s.url && /^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">查看原文 ↗</a>` : ""}</div>${s.data.demo ? '<div class="notice">演示拆解：以下内容用于体验产品流程，不是真实平台抓取或模型分析。</div>' : ""}${s.data.transcript_source ? `<div class="hint">口播与字幕依据：${esc(s.data.transcript_source)}</div>` : s.data.transcript_note ? `<div class="notice">${esc(s.data.transcript_note)}；口播、镜头、节奏相关判断仅供参考。</div>` : ""}${takeaway?`<section class="wb-takeaway"><h2>${esc(takeaway.name)}</h2><p>${esc(takeaway.text)}</p></section>`:""}
-    <details class="wb-breakdown"><summary>完整拆解 · ${sections.length} 项</summary>${sections.map((a, i) => `<div class="analysis-section"><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(a.name)}</h3><p>${esc(a.text)}</p></div></div>`).join("")}</details></section><section class="panel composer"><h2>${icon("spark")} 创作我的版本</h2>${s.url && !s.data.demo && (s.platform==="douyin" || s.data.media_url) ? button("用这条原片复刻视频","rm-reference","secondary small","video",`data-id="${s.id}"`) : ""}<form id="create-form">${goalPicker("create-goal", S.goal)}${feedbackAccountPicker("create",S.feedbackAccount,s.platform,S.goal)}<label class="field"><span>本次创作要求 <small style="display:inline;font-weight:400">可选</small></span><textarea id="requirements" rows="5" placeholder="比如：改成适合独立咖啡店的日常分享，语气轻松，面向刚接触手冲的年轻人…">${esc(S.requirements)}</textarea></label><div class="field"><span>选择项目资料 <small style="display:inline;font-weight:400">可选，不会自动使用</small></span>${S.workspace.assets.length ? S.workspace.assets.map((a) => `<label class="check-row"><input type="checkbox" name="asset" value="${esc(a.id)}" ${S.selectedAssets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("") : '<p class="muted">还没有长期资料，去「项目资料」添加品牌或产品信息。</p>'}</div><div class="inline-photo-upload"><label class="field"><span>上传产品图 / 个人 IP 形象图</span><input type="file" id="creation-photo-file" accept="image/png,image/jpeg,image/webp" multiple></label>${infoTip("图片上传说明", "每张最多 2 MB，一次最多 6 张。上传后保存到当前项目并自动勾选；封面默认带入一张，可重新选择。") }</div><label class="field"><span>本次临时资料 <small style="display:inline;font-weight:400">可选</small></span><textarea id="temporary" rows="3" placeholder="补充本次需要的真实信息，不会自动存入项目">${esc(S.temporary)}</textarea></label><label class="text-btn" style="cursor:pointer">${icon("plus")}上传文本资料<input type="file" id="temporary-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label>${questionIntake("create", S.observation)}<div class="hint">预计消耗 ${S.boot.rules.create} 积分，失败自动退还</div><button class="btn primary full" type="submit" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}生成 6 到 8 条我的版本 ${icon("arrow")}</button></form><div class="actions" style="margin-top:16px">${button(`查看已有稿件 (${S.workspace.creations.filter((c) => c.source_id === s.id).length})`, "source-creations", "secondary small", "edit")}</div></section></div>`;
+    <details class="wb-breakdown"><summary>完整拆解 · ${sections.length} 项</summary>${sections.map((a, i) => `<div class="analysis-section"><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(a.name)}</h3><p>${esc(a.text)}</p></div></div>`).join("")}</details></section><section class="panel composer"><h2>${icon("spark")} 创作我的版本</h2>${s.url && !s.data.demo && (s.platform==="douyin" || s.data.media_url) ? button("用这条原片复刻视频","rm-reference","secondary small","video",`data-id="${s.id}"`) : ""}<form id="create-form">${goalPicker("create-goal", S.goal)}${feedbackAccountPicker("create",S.feedbackAccount,s.platform,S.goal)}<label class="field"><span>本次创作要求 <small style="display:inline;font-weight:400">可选</small></span><textarea id="requirements" rows="5" placeholder="比如：改成适合独立咖啡店的日常分享，语气轻松，面向刚接触手冲的年轻人…">${esc(S.requirements)}</textarea></label><div class="field"><span>选择项目资料 <small style="display:inline;font-weight:400">可选，不会自动使用</small></span>${S.workspace.assets.length ? S.workspace.assets.map((a) => `<label class="check-row"><input type="checkbox" name="asset" value="${esc(a.id)}" ${S.selectedAssets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("") : '<p class="muted">还没有长期资料，去「项目资料」添加品牌或产品信息。</p>'}</div><div class="inline-photo-upload"><label class="field"><span>上传产品图 / 个人 IP 形象图</span><input type="file" id="creation-photo-file" accept="image/png,image/jpeg,image/webp" multiple></label>${infoTip("图片上传说明", "一次最多 6 张，超过 2 MB 的图片会在本机等比压缩。图片保存到当前项目并自动勾选，封面默认带入一张，可重新选择。") }</div><label class="field"><span>本次临时资料 <small style="display:inline;font-weight:400">可选</small></span><textarea id="temporary" rows="3" placeholder="补充本次需要的真实信息，不会自动存入项目">${esc(S.temporary)}</textarea></label><label class="text-btn" style="cursor:pointer">${icon("plus")}上传文本资料<input type="file" id="temporary-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label>${questionIntake("create", S.observation)}<div class="hint">预计消耗 ${S.boot.rules.create} 积分，失败自动退还</div><button class="btn primary full" type="submit" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}生成 6 到 8 条我的版本 ${icon("arrow")}</button></form><div class="actions" style="margin-top:16px">${button(`查看已有稿件 (${S.workspace.creations.filter((c) => c.source_id === s.id).length})`, "source-creations", "secondary small", "edit")}</div></section></div>`;
 }
 function creations() {
   let items = S.workspace.creations.filter(
@@ -500,7 +500,7 @@ function draftCard(c, reasons = null, alternative = false, feature = "") {
   const materials = lineList("配图建议", d.image_suggestions) + lineList("拍摄清单", d.shooting_list) + commentLayout(d.comment_layout);
   const role = reasons ? `<span class="direction-badge">${c.ready_at ? "已确认可发布" : "优先核对"}</span> ${infoTip("推荐依据", reasons.join("。"))}` : alternative ? '<span class="direction-badge">备选稿</span>' : "";
   const pack = source?.platform === "xhs" ? button(c.ready_at ? "图文发布包" : "查看缺图",c.ready_at ? "publish-pack" : "pack-check","secondary small","download",`data-id="${c.id}" data-revision="${c.revision || 0}"`) : "";
-  return `<article class="draft ${reasons ? "draft-featured" : ""}">${feature || `<div class="draft-top"><span>${platformLabel(source?.platform)}${d.demo?" · 演示":""}</span><span>${date(c.created_at)}</span></div>${role}<h3>${esc(d.title)}</h3>`}<section class="draft-output-section"><h4>正文与话题</h4><div class="draft-body">${esc(d.body)}</div>${d.tags?.length ? `<div class="tags">${d.tags.map(t => "#" + esc(t)).join(" ")}</div>` : ""}</section>${check}<details class="transcript-box"><summary>创意、脚本与备选标题</summary>${supplementary}${topicBasis(d)}</details>${materials ? `<details class="transcript-box"><summary>拍摄与运营资料</summary>${materials}</details>` : ""}${images.map(coverCard).join("")}<details class="transcript-box"><summary>发布与反馈${c.tracking?.status === "published" ? " · 已发布" : ""}</summary>${pipeline(c,source)}${resultSummary(c)}</details><div class="actions">${S.page==="draft"?"":button("编辑内容","edit-draft","secondary small","edit",`data-id="${c.id}"`)+button("查看本批","focus-draft","secondary small","",`data-id="${c.id}"`)}${button(issues.length && !c.ready_at ? "复制待核对稿" : "复制内容","copy","secondary small","copy",`data-id="${c.id}"`)}${button(c.saved?"已收藏":"收藏","save-creation","secondary small",c.saved?"check":"star",`data-id="${c.id}"`)}${button("封面","cover","secondary small","image",`data-id="${c.id}"`)}${pack}${button("删除","delete-creation","secondary small","trash",`data-id="${c.id}"`)}</div></article>`;
+  return `<article class="draft ${reasons ? "draft-featured" : ""}">${feature || `<div class="draft-top"><span>${platformLabel(source?.platform)}${d.demo?" · 演示":""}</span><span>${date(c.created_at)}</span></div>${role}<h3>${esc(d.title)}</h3>`}<section class="draft-output-section"><h4>正文与话题</h4><div class="draft-body">${esc(d.body)}</div>${d.tags?.length ? `<div class="tags">${esc(CreationTools.hashtags(d.tags))}</div>` : ""}</section>${check}<details class="transcript-box"><summary>创意、脚本与备选标题</summary>${supplementary}${topicBasis(d)}</details>${materials ? `<details class="transcript-box"><summary>拍摄与运营资料</summary>${materials}</details>` : ""}${images.map(coverCard).join("")}<details class="transcript-box"><summary>发布与反馈${c.tracking?.status === "published" ? " · 已发布" : ""}</summary>${pipeline(c,source)}${resultSummary(c)}</details><div class="actions">${S.page==="draft"?"":button("编辑内容","edit-draft","secondary small","edit",`data-id="${c.id}"`)+button("查看本批","focus-draft","secondary small","",`data-id="${c.id}"`)}${button(issues.length && !c.ready_at ? "复制待核对稿" : "复制内容","copy","secondary small","copy",`data-id="${c.id}"`)}${button(c.saved?"已收藏":"收藏","save-creation","secondary small",c.saved?"check":"star",`data-id="${c.id}"`)}${button("封面","cover","secondary small","image",`data-id="${c.id}"`)}${pack}${button("删除","delete-creation","secondary small","trash",`data-id="${c.id}"`)}</div></article>`;
 }
 const DIRECTION_TONE = { 测评: "trust", 建立信任: "trust", 钓鱼帖: "hook", 截流: "hook" };
 function commentLines(layout) {
@@ -577,7 +577,7 @@ function originalForm() {
     <label class="field"><span>发布平台</span><select id="original-platform">${[["xhs", "小红书图文"], ["douyin", "抖音脚本"]].map(([v, l]) => `<option value="${v}" ${o.platform === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="field original-topic"><span>创作主题</span><input id="original-topic" maxlength="200" value="${esc(o.topic)}" placeholder="例如：店里的冷萃挂耳咖啡" autocomplete="off" required></label></div>
     <label class="field"><span>业务资料</span><textarea id="original-temporary" rows="3" maxlength="100000" placeholder="填写可公开的产品特点、价格、适用条件或预约方式">${esc(o.temporary)}</textarea></label>
-    <div class="actions wb-upload">${infoTip("资料使用说明", "粘贴或勾选至少一份业务资料。输入在当前标签页保留 24 小时，退出账号后清除。上传图片每张最多 2 MB，一次最多 6 张，保存到项目并自动勾选。") }<label class="text-btn upload-label">${icon("plus")}上传文档<input type="file" id="original-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label><label class="text-btn upload-label">${icon("image")}添加照片<input type="file" id="original-photo-file" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
+    <div class="actions wb-upload">${infoTip("资料使用说明", "粘贴或勾选至少一份业务资料。输入在当前标签页保留 24 小时，退出账号后清除。一次最多上传 6 张图片，超过 2 MB 的图片会在本机等比压缩。图片保存到项目并自动勾选。") }<label class="text-btn upload-label">${icon("plus")}上传文档<input type="file" id="original-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label><label class="text-btn upload-label">${icon("image")}添加照片<input type="file" id="original-photo-file" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
     ${assets.length ? `<details class="transcript-box" ${o.assets.length ? "open" : ""}><summary>使用已保存的资料（共 ${assets.length} 份，已选 ${o.assets.length} 份）</summary><div class="original-assets">${assets.map((a) => `<label class="check-row"><input type="checkbox" name="original-asset" value="${esc(a.id)}" ${o.assets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("")}</div></details>` : ""}
     <details class="wb-options"><summary>客户问题、发布效果与特别要求</summary>${feedbackAccountPicker("original",o.feedback_account_id,o.platform,o.goal)}${questionIntake("original", o.observation)}
     <label class="field"><span>语气或特别要求</span><textarea id="original-requirements" rows="2" placeholder="比如：面向第一次买挂耳的上班族，语气轻松">${esc(o.requirements)}</textarea></label><label class="field"><span>参考内容的搜索词</span><input id="original-keyword" maxlength="60" value="${esc(o.keyword)}" placeholder="不用填，系统会根据主题查找"></label></details>
@@ -619,7 +619,7 @@ function editorFactChecks(quality) {
   return warnings+`<details id="editor-facts" class="transcript-box" ${pending.length ? "open" : ""}><summary>事实核对 · ${label}</summary>${list(pending.length ? pending : matched)}${other}<small>仅核对识别出的表述。场地、时间和适用条件仍需人工确认。</small></details>`;
 }
 function editorPreview(values, imageURL = "") {
-  return `<div class="post-preview">${imageURL ? `<img src="${esc(safeImage(imageURL))}" alt="已保存封面，文字修改后请核对图片">` : `<div class="preview-placeholder">${icon("image")}<span>正文准备好后，可用产品照片制作封面</span></div>`}<div class="post-preview-copy"><h3>${esc(values.title)}</h3><p>${esc(values.body)}</p><div class="tags">${(values.tags || []).map(t => "#" + esc(t)).join(" ")}</div></div></div>`;
+  return `<div class="post-preview">${imageURL ? `<img src="${esc(safeImage(imageURL))}" alt="已保存封面，文字修改后请核对图片">` : `<div class="preview-placeholder">${icon("image")}<span>正文准备好后，可用产品照片制作封面</span></div>`}<div class="post-preview-copy"><h3>${esc(values.title)}</h3><p>${esc(values.body)}</p><div class="tags">${esc(CreationTools.hashtags(values.tags))}</div></div></div>`;
 }
 function updateEditorPreview() {
   const session = S.editSession;
@@ -1316,10 +1316,10 @@ async function coverStudio(id, saved) {
         `<option value="${k}" ${b.crop === k ? "selected" : ""}>${v}</option>`,
     )
     .join("")}</select></label></div>
-  <label class="field"><span>直接上传产品图 / 个人 IP 图</span><input type="file" id="cover-photo-file" accept="image/png,image/jpeg,image/webp"><small>上传后保存到项目并用于当前封面，每张最多 2 MB。</small></label>
+  <label class="field"><span>直接上传产品图 / 个人 IP 图</span><input type="file" id="cover-photo-file" accept="image/png,image/jpeg,image/webp"><small>超过 2 MB 时在本机等比压缩。上传后保存到项目并用于当前封面。</small></label>
   <details class="field" ${b.reference_colors?.length ? "open" : ""}><summary>参考图配色</summary>
     <label class="field"><span>取色来源</span><select id="cover-palette-source"><option value="">模板默认配色</option>${b.reference_colors?.length ? '<option value="saved" selected>已保存的封面配色</option>' : ""}${photos.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("")}</select></label>
-    <label class="field"><span>上传配色参考图到项目 <small>最多 2 MB</small></span><input type="file" id="cover-palette-file" accept="image/png,image/jpeg,image/webp"></label>
+    <label class="field"><span>上传配色参考图到项目 <small>超过 2 MB 自动压缩</small></span><input type="file" id="cover-palette-file" accept="image/png,image/jpeg,image/webp"></label>
   </details>
   ${button(`保存新封面 · ${S.boot.rules.cover} 积分`, "generate-cover", "primary full", "image", "disabled")}</div></div>`,
     true,
@@ -1482,7 +1482,7 @@ function assetModal(id, preset) {
   S.editAsset = id;
   modal(
     preset ? "记录拍摄条件与返工" : a ? "编辑项目资料" : "添加项目资料",
-    `<form id="asset-form">${field("资料名称", "asset-name", a?.name || "")}<label class="field"><span>资料类型</span><select id="asset-kind">${["品牌资料", "产品信息", "受众画像", "禁用词", "账号", "图片", "其他"].map((k) => `<option ${a?.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label><label class="field"><span>资料内容</span><textarea id="asset-content" rows="7" placeholder="请输入真实的品牌、产品或受众信息">${esc(a?.content || "")}</textarea></label><label class="field"><span>上传文件 · 文本 / 图片</span><input type="file" id="asset-file" accept=".txt,.md,.csv,.docx,.pdf,image/png,image/jpeg,image/webp"><small>文本、Word（.docx）、PDF 自动提取文字；文件最大 2 MB。资料不会自动在创作中全选。</small></label><button class="btn primary full" type="submit">${icon("check")}保存资料</button></form>`,
+    `<form id="asset-form">${field("资料名称", "asset-name", a?.name || "")}<label class="field"><span>资料类型</span><select id="asset-kind">${["品牌资料", "产品信息", "受众画像", "禁用词", "账号", "图片", "其他"].map((k) => `<option ${a?.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label><label class="field"><span>资料内容</span><textarea id="asset-content" rows="7" placeholder="请输入真实的品牌、产品或受众信息">${esc(a?.content || "")}</textarea></label><label class="field"><span>上传文件 · 文本 / 图片</span><input type="file" id="asset-file" accept=".txt,.md,.csv,.docx,.pdf,image/png,image/jpeg,image/webp"><small>文本、Word（.docx）、PDF 最多 2 MB，自动提取文字。超过 2 MB 的图片会在本机等比压缩。资料不会自动在创作中全选。</small></label><button class="btn primary full" type="submit">${icon("check")}保存资料</button></form>`,
   );
 }
 function login(register = false, reset = false) {
@@ -2052,9 +2052,7 @@ const actions = {
   },
   copy: async (el) => {
     const c = S.workspace.creations.find((c) => c.id === el.dataset.id);
-    await navigator.clipboard.writeText(
-      [c.data.title, c.data.body, (c.data.tags || []).map((t) => "#" + t).join(" ")].filter(Boolean).join("\n\n"),
-    );
+    await navigator.clipboard.writeText(CreationTools.publicCopy(c.data));
     toast("内容已复制");
   },
   "save-creation": async (el) => {
@@ -2473,6 +2471,51 @@ function fileDataURL(f) {
     r.readAsDataURL(f);
   });
 }
+const photoTypes = ["image/png", "image/jpeg", "image/webp"];
+async function photoDataURL(file) {
+  if (!photoTypes.includes(file.type)) throw new Error("只支持 PNG、JPEG 或 WebP 图片");
+  const limit = 2 * 1024 * 1024;
+  // Keep original bytes for content-based permissions and duplicate detection.
+  if (file.size <= limit) return fileDataURL(file);
+
+  // Re-encoding must not turn a disguised file into an accepted upload.
+  const header = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()));
+  const valid = {
+    "image/png": header.startsWith("\x89PNG\r\n\x1a\n"),
+    "image/jpeg": header.startsWith("\xff\xd8\xff"),
+    "image/webp": header.startsWith("RIFF") && header.slice(8) === "WEBP",
+  };
+  if (!valid[file.type]) throw new Error("图片格式与内容不一致");
+  let image;
+  try {
+    image = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new Error("图片损坏或无法解码，请重新选择");
+  }
+  const canvas = document.createElement("canvas");
+  try {
+    // Bound canvas storage to 64 MiB. WebP preserves transparency for PNG/WebP.
+    let scale = Math.min(1, 4096 / Math.max(image.width, image.height));
+    const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
+    for (let attempt = 0; attempt < 5; attempt++) {
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) break;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, type, attempt ? 0.9 : 0.95));
+      if (!blob?.size) break;
+      if (blob.size <= limit) return fileDataURL(blob);
+      // First try keeping the resolution. Browsers without WebP encoding return lossless PNG.
+      if (attempt || blob.type === "image/png") scale *= 0.95 * Math.sqrt(limit / blob.size);
+    }
+    throw new Error("无法将图片压缩到 2 MB，请选用尺寸较小的图片");
+  } finally {
+    image.close();
+    canvas.width = canvas.height = 0;
+  }
+}
 async function fileText(f) {
   if (!/\.(docx|pdf|doc)$/i.test(f.name)) return f.text();
   const data = await fileDataURL(f);
@@ -2487,9 +2530,8 @@ async function uploadProjectPhotos(input) {
   if (S.imageUploading) throw new Error("图片正在上传，请稍后");
   if (files.length > 6) throw new Error("一次最多上传 6 张图片");
   for (const f of files) {
-    if (!["image/png", "image/jpeg", "image/webp"].includes(f.type))
+    if (!photoTypes.includes(f.type))
       throw new Error("只支持 PNG、JPEG 或 WebP 图片");
-    if (f.size > 2 * 1024 * 1024) throw new Error("每张图片最大 2 MB");
   }
   const isOriginal = input.id === "original-photo-file";
   const forPalette = input.id === "cover-palette-file";
@@ -2507,12 +2549,7 @@ async function uploadProjectPhotos(input) {
   try {
     toast("正在上传图片…");
     for (const f of files) {
-      const content = await new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = () => reject(new Error("无法读取图片"));
-        r.readAsDataURL(f);
-      });
+      const content = await photoDataURL(f);
       const img = new Image();
       img.src = content;
       try {
@@ -2608,10 +2645,10 @@ document.addEventListener("change", async (e) => {
     if (["original-file", "asset-file", "temporary-file"].includes(input.id)) {
       const f = input.files[0];
       if (!f) return;
-      if (f.size > 2 * 1024 * 1024) throw new Error("文件最大支持 2 MB");
       const key = workspaceKey();
       const picture = input.id === "asset-file" && f.type.startsWith("image/");
-      const content = picture ? await fileDataURL(f) : await fileText(f);
+      if (!picture && f.size > 2 * 1024 * 1024) throw new Error("文件最大支持 2 MB");
+      const content = picture ? await photoDataURL(f) : await fileText(f);
       if (key !== workspaceKey() || !input.isConnected || input.files[0] !== f) return;
       if (input.id === "original-file") {
         S.original.temporary = [S.original.temporary, content].filter(Boolean).join("\n\n");

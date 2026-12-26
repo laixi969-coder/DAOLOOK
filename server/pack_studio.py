@@ -102,7 +102,8 @@ def context(c, project, ident, revision):
                 plans[i]["review"] = True
     defaults = cover_defaults(c, project, ident)
     ctx = {"key": key, "plans": plans, "texts": texts, "data": data, "items": items, "defaults": defaults}
-    ctx["state"] = signature([key, plans, data, defaults, covers.VERSION, setting("mode")])
+    ctx["marked"] = lib.illustrations(c, project)
+    ctx["state"] = signature([key, plans, data, defaults, covers.VERSION, setting("mode"), sorted(ctx["marked"])])
     return ctx
 
 
@@ -110,9 +111,13 @@ def check_claims(c, ctx, roles=ROLES):
     return publish_pack.claim_issues(c, *ctx["key"][:2], ctx["texts"], ctx["data"], roles)
 
 
-def layout(ctx, i, plan):
+def layout(ctx, i, plan, image_key=""):
     defaults = ctx["defaults"]
-    colors = defaults["palette"] if plan["palette"] is None else plan["palette"]
+    colors = plan["palette"]
+    if i and colors is None:
+        colors = ctx["plans"][0]["palette"]
+    if colors is None:
+        colors = defaults["palette"]
     crop = plan["crop"] or (defaults["crop"] if not i else "center")
     style = plan["style"] or defaults["style"]
     text = ctx["texts"][i]
@@ -124,11 +129,13 @@ def layout(ctx, i, plan):
         )
     else:
         svg = publish_pack.layouts(ctx["data"], ctx["texts"][1:], colors, style=style, crop=crop)[0]
-    if plan["version"]:
-        label = "演示样图" if setting("mode") == "demo" else "AI 生成示意"
+    if plan["version"] or image_key in ctx["marked"]:
+        label = "演示样图" if plan["version"] and setting("mode") == "demo" else "AI 生成示意"
+        _, badge, _ = covers.reference_palette(colors) or ("", "#22352c", "")
+        ink = covers.readable_ink(badge, ["#ffffff"])
         svg = svg[:-6] + (
-            '<rect x="890" y="1396" width="190" height="44" fill="#22352c"/>'
-            f'<text x="907" y="1427" fill="white" font-size="24">{label}</text></svg>'
+            f'<rect x="874" y="1396" width="206" height="44" fill="{badge}"/>'
+            f'<text x="977" y="1428" text-anchor="middle" fill="{ink}" font-size="27">{label}</text></svg>'
         )
     return {"svg": svg, "palette": colors, "crop": crop, "style": style}
 
@@ -146,7 +153,10 @@ def resolve(c, ctx, i, purpose="preview"):
         return lib.inline(v["bytes"]), v["digest"], "approved"
     if not plan["photo"]:
         raise EditError("请选择照片或文字页", 409)
-    return lib.source(c, ctx["key"][0], plan["photo"], purpose)
+    result = lib.source(c, ctx["key"][0], plan["photo"], purpose)
+    if result[1] in ctx["marked"] and FACT.search(ctx["texts"][i]):
+        raise EditError("请用实拍或文字页说明事实", 409)
+    return result
 
 
 def view(c, ctx, user):
@@ -154,23 +164,27 @@ def view(c, ctx, user):
     if len(ctx["texts"]) != 3:
         return {"needs_edit": True}
     images, pages = {}, []
+    for item in ctx["items"].values():
+        item["illustration"] = not item.get("linked") and item.get("digest") in ctx["marked"]
     for i, plan in enumerate(ctx["plans"]):
         page = {
             **plan,
             "role": ROLES[i],
             "text": ctx["texts"][i],
             "fact": bool(FACT.search(ctx["texts"][i])),
-            "resolved": layout(ctx, i, plan),
         }
         try:
             content, key, scope = resolve(c, ctx, i)
             if content:
                 images[key] = content
                 page.update(digest=key, scope=scope)
+                if plan["photo"] in ctx["items"]:
+                    ctx["items"][plan["photo"]]["illustration"] = key in ctx["marked"]
                 if plan.get("original") and plan["original"] != key:
                     page["warning"] = "原图已变化，请核对"
         except EditError as error:
             page["warning"] = str(error)
+        page["resolved"] = layout(ctx, i, plan, page.get("digest", ""))
         pages.append(page)
     # Prefer the actual detail shot when deciding which repeated slots are missing.
     used = set()
@@ -340,9 +354,12 @@ def handle(user, project, ident, args):
             name = str(args["name"]).strip()[:120] or "本地上传"
             if args["role"] not in ROLES or args.get("scope") not in lib.SCOPES[:3]:
                 raise ValueError("请确认用途与授权")
-            asset, reused = lib.register(
-                c, project, args["photo"], name, args["scope"], {"name": name, "role": args["role"], "time": now()}
-            )
+            if type(args.get("illustration", False)) is not bool:
+                raise ValueError("请确认图片来源")
+            origin = {"name": name, "role": args["role"], "time": now()}
+            if args.get("illustration"):
+                origin["illustration"] = True
+            asset, reused = lib.register(c, project, args["photo"], name, args["scope"], origin)
             result = {"ids": [asset], "reused": int(reused)}
         elif action == "import":
             result = lib.note_images(c, project, ident, args["id"], args["indices"], args["scope"], args["role"])
@@ -389,13 +406,13 @@ def export_thumbnail(c, project, ident, version, role):
     if len(texts) != 3 or source != exported["source"]:
         raise EditError("资料已变更，无法还原此图组", 409)
     plans = [exported["pages"][exported["roles"].index(r)] for r in ROLES]
-    ctx = {"key": (project, ident, revision, source), "plans": plans,
+    ctx = {"key": (project, ident, revision, source), "plans": plans, "marked": lib.illustrations(c, project),
            "data": data, "texts": texts, "defaults": exported["style"]}
     i = ROLES.index(role)
     photo, key, _ = resolve(c, ctx, i, "deliver")
     if key != exported["originals"][exported["roles"].index(role)]:
         raise EditError("照片已变更，无法还原此图组", 409)
-    return layout(ctx, i, plans[i])["svg"].replace('xlink:href="daolook-pack-photo"', f'xlink:href="{photo}"')
+    return layout(ctx, i, plans[i], key)["svg"].replace('xlink:href="daolook-pack-photo"', f'xlink:href="{photo}"')
 
 
 def feedback(c, project, ident):

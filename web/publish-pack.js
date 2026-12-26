@@ -52,6 +52,12 @@
   }
 
   const roles = { cover: '封面', detail: '内页一', scene: '内页二' };
+  const palettes = {
+    暖纸墨蓝: ['#f3ebde', '#182c35', '#be692f'],
+    雾蓝朱红: ['#f8f4eb', '#243648', '#b82d35'],
+    松绿琥珀: ['#f5f1df', '#263c2c', '#e19a27'],
+    黑白银灰: ['#f6f6f6', '#171717', '#828282'],
+  };
   const scopes = { reference: '仅参考', generate: '可用于生成', deliver: '可生成及对外交付', revoked: '已撤销' };
   const kinds = {
     pack_note: '笔记提图',
@@ -75,6 +81,16 @@
   const checkbox = (key, title, checked = false, attrs = '') =>
     `<label class="check-row"><input type="checkbox" name="${key}" ${checked ? 'checked' : ''} ${attrs}>${esc(title)}</label>`;
   const mapped = (xs) => Object.fromEntries(xs.map((x) => [x, x]));
+  function paletteField(page) {
+    const cover = page.role === 'cover';
+    const choices = { '': cover ? '默认配色' : '沿用封面配色', ...mapped(Object.keys(palettes)) };
+    let selected = Object.keys(palettes).find((k) => palettes[k].join() === page.palette?.join());
+    if (page.palette && !selected) {
+      choices.custom = '当前取色';
+      selected = 'custom';
+    }
+    return label(cover ? '整组配色' : '本页配色', choose('palette', choices, selected || '', `data-role="${page.role}"`));
+  }
   const notice = (message) => `<p class="pk-alert">${esc(message)}</p>`;
   const endpoint = (id) => '/api/creations/' + id + '/publish-pack/studio';
   const edit = (id) => {
@@ -166,8 +182,11 @@
     watcher.observe($('#overlay'), { childList: true });
     const asset = (aid) => pack.choices.find((a) => a.id === aid);
     const job = (vid) => pack.history.find((v) => v.id === vid);
-    const photos = () =>
-      Object.fromEntries(pack.choices.filter((a) => a.scope !== 'revoked').map((a) => [a.id, a.name]));
+    const photoName = (a) => a.name + (a.illustration ? ' · AI 示意' : '');
+    const photos = (productOnly = false) =>
+      Object.fromEntries(pack.choices
+        .filter((a) => a.scope !== 'revoked' && !(productOnly && a.illustration))
+        .map((a) => [a.id, photoName(a)]));
     const read = () =>
       Object.fromEntries(
         all('input[name],select[name],textarea[name]').map((el) => [
@@ -180,9 +199,11 @@
       pack = await call('view');
     };
     const setPage = async (role, patch) => {
+      const expanded = all('[data-layout][open]').map((el) => el.dataset.layout);
       pack = await call('update', { role, patch });
       if (role === 'detail' && patch.photo && patch.photo !== 'text') product = patch.photo;
       draw();
+      for (const key of expanded) find('[data-layout="' + key + '"]')?.setAttribute('open', '');
     };
     const photoFrame = 'data:image/svg+xml;base64,' + btoa(
       '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440">' +
@@ -277,10 +298,11 @@
           )}
           ${p.warning ? notice(p.warning) : p.review ? notice('关联文案或资料已变化') : p.fact ? '<small>涉及事实，限实拍或文字页</small>' : ''}
           ${p.review || (p.warning && p.digest) ? btn('reviewed', '已重新核对', p.role) : ''}
-          <details class="pk-details"><summary>排版与来源</summary>
+          <details class="pk-details" data-layout="${p.role}"><summary>排版与来源</summary>
           ${!i ? label('标题位置', choose('style', { '': '沿用封面', brand: '上方', portrait: '下方', method: '左侧', overlay: p.text_only ? '反色居中' : '图上落字' }, p.style, `data-role="${p.role}"`)) : ''}
           ${!p.text_only ? label('裁切位置', choose('crop', { '': '默认 · ' + { top: '靠上', center: '居中', bottom: '靠下' }[p.resolved.crop], top: '靠上', center: '居中', bottom: '靠下' }, p.crop, `data-role="${p.role}"`)) : ''}
-          ${p.photo ? btn('palette', '从照片取色', p.role) : ''}${p.palette ? btn('reset-color', '沿用封面配色', p.role) : ''}
+          ${paletteField(p)}
+          ${p.photo ? btn('palette', '从照片取色', p.role) : ''}
           <p>${esc(p.version ? '生成版本 · ' + p.version.slice(0, 8) : asset(p.photo)?.name || '本地排版')}</p>
           <div class="actions">${p.photo ? btn('asset', '来源与授权', p.photo) : p.version ? btn('version', '查看版本', p.version) : ''}
           ${!p.locked && !p.fact && pack.capabilities.enabled ? btn('redo', '重做本页', p.role) : ''}
@@ -321,7 +343,7 @@
           );
     }
     function framing(prefix, value, title) {
-      return `<div class="pk-ref">${label(title, choose(prefix, { '': '不使用', ...photos() }, value))}
+      return `<div class="pk-ref">${label(title, choose(prefix, { '': '不使用', ...photos(prefix === 'product') }, value))}
         <div class="pk-frame"><img data-ref="${prefix}" alt="${title}" hidden></div>
         <details><summary>旋转、裁切与关注区域</summary>
         ${label('旋转', choose(prefix + 'Rotate', { 0: '不旋转', 90: '90°', 180: '180°', 270: '270°' }, oldSettings[prefix + 'Rotate']))}
@@ -386,7 +408,7 @@
       const count = candidates.filter((c) => !c.error).length;
       return `<div class="pk-grid pk-library"><section>
         <h3>项目照片与配图资产</h3>
-        ${label('选择原件', choose('asset', { '': '请选择', ...Object.fromEntries(pack.choices.map((a) => [a.id, a.name + ' · ' + (scopes[a.scope] || '待授权')])) }, sourceId))}
+        ${label('选择原件', choose('asset', { '': '请选择', ...Object.fromEntries(pack.choices.map((a) => [a.id, photoName(a) + ' · ' + (scopes[a.scope] || '待授权')])) }, sourceId))}
         ${
           a
             ? `<img class="pk-original" data-asset="${a.id}" alt="${esc(a.name)}" hidden>
@@ -395,7 +417,7 @@
           <details><summary>来源记录</summary>${a.origins.map((o) => `<p>${esc(o.link ? o.link + ' · 第 ' + o.index + ' 张' : o.name + ' · ' + date(o.time))} ${esc(roles[o.role] || '')}</p>`).join('')}</details>
           ${
             a.scope !== 'revoked'
-              ? `<div class="pk-row">${label('用于', choose('assign', pack.capabilities.enabled ? { ...roles, product: '商品实拍', reference: '灵感参考' } : roles, currentRole))}
+              ? `<div class="pk-row">${label('用于', choose('assign', pack.capabilities.enabled ? { ...roles, ...(a.illustration ? {} : { product: '商品实拍' }), reference: '灵感参考' } : roles, currentRole))}
           ${btn('assign', '使用这张照片', a.id, 'primary small')}</div>`
               : ''
           }`
@@ -405,7 +427,8 @@
         <h3>添加照片</h3>
         <div class="pk-grid">${label('候选用途', choose('usage', roles, currentRole))}
         ${label('已确认的授权', choose('permission', { '': '请选择', ...rights }, ''))}</div>
-        <label class="pk-drop">拖入或选择本地实拍<input type="file" accept="image/png,image/jpeg,image/webp" multiple name="upload"></label>
+        <label class="pk-drop">拖入或选择图片<small>超过 2 MB 会在本机等比压缩</small><input type="file" accept="image/png,image/jpeg,image/webp" multiple name="upload"></label>
+        ${checkbox('illustration', '这批图片由 AI 生成，导出时标注示意')}
         ${btn('upload', '确认入库')}
         ${
           pack.capabilities.enabled
@@ -712,7 +735,7 @@
       return {
         ...args,
         settings,
-        product,
+        product: s.product || '',
         reference,
         strategy,
         category: s.category,
@@ -765,12 +788,12 @@
       const errors = [];
       for (const f of files) {
         try {
-          if (f.size > 2097152) throw new Error('超过 2 MB');
           const r = await call('upload', {
             name: f.name,
             scope: s.permission,
             role: s.usage,
-            photo: await asData(f),
+            illustration: s.illustration,
+            photo: await photoDataURL(f),
           });
           sourceId = r.ids[0];
           reused += r.reused;
@@ -835,8 +858,6 @@
           return setPage(v, { reviewed: true });
         case 'palette':
           return setPage(v, { palette: await CoverPalette.fromImage(pack.images[pageOf(v).digest]) });
-        case 'reset-color':
-          return setPage(v, { palette: null });
         case 'asset':
           sourceId = v;
           return go('library');
@@ -1029,6 +1050,7 @@
         all('[data-pack=export]').forEach((b) => (b.disabled = !input.checked));
         return;
       }
+      if (k === 'palette') return setPage(role, { palette: palettes[v] || null });
       if (role) return setPage(role, { [k]: v });
       if (k === 'asset') {
         sourceId = v;

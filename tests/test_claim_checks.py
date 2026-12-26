@@ -127,6 +127,52 @@ class ClaimCheckTests(unittest.TestCase):
         self.assertTrue(self.check("每盒99元", "每包99元")[1])
         self.assertFalse(self.check("每包12克，每盒99元", "每盒99元")[1])
 
+    def test_scale_table_checks_each_cumulative_reading_against_its_own_step(self):
+        source = ("咖啡粉20至27克，总注水量350克。第一次从中心绕圈注水到秤显示50克，用时约10秒。"
+                  "计时到40秒开始第二次注水，到秤显示150克。计时到1分10秒开始第三次注水，到秤显示250克。"
+                  "计时到1分40秒开始最后一次注水，到秤显示350克。")
+        copy = ("计时器到了40秒，秤还停在50克，该看哪个数字？"
+                "①刚开始 → 50克，约用10秒。②40秒 → 150克。③1分10秒 → 250克。④1分40秒 → 350克。"
+                "这时秤上已有50克。水往下倒，数字往上走，看到150克就停。最后一次看到350克。"
+                "第3页｜秤显示150克，壶嘴抬起。")
+        checks, issues = self.check(source, copy)
+        self.assertFalse(issues)
+        self.assertEqual([c["value"] for c in checks], ["50克", "50克", "150克", "250克", "350克",
+                                                      "50克", "150克", "350克", "150克"])
+        for check in checks:
+            self.assertIn("秤显示" + check["value"], check["source"]["quote"])
+        stopped, warnings = self.check(source, "看到150克就收壶。")
+        self.assertFalse(warnings)
+        self.assertEqual(stopped[0]["status"], "matched")
+        for wrong in ("②40秒 → 250克", "③1分15秒 → 250克", "第二次秤显示250克", "秤显示27克",
+                      "秤显示360克", "第二次新增150克", "150－50＝100克", "本品净重150克"):
+            with self.subTest(wrong=wrong):
+                self.assertTrue(self.check(source, wrong)[1])
+
+    def test_measurements_do_not_override_scope_or_resolve_conflicting_evidence(self):
+        source = "A款第一步刻度到100毫升。A款第二步刻度到250毫升。B款第二步刻度到200毫升。"
+        self.assertFalse(self.check(source, "A款第2步加到0.25升")[1])
+        for wrong in ("B款第二步加到250毫升", "第二步加到250毫升", "A款产品容量250毫升"):
+            self.assertTrue(self.check(source, wrong)[1], wrong)
+        for source, claim in [
+            ("第一步读数为10克。第一步读数为20克。", "第一步读数为20克"),
+            ("配料每包150克", "秤显示150克"),
+            ("每瓶容量250毫升，每瓶容量500毫升", "每瓶容量250毫升"),
+            ("会员秤显示150克", "秤显示150克"),
+            ("内部资料：秤显示150克", "秤显示150克"),
+        ]:
+            self.assertTrue(self.check(source, claim)[1], source)
+
+    def test_storyboard_ranges_are_not_dates_but_real_dates_still_need_support(self):
+        checks, issues = self.check("秤显示150克。", "3-8秒：加到150克才结束。")
+        self.assertFalse(issues)
+        self.assertEqual([c["value"] for c in checks], ["150克"])
+        checks, issues = self.check("活动截至3月9日", "3-8秒：活动截至3-8。")
+        self.assertTrue(issues)
+        self.assertEqual([(c["kind"], c["value"]) for c in checks], [("validity", "3-8")])
+        self.assertFalse(self.check("活动截至3月8日", "活动截至3-8")[1])
+        self.assertTrue(self.check("3月9日秒杀结束", "3-8秒杀结束")[1])
+
     def test_promotion_and_dates(self):
         self.assertFalse(self.check("会员满200减30", "会员满200元减30元")[1])
         self.assertTrue(self.check("会员满200减30", "会员满100减30")[1])

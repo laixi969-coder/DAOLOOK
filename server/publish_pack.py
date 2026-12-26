@@ -26,6 +26,36 @@ def display_phrases(part, capacity):
     return phrases
 
 
+def aligned_rows(text, fg):
+    """Typeset a short two-column comparison without reordering or inventing copy."""
+    rows = [line.split("→") for line in text.splitlines() if line.strip()]
+    if not 3 <= len(rows) <= 6 or any(len(row) != 2 or not all(s.strip() for s in row) for row in rows):
+        return ""
+    # Reserve the middle 170 px for the arrow, including its side bearings.
+    def size_for(lines, limit):
+        return min(limit, int(372 / max(covers.cover_units(s.strip()) for row in lines for s in row)))
+
+    heading = size_for(rows[:1], 54)
+    size = size_for(rows[1:], 86)
+    if heading < 42 or size < 56:
+        return ""
+    step = min(212, 1100 // len(rows))
+    y = (1440 - len(rows) * step) // 2
+    nodes = []
+    for i, (left, right) in enumerate(rows):
+        font = size if i else heading
+        baseline = y + (step + font) // 2 - 5
+        nodes.append(f'<g font-size="{font}" font-weight="{600 if i else 500}">'
+                     f'<text x="82" y="{baseline}">{html.escape(left)}</text>'
+                     f'<text x="540" y="{baseline}" text-anchor="middle">→</text>'
+                     f'<text x="998" y="{baseline}" text-anchor="end">{html.escape(right)}</text></g>')
+        y += step
+        if i < len(rows) - 1:
+            nodes.append(f'<rect x="82" y="{y}" width="916" height="{2 if i else 4}" '
+                         f'fill="{fg}" opacity="{.28 if i else 1}"/>')
+    return "".join(nodes)
+
+
 def text_svg(text, index, style, palette):
     """Typeset only approved words, at a display and a reading size."""
     bg, fg, accent = palette or ("#f6f1e4", "#173c34", "#c95337")
@@ -40,22 +70,28 @@ def text_svg(text, index, style, palette):
     if index == 2:
         # The closing page keeps price and capacity on the main type level.
         split = next((i for i, s in enumerate(sentences) if i and ACTION.search(s)), 1)
-    parts = [text] if cover or len(sentences) < 2 else ["\n".join(sentences[:split]), "\n".join(sentences[split:])]
+    heading, _, body = text.strip().partition("\n")
+    if not cover and body.strip() and covers.cover_units(heading) <= 18:
+        parts = [heading, body]
+    else:
+        parts = [text] if cover or len(sentences) < 2 else ["\n".join(sentences[:split]), "\n".join(sentences[split:])]
     primary = min(680, max(340, round(1100 * covers.cover_units(parts[0]) / max(1, covers.cover_units(text)))))
     blocks = []
     for i, part in enumerate(parts):
-        size = 144 if cover else (76 if i else 104)
+        size = 144 if cover else (68 if i else 104)
         phrases = display_phrases(part, width / size)
         longest = max(map(covers.cover_units, phrases), default=0)
-        if (longest and covers.cover_units(part) * size > width
+        if (cover and longest and covers.cover_units(part) * size > width
                 and longest * size <= width * (1.5 if cover else 1.16)):
             size = min(size, int(width / longest))
             part = "\n".join(phrases)
-        budget = 1060 if len(parts) == 1 else (primary if not i else 990 - primary)
+        used = len(blocks[0][0]) * blocks[0][2] if blocks else 0
+        budget = 1060 if len(parts) == 1 else (primary if not i else 1040 - used)
         if len(phrases) > 1 and len(phrases) * size * 1.3 > budget:
             size = max(64, min(size, int(budget / len(phrases) / 1.32)))
-        lines, size, _ = covers.fit_title(part, width, size, budget * .89)
-        blocks.append((lines, size, round(size * 1.3)))
+        leading = 1.48 if i else 1.3
+        lines, size, _ = covers.fit_title(part, width, size, budget * 1.15 / leading)
+        blocks.append((lines, size, round(size * leading)))
     gap = 122 if len(blocks) == 2 else 0
     height = sum(len(lines) * leading for lines, _, leading in blocks) + gap
     top = (1440 - height) // 2
@@ -75,7 +111,7 @@ def text_svg(text, index, style, palette):
     rings = "".join(
         f'<circle cx="{x}" cy="{y}" r="{round(radius * scale)}" fill="{color}"/>'
         for scale, color in ((1, fg), (.94, bg), (.9, fg), (.84, bg), (.8, fg), (.54, bg), (.46, accent))
-    ) if radius > 100 else ""
+    ) if cover and radius > 100 else ""
     serif = "Songti SC,Noto Serif CJK SC,serif"
     sans = "PingFang SC,Microsoft YaHei,sans-serif"
     words = []
@@ -95,6 +131,10 @@ def text_svg(text, index, style, palette):
         f'<rect x="{82+i*64}" y="78" width="46" height="12" fill="{accent if index == i else fg}"/>'
         for i in range(3)
     )
+    table = aligned_rows(text, fg) if not cover else ""
+    if table:
+        top, height = 160, 1120
+        words = [f'<g font-family="{sans}">{table}</g>']
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440" viewBox="0 0 1080 1440" '
         f'data-text-box="82,{top},{width},{height}" data-text-ink="{fg}">'
@@ -244,7 +284,17 @@ def info_pages(data):
                     return [picked[0], closing]
         return picked[:2]
 
-    paragraphs = group(data.get("body", "").splitlines(), "\n")
+    # A blank line separates sections. Single newlines inside a section
+    # often separate the title from its checklist or steps.
+    body = data.get("body", "").replace("\r\n", "\n")
+    sections = re.split(r"\n[ \t]*\n+", body.strip())
+    if len(sections) >= 2 and any("\n" in section for section in sections):
+        blocks = group(sections, "\n")
+        if len(blocks) >= 2 and all(fits(block) for block in blocks):
+            picked = select(blocks)
+            if len(picked) == 2:
+                return picked
+    paragraphs = group(body.splitlines(), "\n")
     picked = select(paragraphs)
     if len(picked) == 2:
         return picked
@@ -348,7 +398,13 @@ def manifest(c, project, ident, revision, photo, expected):
         return {"choices": choices, "pages": [], "needs_edit": True,
                 "notice": "当前稿件提取不到两段独立的内页文字。可补写两段完整信息，保存并确认新版后再生成。"}
     purpose = "deliver" if expected else "preview"
-    images = {aid: pack_library.source(c, project, aid, purpose)[0] for aid in selected}
+    marked = pack_library.illustrations(c, project)
+    images = {}
+    for aid in selected:
+        content, key, _ = pack_library.source(c, project, aid, purpose)
+        if key in marked:
+            raise editing.EditError("请在图文发布包中使用带标注的 AI 示意图", 409)
+        images[aid] = content
     latest = c.execute("SELECT json_extract(data,'$.brief.style') AS style, json_extract(data,'$.brief.crop') AS crop, "
                        "json_extract(data,'$.brief.reference_colors') AS colors FROM generated_images "
                        "WHERE project_id=? AND creation_id=? ORDER BY created_at DESC,id DESC LIMIT 1",

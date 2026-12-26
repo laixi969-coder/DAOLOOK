@@ -45,6 +45,14 @@ class QuestionUnitTests(unittest.TestCase):
         questions.attach([out], [])
         self.assertEqual(out["topic_basis"]["status"], "hypothesis")
 
+    def test_business_material_cannot_be_cited_as_a_customer_question(self):
+        evidence = [{"asset_id": "temporary", "quote": "尺寸精确到毫米"}]
+        draft = {"evidence": evidence, "topic_plan": questions.example()}
+        questions.validate([draft], [])
+        draft["topic_plan"]["refs"] = [{"id": "temporary", "quote": evidence[0]["quote"]}]
+        with self.assertRaisesRegex(ValueError, r"topic_plan.refs.*evidence"):
+            questions.validate([draft], [])
+
     def test_missing_or_unbounded_plan_is_rejected(self):
         for plan in (None, {}, {**questions.example(), "answer": "a" * 601},
                      {**questions.example(), "refs": "q"}, {**questions.example(), "approach": "夸大风险"}):

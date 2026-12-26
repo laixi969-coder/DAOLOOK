@@ -25,6 +25,15 @@ def inline(raw):
     return "data:image/" + mime + ";base64," + base64.b64encode(raw).decode()
 
 
+def illustrations(c, project):
+    # De-duplication merges origins. A later upload cannot erase a disclosure.
+    return {row[0] for row in c.execute(
+        "SELECT digest FROM pack_sources WHERE project_id=? AND "
+        "EXISTS (SELECT 1 FROM json_each(origins) WHERE json_extract(value,'$.illustration')=1)",
+        (project,),
+    )}
+
+
 def library(c, project):
     items = {}
     for row in c.execute(
@@ -47,12 +56,17 @@ def cover_choices(c, project):
     restricted = {row[0] for row in c.execute(
         "SELECT digest FROM pack_sources WHERE project_id=? AND scope!='deliver'", (project,)
     )}
+    restricted.update(illustrations(c, project))
     photos, removed = [], set()
     for row in c.execute(
         "SELECT id,name,CASE WHEN ? THEN content END AS photo FROM assets "
         "WHERE project_id=? AND kind='图片' ORDER BY created_at DESC,id DESC", (bool(restricted), project)
     ):
-        if restricted and digest(raw_image(row["photo"])) in restricted:
+        try:
+            unavailable = restricted and digest(raw_image(row["photo"])) in restricted
+        except ValueError:
+            unavailable = True
+        if unavailable:
             removed.add(row["id"])
         else:
             photos.append({"id": row["id"], "name": row["name"]})
@@ -66,6 +80,8 @@ def check_scope(c, project, key, purpose):
     scope = permission[0] if permission else "unknown"
     if scope == "revoked":
         raise editing.EditError("授权已撤销，请更换照片", 409)
+    if purpose == "cover" and permission and key in illustrations(c, project):
+        raise editing.EditError("请在图文发布包中使用带标注的 AI 示意图", 409)
     if purpose == "generate" and scope not in ("generate", "deliver"):
         raise editing.EditError("请在资产库确认商品、人物及参考图可用于生成", 409)
     # Standalone project uploads predate pack grants. An explicit grant always
@@ -104,7 +120,10 @@ def source(c, project, ident, purpose="preview"):
         content = asset and asset[0]
     if not content:
         raise editing.EditError("照片已移除，请重新选图", 409)
-    key = digest(raw_image(content))
+    try:
+        key = digest(raw_image(content))
+    except ValueError as error:
+        raise editing.EditError("照片已损坏，请更换图片", 409) from error
     return content, key, check_scope(c, project, key, purpose)
 
 

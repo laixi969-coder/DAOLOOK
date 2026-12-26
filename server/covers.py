@@ -157,7 +157,8 @@ def semantic_wrap(text, capacity, measure=units):
         # Anti-orphan pass: avoid leaving a lone 1-char widow on the last line when rebalancing fits.
         if len(lines) >= 2:
             last_str = "".join(lines[-1])
-            if measure(last_str) <= 1.25 and len(lines[-2]) >= 3:
+            # A closing quote or full stop does not make a single glyph a full line.
+            if measure(last_str.rstrip("".join(NO_LINE_START))) <= 1.25 and len(lines[-2]) >= 3:
                 # Prefer moving from the last punctuation break if it still balances, else move 1 token.
                 prev = lines[-2]
                 cut = len(prev) - 1

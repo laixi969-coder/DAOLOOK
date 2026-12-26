@@ -175,7 +175,8 @@ def model_observation(item):
 INSTRUCTION = """内部选题依据 topic_plan={problem, relevance, answer, takeaway, approach, refs:[{id,quote}]}。
 problem 聚焦一个问题或展示主题；relevance 写谁在何时为何关心、取舍和替代办法；answer 给有证据且有边界的答案；takeaway 给可亲自验证的动作或具体体验。approach 从比较/反差/风险说明/判断/答疑/故事/展示选一。
 question_observations 仅作相关线索，不证明答案。优先真实问题，分开转述、原话、行为、推断；不同人不能拼接，记录数不等于人数。同行、搜索、资料、假设不能证明自家需求，不公开私下原话。
-refs 只引相关记录的 id 和 text 连续原句，无则留空按资料探索。不把个别售后问题夸大为普遍风险或制造紧迫感。"""
+refs 只能引用 question_observations 的 id 和 text 连续原句。若 question_observations 为空，每篇必须返回 "refs":[]。
+assets 和 temporary 的引用只写进 evidence 的 asset_id 和 quote。不要把个别售后问题夸大为普遍风险或制造紧迫感。"""
 
 
 def example():
@@ -198,6 +199,8 @@ def validate(outputs, observations):
         refs = plan.get("refs")
         if not isinstance(refs, list) or len(refs) > 3:
             raise ValueError("每个选题最多引用 3 条问题记录")
+        if refs and not known:
+            raise ValueError("本次没有问题记录，所有 topic_plan.refs 必须为 []，资料原文只放入 evidence")
         seen = set()
         for ref in refs:
             if not isinstance(ref, dict) or not isinstance(ref.get("id"), str) or ref["id"] not in known:

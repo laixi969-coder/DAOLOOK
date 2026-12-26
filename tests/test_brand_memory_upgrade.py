@@ -71,6 +71,10 @@ class BrandMemoryUpgradeTests(unittest.TestCase):
                 raw = new_release[f"{p}_{kind}"]
                 cleaned = skills.creation_prompt(raw, p)
                 self.assertIn("brand_memory", cleaned)
+                self.assertNotIn("埋一个明确的评论区话题", cleaned)
+                if p == "xhs":
+                    self.assertNotIn("300-600 字", cleaned)
+                    self.assertIn("空行", cleaned)
                 self.assertNotRegex(cleaned, "用「XX」|唯一钥匙|点击率稳定|时代集体情绪锚点")
                 custom = raw + "\n管理员自定义规则"
                 self.assertEqual(skills.creation_prompt(custom, p), custom)

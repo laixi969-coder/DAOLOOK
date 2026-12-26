@@ -147,7 +147,10 @@ _SPECIFIC = re.compile(r"\d|元|块|克|分钟|小时|天|月|年|次|步骤")
 _PURCHASE = re.compile(r"下单|购买|到店|链接|店铺|小店|团购|淘宝|京东|拼多多|咨询|私信|核对|确认|对照")
 _ASK = re.compile(r"问|留言|私信|评论|聊聊|说|告诉")
 _ASK_SALES = re.compile(r"私信|留言|咨询|问我|提问")
-_REACH = re.compile(r"收藏|关注|转发|问|评论|留言")
+_REACH = re.compile(r"收藏|关注|转发|问|评论|留言|截图|截下|存下|[？?][”」』]?\s*$")
+_CHECK_ITEM = re.compile(
+    r"^[ \t]*(?:(?:[□☐☑✓✔✅]|[-*][ \t]*\[[ xX]\])[ \t]*[^\s。！？?]{2,}"
+    r"|[^\n→｜]{1,24}[→｜][ \t]*[^\s→｜])", re.M)
 # hiccai-baokuan 全局反 AI 味黑名单与载体避坑（确定性提示，不阻塞、不预测流量）。
 _AI_CLICHE = re.compile(
     r"在这个快节奏的时代|快节奏的时代|总而言之|综上所述|不仅仅[^，。！？\n]{0,16}更|让我们一起|赋能|抓手|闭环|是一场关于[^，。！？\n]{0,16}的旅程|破局而生|重新定义"
@@ -276,6 +279,10 @@ def _testimonials(assets):
     return statements
 
 
+def has_checklist(text):
+    return len(_CHECK_ITEM.findall(text)) >= 2
+
+
 def methodology_hints(output, p):
     """方法论自检（内容效果升级·创意/流量/转化三层 + hiccai-baokuan 去 AI 味与载体避坑）。提示性，不阻塞发布。"""
     hints = []
@@ -308,7 +315,7 @@ def methodology_hints(output, p):
     ):
         hints.append("标题缺钩子要素：具体数字、明确人群、真实疑问或可见反差，至少占一样")
     # 创意层：具体细节
-    if body.strip() and not _SPECIFIC.search(body[:400]):
+    if body.strip() and not (_SPECIFIC.search(body[:400]) or has_checklist(body[:400])):
         hints.append("开头缺具体细节（数字、时间、分量或场景），容易显得空泛")
     # 表达层（hiccai-baokuan + 秒懂去爹味/熟词避让）：AI 套话与空泛说教黑名单
     expr_text = "\n".join([output.get("title", ""), output.get("hook", ""), body])
@@ -328,7 +335,7 @@ def methodology_hints(output, p):
     elif p == "xhs":
         if _XHS_HARD_DIVERSION.search(body):
             hints.append("正文含易被限流的硬导流表述（如加微信/私信领资料），建议改用评论区软互动或合规入口")
-        elif len(body.strip()) >= 100 and not _XHS_SAVEABLE.search(body):
+        elif len(body.strip()) >= 100 and not (_XHS_SAVEABLE.search(body) or has_checklist(body)):
             hints.append("小红书正文建议补一个可收藏的判断步骤或对照标准，让读者看完能直接照着做")
     cover = output.get("cover_text", "")
     if p in ("xhs", "douyin") and cover and (
@@ -367,8 +374,10 @@ def goal_gaps(output, assets):
     copy = normalized(answer)
     quoted = any(q and q in copy for q in map(normalized, quotes))
     if goal_value == "reach":
-        if (quoted or detail
-                or re.search(r"(?:对照|核对|比较|量出|试试|先看|乘以|除以|换成|装进|放进|打开|折叠|倒入).{2,}", answer)):
+        if (quoted or detail or has_checklist(answer)
+                or re.search(r"(?:对照|核对|比较|量出|试试|先看|乘以|除以|换成|装进|放进|打开|折叠|倒入).{2,}"
+                             r"|(?:画|标)[^。！？\n]{0,9}(?:方框|虚线|实线|轮廓|位置|尺寸|记号)"
+                             r"|(?:实线|虚线|方框|箭头)框?(?:标出|表示|圈出|画出).{2,}", answer)):
             return []
         return ["请在正文补一个具体收获，例如读者能自己比较的细节或操作步骤。"]
 
@@ -593,6 +602,9 @@ def _prepare_copy(output, sources, assets=()):
         if key in output:
             output[key] = [clean(s) if key not in ("shooting_list", "image_suggestions") or VISIBLE_COPY.search(s) else s
                            for s in output[key]]
+    if "tags" in output:
+        tags = (re.sub(r"^[#＃\s]+", "", tag).strip() for tag in output["tags"])
+        output["tags"] = list(dict.fromkeys(filter(None, tags)))
     output["title"] = output["title"] or next((s for s in output.get("titles", []) if s), "选之前先核对什么？")
     output["cover_text"] = output.get("cover_text") or output["title"]
     if had_hook and not output["hook"]:

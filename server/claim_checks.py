@@ -9,7 +9,7 @@ import re
 import unicodedata
 from zoneinfo import ZoneInfo
 
-LABELS = {"capacity": "名额", "price": "价格", "spec": "规格", "promotion": "优惠", "validity": "有效期",
+LABELS = {"capacity": "名额", "price": "价格", "spec": "规格", "reading": "操作读数", "promotion": "优惠", "validity": "有效期",
           "channel": "购买入口", "policy": "服务政策", "urgency": "限时或库存", "results": "经营数据", "fulfillment": "履约承诺"}
 NUM = r"(?:\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,4})?"
 DAYS = r"[一二两三四五六七八九十百零\d]{1,6}\s*[天日]"
@@ -206,6 +206,38 @@ def value_key(kind, match):
     return channel, "预约" if "预约" in match.string else "预订" if re.search("预订|预定", match.string) else "购买"
 
 
+STEP = re.compile(r"第([一二两三四五六七八九十\d]+)[次轮步段]")
+
+
+def is_reading(prefix, suffix):
+    """An instrument reading or cumulative target is neither a pack size nor an increment."""
+    before, after = compact(prefix), compact(suffix)
+    if (re.search(r"净含量|净重|规格|容量|每[包盒瓶袋]|售价|[+=减]|新增|再加|多加", before)
+            or re.match(r"装|/|每[包盒瓶袋]", after)):
+        return False
+    if before.endswith("看到"):
+        return bool(re.match(r"(?:就|再)?(?:停|收手|收壶)", after) or STEP.search(before) or "最后一" in before)
+    return bool(re.search(r"(?:秤[上面]?(?:还|已|已经|正好)?(?:显示|停在|有|写着|到)|"
+                          r"(?:累计|目标|刻度|读数)(?:重量|读数)?(?:为|是|到)?|(?:加|倒|注|灌)到)[:为]?$|"
+                          rf"(?:秒|开始|{STEP.pattern})(?:→|->)$", before))
+
+
+def reading_stage(scope):
+    # Strip circled list markers before NFKC would turn “②40秒” into “240秒”.
+    text = compact(re.sub("[①-⑳]", "", scope))
+    stage = set()
+    if step := STEP.search(text):
+        stage.add(("step", step[1].translate(CN_DIGITS)))
+    elif "最后一次" in text or "最后一轮" in text:
+        stage.add(("step", "last"))
+    elif "刚开始" in text:
+        stage.add(("step", "1"))
+    # Only bind an explicit start, never an elapsed duration or a glance at the timer.
+    if start := re.search(r"(?:(\d+)分)?(\d+)秒(?:开始|→|->)", text):
+        stage.add(("start", int(start[1] or 0) * 60 + int(start[2])))
+    return stage
+
+
 def recognized(part):
     """Ignore incidental platform mentions, ordinary dates, and recipe quantities."""
     text = unicodedata.normalize("NFKC", part)
@@ -221,6 +253,9 @@ def recognized(part):
                 continue
             if kind == "validity" and not has_period:
                 continue
+            if (kind == "validity" and re.fullmatch(r"\d{1,2}\s*[-/.]\s*\d{1,2}", match[0])
+                    and re.match(r"\s*(?:毫?秒(?!杀)|分钟|小时|ms\b|s\b)", text[match.end():], re.I)):
+                continue
             prefix = text[max(0, match.start()-16):match.start()]
             if kind == "price" and re.search(r"预算|如果|假设|比如说|举例", prefix[-12:]):
                 continue
@@ -230,7 +265,8 @@ def recognized(part):
             if key is not None:
                 occupied[match.start():match.end()] = b"\1" * len(match[0])
                 negative = NEGATIVE.search(prefix) or (kind == "spec" and match[3] and match[0].startswith(("无", "零", "0"))) or re.match(r"(?:暂不|不)(?:支持|可|能)(?:下单|购买|预约)", text[match.end():])
-                found.append((kind, key, match[0], bool(negative)))
+                reading = kind == "spec" and key[0] in ("g", "ml") and is_reading(prefix, text[match.end():match.end()+8])
+                found.append(("reading" if reading else kind, key, match[0], bool(negative)))
     if not any(kind == "channel" for kind, *_ in found):
         # A command alone cannot serve as its own proof of a purchase route.
         action = NO_ROUTE.search(text)
@@ -305,6 +341,8 @@ def extract(text, asset_id="", name=""):
                 # a brief lists 250ml/99 and 500ml/199, both pairs are valid.
                 counterpart = {"price": "spec", "spec": "price"}.get(kind)
                 associated = {f[1] for group in parsed[first:last + 1] for f in group if f[0] == counterpart and not f[3]}
+                if kind == "reading":
+                    associated = reading_stage(scope)
                 if asset_id:
                     for label in (subject_label(parts[index]), subject_label(name)):
                         if label:
@@ -400,11 +438,11 @@ def check_indexed(text, index, today=None, *, full_scope=False):
                 named.add(explicit)
         scoped = [s for s in pool if not named or named <= s.subjects or
                   all(n in compact(s.sentence) for n in named)]
-        if claim.associated and any(s.associated for s in scoped):
+        if claim.associated and (claim.kind == "reading" or any(s.associated for s in scoped)):
             scoped = [s for s in scoped if claim.associated <= s.associated]
         normalized_copy = normalize_groups(folded)
         def has_limits(source):
-            if claim.kind in ("policy", "channel", "urgency", "results", "fulfillment"):
+            if claim.kind in ("policy", "channel", "urgency", "results", "fulfillment", "reading"):
                 if source.key is None or not set(VARIANT.findall(compact(source.sentence))) <= claim.subjects:
                     return False
                 if not set(dated_bounds(source)).issubset(dated_bounds(claim)):
@@ -435,6 +473,11 @@ def check_indexed(text, index, today=None, *, full_scope=False):
                     break
                 if other.key == claim.key or other.negative != claim.negative:
                     continue
+                if claim.kind == "reading" and source.key[0] == other.key[0] and (
+                        source.associated & other.associated or not source.associated or not other.associated):
+                    reason = "同一步骤有不同读数，请核对步骤、起始时间和目标值"
+                    source = other
+                    break
                 if claim.kind in ("price", "capacity") or (claim.kind == "spec" and source.key[0] != "ingredient" and source.key[0] == other.key[0]):
                     reason = "所选资料有多个数值，请注明对应商品或适用条件"
                     source = other

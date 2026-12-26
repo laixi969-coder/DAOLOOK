@@ -26,7 +26,7 @@ function saveOverseasDraft() {
 }
 function overseasMaterials(value, assets) {
   const uploading=S.overseasUploading===workspaceKey();
-  return `<section class="overseas-materials"><div class="section-head"><h3>上传创作资料</h3><span class="muted" data-overseas-selected>已选 ${value.assets.length} 份</span></div><label class="overseas-upload"><span>${icon("plus")} ${uploading?"正在读取并保存资料…":"选择文档、图片或海报"}</span><input type="file" id="overseas-material-files" accept=".txt,.md,.csv,.docx,.pdf,image/png,image/jpeg,image/webp" multiple ${uploading||S.busy?"disabled":""}></label>${infoTip("上传格式与资料使用说明", "支持 TXT、MD、CSV、DOCX、PDF、PNG、JPG、WebP；每份最多 2 MB，一次最多 6 份。上传后保存到项目并自动勾选；取消勾选只从本次创作移除。扫描版 PDF 请先转为图片。")}${assets.length?`<div class="overseas-assets">${assets.map(a=>`<label class="overseas-asset"><input type="checkbox" name="overseas-asset" value="${esc(a.id)}" ${value.assets.includes(a.id)?"checked":""}>${a.kind==="图片"?`<img src="${esc(safeImage(a.content))}" alt="${esc(a.name)}预览">`:`<span class="asset-document-icon">${icon("folder")}</span>`}<span class="overseas-asset-name">${esc(a.name)}<small>${a.kind==="图片"?"图片 / 海报":esc(a.kind)}</small></span></label>`).join("")}</div>`:""}</section>`;
+  return `<section class="overseas-materials"><div class="section-head"><h3>上传创作资料</h3><span class="muted" data-overseas-selected>已选 ${value.assets.length} 份</span></div><label class="overseas-upload"><span>${icon("plus")} ${uploading?"正在读取并保存资料…":"选择文档、图片或海报"}</span><input type="file" id="overseas-material-files" accept=".txt,.md,.csv,.docx,.pdf,image/png,image/jpeg,image/webp" multiple ${uploading||S.busy?"disabled":""}></label>${infoTip("上传格式与资料使用说明", "一次最多 6 份。TXT、MD、CSV、DOCX、PDF 文档每份最多 2 MB。PNG、JPG、WebP 图片超过 2 MB 时在本机等比压缩。上传后保存到项目并自动勾选；取消勾选只从本次创作移除。扫描版 PDF 请先转为图片。")}${assets.length?`<div class="overseas-assets">${assets.map(a=>`<label class="overseas-asset"><input type="checkbox" name="overseas-asset" value="${esc(a.id)}" ${value.assets.includes(a.id)?"checked":""}>${a.kind==="图片"?`<img src="${esc(safeImage(a.content))}" alt="${esc(a.name)}预览">`:`<span class="asset-document-icon">${icon("folder")}</span>`}<span class="overseas-asset-name">${esc(a.name)}<small>${a.kind==="图片"?"图片 / 海报":esc(a.kind)}</small></span></label>`).join("")}</div>`:""}</section>`;
 }
 async function uploadOverseasMaterials(input) {
   const files=[...input.files];
@@ -35,8 +35,9 @@ async function uploadOverseasMaterials(input) {
   if(S.overseasUploading===key || S.busy) throw new Error("请等待当前上传或生成完成");
   if(files.length>6) throw new Error("一次最多上传 6 份资料");
   for(const file of files) {
+    if(photoTypes.includes(file.type)) continue;
     if(file.size>2*1024*1024) throw new Error(`${file.name} 超过 2 MB`);
-    if(!["image/png","image/jpeg","image/webp"].includes(file.type) && !/\.(txt|md|csv|docx|pdf)$/i.test(file.name)) throw new Error(`${file.name} 格式不支持，请选择文档或 PNG/JPG/WebP 图片`);
+    if(!/\.(txt|md|csv|docx|pdf)$/i.test(file.name)) throw new Error(`${file.name} 格式不支持，请选择文档或 PNG/JPG/WebP 图片`);
   }
   saveOverseasDraft();
   S.overseasUploading=key;
@@ -45,10 +46,10 @@ async function uploadOverseasMaterials(input) {
   try {
     for(const file of files) {
       if(key!==workspaceKey()) break;
-      const picture=["image/png","image/jpeg","image/webp"].includes(file.type);
+      const picture=photoTypes.includes(file.type);
       let content;
       if(picture) {
-        content=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("图片读取失败"));reader.readAsDataURL(file);});
+        content=await photoDataURL(file);
         const img=new Image();img.src=content;
         try {await img.decode();} catch {throw new Error(`${file.name} 无法解码，请重新选择图片`);}
       } else {

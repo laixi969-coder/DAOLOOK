@@ -110,6 +110,9 @@ class CoverTests(unittest.TestCase):
         self.assertEqual("".join(lines), "手冲挂耳咖啡怎么选")
         self.assertEqual(len(lines), 2)
         self.assertGreaterEqual(len(lines[-1]), 2)
+        sentence = "实线框，画出插座现在的位置。"
+        self.assertEqual(covers.semantic_wrap(sentence, 13, covers.cover_units),
+                         ["实线框，", "画出插座现在的位置。"])
         # Never starts a line with closing punctuation or splits digit+unit.
         sample = "到店只要199元，今天不买就亏了！"
         wrapped = covers.semantic_wrap(sample, 8)

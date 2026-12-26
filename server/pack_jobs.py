@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+from xml.etree import ElementTree
 
 from . import adapters, model_catalog, resource_limits
 from . import pack_library as lib
@@ -198,6 +199,23 @@ def transform(raw):
     return {"rotate": int(rotation), "crop": int(crop), "focus": text(raw.get("focus", ""), 80)}
 
 
+def photo_geometry(layout, role):
+    """Read the same photo window that the customer sees in the quoted SVG."""
+    root = ElementTree.fromstring(layout["svg"])
+    frame = root.find(".//{*}svg" if role == "cover" else ".//{*}image")
+    window = [int(frame.get(k)) for k in ("x", "y", "width", "height")]
+    geometry = {"window": window, "align": layout["crop"], "overlay": root.get("data-overlay") == "1"}
+    if geometry["overlay"]:
+        scrim = root.find(".//{*}rect[@fill='url(#ov-scrim)']")
+        y = int(scrim.get("y")) - window[1]
+        # Generated covers carry a provenance badge at the foot of the page.
+        # Its strip can hide a product edge even when the title is at the top.
+        bottom = min((int(node.get("y")) - window[1] for node in root.findall("./{*}rect[@y]")
+                      if int(node.get("y")) > window[1]), default=window[3])
+        geometry["clear_y"] = [0, y] if y else [int(scrim.get("height")), bottom]
+    return geometry
+
+
 def prepare(c, user, ctx, args):
     from . import pack_studio as studio
 
@@ -260,8 +278,6 @@ def prepare(c, user, ctx, args):
                     "resume": args["resume"],
                 }
             ]
-        from xml.etree import ElementTree
-
         size = args["size"]
         prompt = text(args["prompt"])
         if size not in caps["sizes"] or not prompt or args.get("confirmed") is not True:
@@ -277,15 +293,11 @@ def prepare(c, user, ctx, args):
                 refs = version(c, project, creation, plan["version"], "generate", False)["config"]["refs"]
             else:
                 refs = {plan["photo"]: key}
-            layout = studio.layout(ctx, i, plan)
+            layout = studio.layout(ctx, i, plan, key)
             if args.get("with_text") is True:
                 issues = studio.check_claims(c, ctx)
                 if issues:
                     raise EditError(issues[0], 409)
-            root = ElementTree.fromstring(layout["svg"])
-            frame = root.find(".//{*}svg") if not i else root.find(".//{*}image")
-            window = [int(frame.get(k)) for k in ("x", "y", "width", "height")]
-            overlay = root.get("data-overlay") == "1"
             items.append(
                 {
                     **base,
@@ -297,9 +309,7 @@ def prepare(c, user, ctx, args):
                     "photo": plan["photo"],
                     "still": key,
                     "layout": studio.signature(layout),
-                    "window": window,
-                    "overlay": overlay,
-                    "align": layout["crop"],
+                    **photo_geometry(layout, role),
                     "still_svg": layout["svg"] if args.get("with_text") is True else "",
                     "with_text": args.get("with_text") is True,
                 }
@@ -356,8 +366,8 @@ def prepare(c, user, ctx, args):
             continue
         if re.search("换色|改变商品|更换商品|增加商品|替换商标|复制人物|更换包装", dumps(brief)):
             raise ValueError(NAMES[i] + "的拍摄要求与商品或人物锁定冲突")
-        if product:
-            bind(product)
+        if product and bind(product) in ctx["marked"]:
+            raise ValueError("AI 示意图只可作为拍法参考，请另选商品实拍")
         if reference and bind(reference) == base["refs"].get(product) and mode == "replace":
             raise ValueError("换品不能使用同一张图")
         for number in range(variants):
@@ -371,7 +381,6 @@ def prepare(c, user, ctx, args):
                     "display": display,
                     "brief": brief,
                     "variant": number,
-                    "palette": studio.layout(ctx, i, plan)["palette"],
                 }
             )
     return items
@@ -387,10 +396,16 @@ def quote(c, user, ctx, args):
     proofs = {}
     if kind == "pack_image":
         # Price the proposed photo layout, even when replacing a text-only page.
-        for role in dict.fromkeys(item["role"] for item in items):
-            i = ROLES.index(role)
-            plan = {**ctx["plans"][i], "text_only": False, "version": "preview"}
-            proofs[role] = layout(ctx, i, plan)["svg"]
+        framing = {}
+        for item in items:
+            role = item["role"]
+            if role not in framing:
+                i = ROLES.index(role)
+                plan = {**ctx["plans"][i], "text_only": False, "version": "preview"}
+                preview = layout(ctx, i, plan)
+                proofs[role] = preview["svg"]
+                framing[role] = dict(photo_geometry(preview, role), palette=preview["palette"])
+            item.update(framing[role])
     unit = price(kind, setting("rules"))
     if type(unit) != int or unit < 0:
         raise ValueError("积分配置无效")
@@ -483,6 +498,8 @@ def inputs(c, t, p):
     refs = {}
     for aid, key in p["refs"].items():
         photo, current, _ = lib.source(c, project, aid, "generate")
+        if aid == p.get("product") and current in lib.illustrations(c, project):
+            raise ValueError("请另选商品实拍")
         if current != key:
             raise ValueError("来源照片已变化")
         refs[aid] = photo

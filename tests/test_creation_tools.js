@@ -34,6 +34,7 @@ assert.equal(tools.contrasts(newCustomer,[rephrased]).length,0);
 assert.equal(tools.decision({body:"【演示稿】要带壶吗？\n店里已备好。",cover_text:"要带壶吗？"}).opening,"店里已备好。");
 assert.equal(tools.shortlist([make("冲突",{...checked,blockers:["有冲突"]},"有封面"),newCustomer],workspace).main,newCustomer);
 assert.equal(tools.publicCopy({title:'标题',body:'正文',tags:['咖啡'],hook:'内部镜头',quality:{note:'内部检查'}}),'标题\n\n正文\n\n#咖啡');
+assert.equal(tools.publicCopy({tags:['#冷萃', '冷萃', '＃ 通勤咖啡', '##', 'C#']}),'#冷萃 #通勤咖啡 #C#');
 const data = new Map();
 const storage = {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),key:i=>[...data.keys()][i],get length(){return data.size;}};
 let time=100;

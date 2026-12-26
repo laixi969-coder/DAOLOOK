@@ -83,6 +83,39 @@ const testAdmin = (name, code) => test(name, code, true);
     assert.equal(signedIn, true);
     assert.equal(S.boot.user.id, 'demo');
   `);
+  await test('image uploads keep original bytes when possible and resize oversized photos proportionally',`
+    const limit=2*1024*1024;
+    globalThis.FileReader=class {readAsDataURL(file){this.result=file.data;this.onload();}};
+    const small={name:'原图.png',type:'image/png',size:limit,data:'data:image/png;base64,original'};
+    assert.equal(await photoDataURL(small),small.data);
+    const large={...small,size:limit+1,slice:()=>({arrayBuffer:async()=>new Uint8Array([137,80,78,71,13,10,26,10]).buffer})};
+    let encodedSize=limit,dimensions;
+    globalThis.createImageBitmap=async()=>({width:1200,height:1600,close(){}});
+    document.createElement=()=>({
+      getContext:()=>({drawImage:(img,x,y,w,h)=>{dimensions=[w,h];}}),
+      toBlob(done,type){
+        const size=Math.round(encodedSize*this.width*this.height/(1200*1600));
+        done(size ? {type,size,data:'data:'+type+';base64,compressed'} : null);
+      }
+    });
+    globalThis.Image=class {async decode(){}};
+    let submitted;
+    api=async(path,options)=>{submitted=JSON.parse(options.body);return {id:'photo'};};
+    saveDraft=()=>{};
+    await uploadProjectPhotos({id:'original-photo-file',files:[large]});
+    assert.equal(submitted.content,'data:image/webp;base64,compressed');
+    assert.equal(submitted.name,large.name);
+    assert.deepEqual(dimensions,[1200,1600]);
+    encodedSize=limit*3;
+    assert.equal(await photoDataURL(large),submitted.content);
+    assert.ok(dimensions[0]<1200 && Math.abs(dimensions[0]/dimensions[1]-0.75)<0.002);
+    encodedSize=0;
+    await assert.rejects(photoDataURL(large),/压缩/);
+    await assert.rejects(photoDataURL({...large,type:'image/jpeg'}),/格式与内容不一致/);
+    await assert.rejects(photoDataURL({...large,type:'image/svg+xml'}),/只支持/);
+    createImageBitmap=async()=>{throw new Error('InvalidStateError');};
+    await assert.rejects(photoDataURL(large),/无法解码/);
+  `);
   await test('file imports apply only to the current project, form and selected file',`
     const fields = {'#asset-content':{value:''}, '#asset-name':{value:''}, '#asset-kind':{value:'产品信息'}};
     document.querySelector = selector => fields[selector];

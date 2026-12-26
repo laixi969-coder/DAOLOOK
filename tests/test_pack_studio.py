@@ -152,6 +152,43 @@ class Studio(TestCase):
         self.assertLess(variants["method"][0], variants["portrait"][0])
         self.assertEqual(len(set(variants.values())), 4)
 
+    @patch("server.pack_jobs.shutil.which", return_value="/ffmpeg")
+    def test_image_request_keeps_product_and_scene_in_the_quoted_photo_window(self, _which):
+        from server import pack_render
+
+        def requests(role, **options):
+            order = self.call("quote", kind="pack_image", roles=[role], strategy="free", **options)
+            model = ("fixture", {"base_url": "https://example.test", "api_key": ""}, "fixture")
+            with patch("server.adapters.request_json", return_value={"data": [{"b64_json": "b2s="}]}) as send:
+                for item in order["items"]:
+                    pack_render.generate(model, item, ["product"] if item["product"] else [])
+            return order["proofs"][role], [call.args[2] for call in send.call_args_list]
+
+        self.allow("generate")
+        self.pack = self.call("update", role="cover", patch={"photo": "text", "style": "method"})
+        proof, payloads = requests("cover", product=self.photo, variants=3)
+        self.assertIn('width="460" height="956"', proof)
+        self.assertEqual(len(payloads), 3)
+        for payload in payloads:
+            self.assertEqual(payload["image"], ["product"])
+            # The 460 × 956 window retains only 64% of a 3:4 frame's width.
+            self.assertIn("从左往右 18%–82%", payload["prompt"])
+            self.assertIn("商品轮廓", payload["prompt"])
+            self.assertNotIn("主体偏下或偏侧", payload["prompt"])
+        # The bottom provenance badge starts at y=1396 of 1440, below a top title.
+        for crop, area, side in [("bottom", "50%–96%", "上方"), ("center", "0%–47%", "下方")]:
+            self.pack = self.call("update", role="cover", patch={"style":"overlay", "crop":crop})
+            _, (payload,) = requests("cover", product_mode="scene")
+            self.assertNotIn("image", payload)
+            self.assertIn("仅制作场景", payload["prompt"])
+            self.assertIn("从上往下 " + area, payload["prompt"])
+            self.assertIn(side + "是留字区", payload["prompt"])
+        for crop, area in [("top", "0%–88%"), ("center", "6%–94%"), ("bottom", "12%–100%")]:
+            self.pack = self.call("update", role="scene", patch={"crop":crop})
+            proof, (payload,) = requests("scene", product_mode="scene")
+            self.assertIn('width="948" height="1118"', proof)
+            self.assertIn("从上往下 " + area, payload["prompt"])
+
     def test_price_exception_on_same_page_and_standalone_cover_guard(self):
         body = "手冲体验课开课了。\n体验价69元。\n周六上午场除外。"
         asset = self.post("/api/assets", {"kind": "产品信息", "name": "活动安排", "content": body})[1]["id"]
@@ -196,6 +233,15 @@ class Studio(TestCase):
         self.c.req("/api/assets/" + self.photo, "DELETE", {"project_id": self.project})
         with self.assertRaisesRegex(AssertionError, "移除"):
             self.export()
+
+    def test_inner_pages_follow_current_cover_palette_unless_overridden(self):
+        warm = ["#fff9ef", "#2f180f", "#d69b43"]
+        cool = ["#e5efff", "#002550", "#4c5597"]
+        self.pack = self.call("update", role="scene", patch={"palette": cool})
+        self.pack = self.call("update", role="cover", patch={"palette": warm})
+        self.assertEqual([p["resolved"]["palette"] for p in self.pack["pages"]], [warm, warm, cool])
+        self.pack = self.call("update", role="scene", patch={"palette": None})
+        self.assertEqual(self.call("view")["pages"][2]["resolved"]["palette"], warm)
 
     @patch.dict(os.environ, {"DAOLOOK_PACK_PILOT": "1"})
     @patch("server.pack_jobs.shutil.which", return_value="/ffmpeg")
@@ -283,6 +329,30 @@ class Studio(TestCase):
         self.assertEqual(first["ids"], second["ids"])
         self.assertEqual(second["reused"], 1)
         self.assertEqual(self.call("photo", id=first["ids"][0])["scope"], "reference")
+
+    @patch("server.pack_jobs.shutil.which", return_value="/ffmpeg")
+    def test_uploaded_illustration_stays_marked_across_aliases_and_rechecks(self, _):
+        self.allow()
+        photo = self.call("photo", id=self.photo)["photo"]
+        args = dict(photo=photo, role="cover", scope="deliver", name="场景")
+        self.call("upload", **args, illustration=True)
+        self.call("upload", **args, illustration=False)
+        with self.assertRaisesRegex(AssertionError, "重新预览"):
+            self.export()
+        self.pack = self.call("view")
+        self.assertIn("AI 生成示意", self.pack["pages"][0]["resolved"]["svg"])
+        self.assertTrue(self.pack["choices"][0]["illustration"])
+        self.export()
+        with self.assertRaisesRegex(AssertionError, "商品实拍"):
+            self.call("quote", kind="pack_image", product=self.photo, roles=["cover"])
+        self.pack = self.call("update", role="cover", patch={"photo": "text"})
+        self.assertNotIn("AI 生成示意", self.pack["pages"][0]["resolved"]["svg"])
+        with db.db() as c:
+            self.content["cover_text"] = "成分表怎么看？"
+            c.execute("UPDATE creation_outputs SET data=? WHERE id=?", (db.dumps(self.content), self.ident))
+        self.pack = self.call("view")
+        with self.assertRaisesRegex(AssertionError, "实拍或文字"):
+            self.call("update", role="cover", patch={"photo": self.photo})
 
     @skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg")
     def test_render_and_motion(self):

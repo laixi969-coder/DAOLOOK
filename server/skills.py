@@ -507,6 +507,16 @@ def creation_prompt(version, platform):
                     "\n静音对照首镜与末镜。首镜让商品或顾虑直接入画，末镜让观众看到选择依据或下一步。"
                     "每镜只完成一个动作，沿用同一实物、朝向和手势，台词能在该镜时长内自然说完。")
     text = version.replace(matched, concise.rstrip())
+    text = text.replace("CTA 埋一个明确的评论区话题", "CTA 给观众一个贴合本次目标的下一步，可定格供截图或邀请真实提问")
+    text = text.replace("CTA 埋评论区话题", "结尾让观众能马上试用或保存").replace("reach 关注/评论", "reach 收藏/关注/真实讨论")
+    if platform == "xhs":
+        # A fixed minimum made short how-to notes repeat the same answer.
+        text = text.replace("300-600 字", "按本次要求和信息量定长，600 字以内，短教程不凑字数")
+        text = text.replace("结尾一个互动问题", "结尾给一个实用动作或真实问题")
+        text += ("\n需要配图的清单或教程，开头直接回答封面的问题。用空行隔开完整段落，"
+                 "前两段各自可单独做一页，分别给出具体做法和容易弄错的条件。"
+                 "小标题和每行清单之间只换行。步骤写明开始时机、停止条件，区分累计读数和本次增量。"
+                 "别把结尾写成与正文无关的选择题。")
     text = text.replace("正文用「XX」占位", "正文省略缺项").replace("脚本用「XX」占位", "脚本省略缺项")
     text = text.replace("没有就写 XX 并记入 missing", "没有只记入 missing")
     text = text.replace("最→很、第一→少有、治疗→改善", "删去无法证明的主张")

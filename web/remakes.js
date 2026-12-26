@@ -107,14 +107,14 @@ function remakeActors(s,w) {
   return `<section class="panel rm-panel"><div class="rm-section-title"><h2>出镜人物</h2>${button("添加人物","rm-add-actor","secondary small","plus")}</div>
     <form id="rm-actor-select"><fieldset class="rm-actors"><legend class="sr-only">选择出镜人物</legend>${actors.map(p=>`<label class="rm-actor"><input type="radio" required name="rm-person" value="${esc(p.id)}" ${(s.actor||"source")===p.id?"checked":""}><img src="${esc(p.id==="source"?remakeURL(w.id,"/media/frame-0"):remakePhotoURL(p.id))}" alt=""><span><strong>${esc(p.name)}</strong>${p.has_voice?"<small>含人物声音</small>":""}</span></label>`).join("")}</fieldset>
     <details class="rm-more" ${s.garment?"open":""}><summary>服装参考图（选填）</summary><label class="field"><span>项目商品图</span><select id="rm-garment-select"><option value="">沿用原片服装</option>${photos.map(p=>`<option value="${esc(p.id)}" ${s.garment===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
-      <label class="field"><span>或上传服装商品图 <small>JPG、PNG、WebP，最多 2 MB</small></span><input id="rm-garment-upload" type="file" accept="image/jpeg,image/png,image/webp"></label></details>
+      <label class="field"><span>或上传服装商品图 <small>JPG、PNG、WebP，超过 2 MB 自动压缩</small></span><input id="rm-garment-upload" type="file" accept="image/jpeg,image/png,image/webp"></label></details>
     <div class="actions"><button type="button" class="btn secondary" data-action="rm-back-review">返回</button><button class="btn primary" type="submit">生成分镜图与提示词 · ${remakeCost("board")} 积分</button></div></form>
     ${saved.length?`<details class="rm-more"><summary>管理人物</summary>${saved.map(p=>`<div class="rm-section-title"><span>${esc(p.name)}</span>${button("删除","rm-delete-actor","text-btn","trash",`data-id="${esc(p.id)}"`)}</div>`).join("")}</details>`:""}</section>`;
 }
 function remakeActorModal() {
   const photos = remakeState().library?.photos || [];
   modal("添加出镜人物",`<form id="rm-actor-form">${field("人物名称","rm-actor-name")}<label class="field"><span>项目人物照片</span><select id="rm-existing-photo"><option value="">选择照片</option>${photos.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
-    <label class="field"><span>或上传人物照片 <small>JPG、PNG、WebP，最多 2 MB</small></span><input type="file" accept="image/jpeg,image/png,image/webp" id="rm-new-photo"></label>
+    <label class="field"><span>或上传人物照片 <small>JPG、PNG、WebP，超过 2 MB 自动压缩</small></span><input type="file" accept="image/jpeg,image/png,image/webp" id="rm-new-photo"></label>
     <label class="field"><span>本人声音样本（选填）<small>2–15 秒 WAV 或 MP3，最多 2 MB</small></span><input type="file" accept=".wav,.mp3,audio/mpeg,audio/wav" id="rm-voice-file"></label>
     <details class="rm-more"><summary>方舟认证真人素材</summary><p>填写当前方舟账号有权使用的素材 ID。普通成员需在「我的模型平台」配置自己的视频平台。</p>${field("已认证人像 ID","rm-portrait-uri")}${field("已认证声音 ID（可替代声音样本）","rm-voice-uri")}</details>
     <button class="btn primary full" type="submit">保存人物</button></form>`);
@@ -200,13 +200,10 @@ async function rmSave(refreshView=false) {
   s.work=next;s.draft=null; rememberShot(next,s.selected);
   if(refreshView) {render();toast("分镜已保存");}
 }
-function rmReadFile(file, mime) {
-  if(file.size>2*1024*1024) throw new Error("照片或声音样本最多 2 MB");
-  return new Promise((resolve,reject)=>{
-    const reader=new FileReader();
-    reader.onload=()=>resolve(mime ? "data:"+mime+";base64,"+String(reader.result).split(",")[1] : reader.result);
-    reader.onerror=()=>reject(new Error("文件读取失败"));reader.readAsDataURL(file);
-  });
+async function rmReadVoice(file) {
+  if(file.size>2*1024*1024) throw new Error("声音样本最多 2 MB");
+  const mime=/\.mp3$/i.test(file.name)?"audio/mpeg":"audio/wav";
+  return "data:"+mime+";base64,"+(await fileDataURL(file)).split(",")[1];
 }
 async function rmSaveActor() {
   const s=remakeState(), key=workspaceKey(), project=S.project, id=s.work?.id;
@@ -216,9 +213,11 @@ async function rmSaveActor() {
   if(photo && assetId) throw new Error("请选择一张项目照片，或单独上传新照片");
   const portrait_uri=$("#rm-portrait-uri").value.trim(),voice_uri=$("#rm-voice-uri").value.trim();
   if(voice && voice_uri) throw new Error("请选择一种人物声音来源");
-  const clip=voice ? await rmReadFile(voice,/\.mp3$/i.test(voice.name)?"audio/mpeg":"audio/wav") : "";
+  const clip=voice ? await rmReadVoice(voice) : "";
   if(photo) {
-    const selected=await post("/api/assets",{project_id:project,name:photo.name,kind:"图片",content:await rmReadFile(photo)});
+    const content=await photoDataURL(photo);
+    if(key!==workspaceKey() || s.work?.id!==id || S.page!=="remakes")return;
+    const selected=await post("/api/assets",{project_id:project,name:photo.name,kind:"图片",content});
     assetId=selected.id;
     if(key===workspaceKey() && $("#rm-new-photo")) {
       $("#rm-new-photo").value="";
@@ -238,7 +237,7 @@ async function rmPrepareBoard() {
     const file=$("#rm-garment-upload").files[0];
     let garment=$("#rm-garment-select").value;
     if(file) {
-      const content=await rmReadFile(file);
+      const content=await photoDataURL(file);
       if(key!==workspaceKey() || s.work?.id!==w.id || S.page!=="remakes")return;
       const item=await post("/api/assets",body({kind:"图片",name:file.name,content}));
       if(key!==workspaceKey() || s.work?.id!==w.id || S.page!=="remakes")return;

@@ -12,8 +12,12 @@
     };
     return value;
   }
+  function hashtags(tags) {
+    const clean = (tags || []).map(t => t.replace(/^[#＃\s]+/, '').trim()).filter(Boolean);
+    return [...new Set(clean)].map(t => '#' + t).join(' ');
+  }
   function publicCopy(data) {
-    return [data.title, data.body, (data.tags || []).map(t => '#' + t).join(' ')].filter(Boolean).join('\n\n');
+    return [data.title, data.body, hashtags(data.tags)].filter(Boolean).join('\n\n');
   }
   function fingerprint(value) {
     return JSON.stringify([...fields.map(key => value[key] || ''), value.tags || [],
@@ -102,7 +106,7 @@
       clearUser(user) { try {for(let i=storage.length-1;i>=0;i--){const key=storage.key(i);if(key?.startsWith(prefix+user+':'))storage.removeItem(key);}}catch{} },
     };
   }
-  const tools = {editable, publicCopy, fingerprint, decision, contrasts, shortlist, createEditStore};
+  const tools = {editable, hashtags, publicCopy, fingerprint, decision, contrasts, shortlist, createEditStore};
   if (typeof module !== 'undefined') module.exports = tools;
   else root.CreationTools = tools;
 })(typeof window !== 'undefined' ? window : this);

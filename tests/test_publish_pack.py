@@ -184,6 +184,21 @@ class PublishPackTests(unittest.TestCase):
             self.assertEqual(evidence, "器具由店里提供。")
             self.assertEqual(terms.replace("\n",""), "周六，南门店开课。体验价69元。周六上午场除外。私信预约。")
 
+    def test_sections_keep_checklists_and_readings_with_their_headings(self):
+        first = "先看吊牌\n□ 商品尚未使用\n□ 没有洗涤\n□ 吊牌完好"
+        second = "再选位置\n衣领、袖口或口袋，先比一比平时的穿法。"
+        for sep in ("\n\n", "\r\n  \r\n"):
+            self.assertEqual(publish_pack.info_pages({"body": first + sep + second}), [first, second])
+        readings = "开始时间 → 累计重量\n开始 → 50克\n40秒 → 150克\n1分10秒 → 250克\n1分40秒 → 350克"
+        answer = "先把秤归零。\n之后的读数都是累计重量。"
+        self.assertEqual(publish_pack.info_pages({"body": answer + "\n\n" + readings}), [answer, readings])
+        from xml.etree import ElementTree
+        svg = ElementTree.fromstring(publish_pack.text_svg(readings, 2, "brand", None))
+        self.assertEqual("".join(svg.itertext()), readings.replace("\n", ""))
+        arrows = [t.get("x") for t in svg.findall(".//{*}text") if t.text == "→"]
+        self.assertEqual(len(arrows), 5)
+        self.assertEqual(len(set(arrows)), 1)
+
     def test_single_paragraph_drafts_keep_restrictions_and_never_export_empty_pages(self):
         for body in ("挂耳咖啡199元。仅限到店会员。温水冲开即可。",
                      "挂耳咖啡199元。\n仅限到店会员。\n温水冲开即可。"):

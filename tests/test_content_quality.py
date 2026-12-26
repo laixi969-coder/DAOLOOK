@@ -19,6 +19,11 @@ class DeliveryTests(unittest.TestCase):
             "audience": "通勤上班族", "value": "了解包装规格", "cta": "你每天在哪喝咖啡？",
             "evidence": [{"asset_id": "product", "quote": "冷萃挂耳每包12克"}],
         }
+    def test_model_tag_markers_are_not_part_of_the_topic(self):
+        output = {**self.output, "tags": ["#冷萃", "冷萃", "＃ 通勤咖啡", "##", "C#"]}
+        draft = quality.annotate([output], self.assets, "xhs", "reach")[0]
+        self.assertEqual(draft["tags"], ["冷萃", "通勤咖啡", "C#"])
+
     def test_basic_checks_do_not_claim_to_verify_effect(self):
         result = quality.assess(self.output, self.assets, "xhs")
         self.assertEqual(result["status"], "checked")
@@ -397,6 +402,24 @@ class MethodologyHintsTests(unittest.TestCase):
         self.assertTrue(any("邀请读者提问或私信" in h for h in quality.methodology_hints(leads, "xhs")))
         reach = {**self.output, "goal": "reach", "cta": "这款挂耳很好喝", "body": "12 克一包。你平时喜欢喝什么咖啡？"}
         self.assertTrue(any("收藏、关注" in h for h in quality.methodology_hints(reach, "xhs")))
+
+    def test_actionable_checklist_and_reader_question_are_recognized(self):
+        question = "你会把图案绣在袖口还是口袋？"
+        body = ("剪刀已经碰到吊牌了，才想起还想加个刺绣？先把剪刀放下。包装前，留张检查单。\n"
+                "□ 属于店内指定布制商品。\n□ 衬衫尚未使用。\n□ 没有提前洗涤。\n□ 吊牌仍然完好。\n"
+                "摊开衬衫，想想对方平时会不会把袖子卷起来。")
+        draft = {**self.output, "title": "衬衫刺绣前能剪吊牌吗？", "goal": "reach",
+                 "body": body + question, "cta": question}
+        self.assertEqual(quality.methodology_hints(draft, "xhs"), [])
+        self.assertEqual(quality.goal_gaps(draft, []), [])
+        self.assertTrue(quality.goal_gaps({**draft, "body": "□\n□\n" + question}, []))
+        action = "把这张图截下来。"
+        plan = {**draft, "body": "先在草图上画一个实线框，标出插座位置。" + action, "cta": action}
+        self.assertFalse(quality.goal_gaps(plan, []))
+        self.assertFalse(quality.goal_gaps({**plan, "body": "用实线框标出现在的插座。" + action}, []))
+        table = {**plan, "body": "开始时间 → 累计读数\n刚开始 → 50克\n40秒 → 150克\n" + body[:48] * 2 + action}
+        self.assertFalse(any("可收藏" in s for s in quality.methodology_hints(table, "xhs")))
+        self.assertFalse(any("收藏、关注" in s for s in quality.methodology_hints(plan, "xhs")))
 
     def test_hook_element_hint(self):
         output = {**self.output, "cta": "链接下单", "title": "一款不错的咖啡", "titles": ["好咖啡推荐"]}
