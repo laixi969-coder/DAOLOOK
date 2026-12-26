@@ -4,7 +4,7 @@ import hashlib
 import io
 import json
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from decimal import Decimal
 
 from . import production
@@ -40,7 +40,7 @@ def bind(c, creation, project, tracking, fields, previous_tracking):
     old = binding(c, creation)
     row = c.execute('SELECT data FROM creation_results WHERE creation_id=?', (creation,)).fetchone()
     results = json.loads(row[0]) if row else {}
-    has_results = any(key in results for key in production.METRICS) or results.get('windows') or results.get('note')
+    has_results = production.has_results(results)
     previous_account = previous_tracking['account_id'] if previous_tracking else None
     if previous_account and previous_account != tracking['account_id'] and has_results:
         raise ValueError('该稿件已记录发布效果，不能将效果转给另一个账号')
@@ -101,7 +101,8 @@ def template(c, project, account_id, platform):
     rows = c.execute("""SELECT b.post_id,b.revision FROM publication_bindings b
         JOIN creation_tracking k ON k.creation_id=b.creation_id AND k.account_id=b.account_id AND k.status='published'
         JOIN creation_outputs o ON o.id=b.creation_id AND o.deleted_at IS NULL
-        WHERE b.project_id=? AND b.platform=? AND b.account_id=? ORDER BY k.published_at DESC,b.creation_id""",
+        WHERE b.project_id=? AND b.platform=? AND b.account_id=? AND julianday(k.published_at)<=julianday('now')
+        ORDER BY k.published_at DESC,b.creation_id""",
         (project, platform, account_id))
     for row in rows:
         # A literal text prefix survives spreadsheet auto-formatting and keeps
@@ -167,7 +168,8 @@ def lookup(c, project, platform, account_id, post):
         FROM publication_bindings b JOIN creation_tracking k ON k.creation_id=b.creation_id AND k.account_id=b.account_id
         JOIN creation_outputs o ON o.id=b.creation_id AND o.project_id=b.project_id
         LEFT JOIN creation_results f ON f.creation_id=b.creation_id
-        WHERE b.project_id=? AND b.platform=? AND b.account_id=? AND b.post_id=? AND k.status='published' AND o.deleted_at IS NULL""",
+        WHERE b.project_id=? AND b.platform=? AND b.account_id=? AND b.post_id=? AND k.status='published'
+          AND julianday(k.published_at)<=julianday('now') AND o.deleted_at IS NULL""",
         (project, platform, account_id, post)).fetchone()
 
 
@@ -228,6 +230,57 @@ HAS_GOAL_METRIC = f"""(json_type(r.data,{_GOAL_PATH})='integer' OR EXISTS (
       AND json_type(w.value,{_GOAL_PATH})='integer'))"""
 
 
+def window_samples(c, project, account_id=None, platform=None, goal=None, period=None):
+    """Use one ordered sample for the picker and generation. Never expose post content in the picker."""
+    rows = c.execute(f"""
+        WITH candidates AS (
+          SELECT o.id,r.updated_at,k.account_id,COALESCE(b.traffic_type,'unknown') AS traffic,
+              COALESCE(json_extract(o.data,'$.target_platform'),s.platform) AS channel,
+              json_extract(o.data,'$.goal') AS goal,w.key AS period,json_extract(w.value,{_GOAL_PATH}) AS metric
+          FROM creation_tracking k JOIN creation_outputs o ON o.id=k.creation_id
+          JOIN creation_results r ON r.creation_id=o.id JOIN source_contents s ON s.id=o.source_id
+          JOIN json_each(r.data,'$.windows') w
+          LEFT JOIN publication_bindings b ON b.creation_id=o.id AND b.account_id=k.account_id
+          WHERE o.project_id=:project AND o.deleted_at IS NULL AND k.status='published'
+            AND k.account_id IS NOT NULL AND (:account IS NULL OR k.account_id=:account)
+            AND julianday(k.published_at)<=julianday('now') AND COALESCE(json_extract(o.data,'$.demo'),0)=0
+            AND w.key IN ('24h','7d','30d') AND json_extract(w.value,'$.published_at')=k.published_at
+            AND json_type(w.value,{_GOAL_PATH})='integer'
+            AND (:period IS NULL OR w.key=:period)
+            AND (:goal IS NULL OR json_extract(o.data,'$.goal')=:goal)
+        ), ranked AS (
+          SELECT *,count(*) OVER grp AS total,
+            row_number() OVER (grp ORDER BY updated_at DESC,id DESC) AS rank
+          FROM candidates WHERE :platform IS NULL OR channel=:platform OR
+              (:platform='overseas' AND channel IN ('tiktok','instagram','youtube'))
+          WINDOW grp AS (PARTITION BY account_id,channel,goal,traffic,period)
+        )
+        SELECT * FROM ranked WHERE rank<=12 ORDER BY updated_at DESC,id DESC
+    """, dict(project=project, account=account_id, platform=platform, goal=goal, period=period))
+    selected, totals = defaultdict(list), defaultdict(dict)
+    for row in rows:
+        channel = row['channel']
+        scopes = (channel, 'overseas') if channel in ('tiktok','instagram','youtube') else (channel,)
+        for scope in scopes:
+            key = row['account_id'], scope, row['goal'], row['period']
+            group = channel, row['traffic']
+            totals[key][group] = row['total']
+            if row['total'] >= 2 and len(selected[key]) < 12:
+                selected[key].append((row['id'], group, row['metric']))
+    # Truncation may leave an isolated post in a second traffic group.
+    for key, groups in totals.items():
+        counts = Counter(group for _, group, _ in selected[key])
+        values = Counter()
+        for _, group, metric in selected[key]:
+            if counts[group] >= 2:
+                values[group] += metric
+        selected[key] = [ident for ident, group, _ in selected[key] if counts[group] >= 2]
+        totals[key] = [dict(platform=p, traffic_type=t, posts=total, used=counts[p,t] if counts[p,t]>=2 else 0,
+                            total=values.get((p,t)))
+                       for (p,t), total in groups.items()]
+    return selected, totals
+
+
 def account_summary(c, project):
     accounts = [dict(a) for a in c.execute("SELECT id,name FROM assets WHERE project_id=? AND kind='账号' ORDER BY name,id", (project,))]
     rows = c.execute(f"""
@@ -238,7 +291,11 @@ def account_summary(c, project):
         JOIN creation_results r ON r.creation_id=o.id JOIN source_contents s ON s.id=o.source_id
         LEFT JOIN publication_bindings b ON b.creation_id=o.id AND b.account_id=k.account_id
         WHERE o.project_id=? AND o.deleted_at IS NULL AND k.status='published' AND k.account_id IS NOT NULL
+          AND julianday(k.published_at)<=julianday('now')
           AND COALESCE(json_extract(o.data,'$.demo'),0)=0 AND {HAS_GOAL_METRIC}
         GROUP BY 1,2,3,4
     """,(project,))
-    return {'accounts': accounts, 'groups': [dict(r) for r in rows]}
+    _, totals = window_samples(c, project)
+    windows = [dict(account_id=a, platform=p, goal=g, period=w, groups=groups)
+               for (a,p,g,w), groups in totals.items()]
+    return {'accounts': accounts, 'groups': [dict(r) for r in rows], 'windows': windows}

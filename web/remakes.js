@@ -287,7 +287,15 @@ Object.assign(actions,{
   "rm-save":()=>rmSave(true),
   "rm-seek":el=>{const v=$("#rm-original");v.currentTime=Number(el.dataset.time);return v.play();},
   "rm-shot":el=>{const s=remakeState();s.editing=$("#rm-edit-details")?.open;s.selected=Number(el.dataset.index);rememberShot(s.work,s.selected);render();},
-  "rm-render":async()=>{const s=remakeState(), w=s.work;const sound=$("#rm-sound").value, motion=Boolean($("#rm-motion")?.checked);await rmSave();if(s.work?.id===w.id && s===remakeState() && S.page==="remakes") await rmSubmit("render",{sound,motion});},
+  "rm-render":async()=>{
+    const s=remakeState(), w=s.work;
+    if(s.marking || s.submitting)return;
+    const flagged=w.shots.flatMap((_,i)=>w.marks?.[i]==="changes"?[i+1]:[]);
+    if(flagged.length && !confirm(`第 ${flagged.join("、")} 镜仍标为需改。继续生成将消耗 ${remakeCost("render")} 积分，确定继续？`))return;
+    const sound=$("#rm-sound").value, motion=Boolean($("#rm-motion")?.checked);
+    await rmSave();
+    if(s.work?.id===w.id && s===remakeState() && S.page==="remakes") await rmSubmit("render",{sound,motion});
+  },
   "rm-pack":async()=>{const s=remakeState(),id=s.work.id;await rmSave();if(s!==remakeState() || S.page!=="remakes" || s.work?.id!==id)return;const a=document.createElement("a");a.href=remakeURL(id,"/prompt-pack");a.download="daolook-storyboard.zip";a.click();},
   "rm-sync":rmSync, "rm-variant":rmVariant,
   "rm-compare-shot":el=>{
@@ -338,7 +346,17 @@ function restoreShot(w) {
   return Number(Object.keys(w.marks||{}).find(i=>w.marks[i]==="changes")||0);
 }
 function shotControls(w,i) {
-  return `<div class="entry-kinds" aria-label="标记当前镜头"><strong>第 ${i+1} 镜</strong>${Object.entries(markLabels).map(([key,label])=>{
+  const shot=w.shots[i], final=w.stage==="complete";
+  const indices=w.shots.map((_,j)=>(i+1+j)%w.shots.length);
+  const changes=indices.filter(j=>w.marks?.[j]==="changes");
+  const pending=indices.filter(j=>!w.marks?.[j] || w.marks[j]==="pending");
+  const target=changes.find(j=>j!==i) ?? pending.find(j=>j!==i);
+  const next=target===undefined?"":button(`查看第 ${target+1} 镜 · ${changes.includes(target)?"需改":"待看"}`,final?"rm-watch":"rm-shot","text-btn","arrow",`data-index="${target}"`);
+  const task=[shot.camera,shot.action].filter(Boolean).join(" · ");
+  const cues=[w.garment_asset_id?"服装款式":"主体特征","动作衔接",i===0?"首镜辨识度":i===w.shots.length-1?"结尾落点":"视线与方向"];
+  return `<div class="wb-line"><span>${pending.length} 镜待看 · ${changes.length} 镜需改</span>${next}</div>
+    ${task?`<p class="wb-shot"><b>${final?"分镜要求":"实拍动作"}</b>${esc(task)}</p>`:""}
+    <div class="entry-kinds" aria-label="标记当前镜头"><strong>第 ${i+1} 镜</strong>${infoTip("逐镜核对",cues.join("、")+"。请对照画面判断，运动幅度仅供参考。")}${Object.entries(markLabels).map(([key,label])=>{
     const active=(w.marks?.[i]||"pending")===key;
     return `<button class="chip ${active?"active":""}" data-action="rm-mark" data-mark="${key}" aria-pressed="${active}">${label}</button>`;
   }).join("")}</div>`;

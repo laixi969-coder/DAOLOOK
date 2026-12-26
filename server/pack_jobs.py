@@ -378,12 +378,19 @@ def prepare(c, user, ctx, args):
 
 
 def quote(c, user, ctx, args):
-    from .pack_studio import save_plan
+    from .pack_studio import layout, save_plan
 
     items = prepare(c, user, ctx, args)
     if not items:
         return {"total": 0, "items": []}
     kind = args["kind"]
+    proofs = {}
+    if kind == "pack_image":
+        # Price the proposed photo layout, even when replacing a text-only page.
+        for role in dict.fromkeys(item["role"] for item in items):
+            i = ROLES.index(role)
+            plan = {**ctx["plans"][i], "text_only": False, "version": "preview"}
+            proofs[role] = layout(ctx, i, plan)["svg"]
     unit = price(kind, setting("rules"))
     if type(unit) != int or unit < 0:
         raise ValueError("积分配置无效")
@@ -401,6 +408,7 @@ def quote(c, user, ctx, args):
     return {
         **order,
         "token": token,
+        "proofs": proofs,
         "items": [{k: v for k, v in item.items() if k != "still_svg"} for item in items],
     }
 

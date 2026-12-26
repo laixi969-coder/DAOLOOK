@@ -3,7 +3,7 @@
 import re
 import unicodedata
 import datetime
-from .claim_checks import EXCLUDED_ASSET_KINDS, NO_ROUTE, RULES, STRONG, UNCONFIRMED, check_indexed, extract, index_sources
+from .claim_checks import EXCLUDED_ASSET_KINDS, NO_ROUTE, PRIVATE, RULES, STRONG, UNCONFIRMED, check_indexed, extract, index_sources
 
 GOALS = {
     "reach": ("更多人看到", "写出一个能让人认出自己处境的动作，给出值得收藏的判断方法、具体体验或可见差别。无需催单。"),
@@ -14,7 +14,9 @@ GOALS = {
 DECISION_RULES = """写一个人想实现的具体变化，包括喜欢的样子、手感、心意或身份表达。把卖点换成能看见、能比较的好处，并用消费时刻里顾客心里的直白独白表达，不做居高临下的说教。
 同批围绕所选资料提炼一条可持续表达的品牌主张，以及一个手机能拍到的共用识别动作、物件或对比画面；每篇围绕同一主张变换消费时刻、人物处境、顾虑、证据和下一步。跨批复用共用识别元素，同时避开历史切角。
 顾客提问、实际选择与商家证据分开。询价不等于嫌贵，沉默原因未知，不编动机、亲历、学员反馈或评价；无专属依据或可拍动作时明确保留缺口，不杜撰独有服务、名额或已发生动作。标题和首镜承诺在正文兑现。
-每个承诺只限同款、同条件、同时段。计划、示意图、测试建议不能证明已兑现。明确不适合就说明限制。"""
+每个承诺只限同款、同条件、同时段。计划、示意图、测试建议不能证明已兑现。明确不适合就说明限制。
+同一条价格与计价单位、适用条件、例外同句保留。订金不能写成全款，人数上限不能写成余量。只引用资料中准许公开的原话，不把个别体验概括成普遍好评。
+首图或首镜用真实实物回答顾客最关心的一个问题。小红书封面只写主问题，第一段直接回答；抖音首镜先拍动作，再用口语讲同一件事。"""
 
 CHOICE = "选最贴近的替代办法或行业默认惯例（沿用旧物、自己做、暂缓、另一规格或常见做法）。用同一条件下能核对的二元差别说明何时值得换、何时原做法更合适。不臆测对手或顾客放弃的原因。"
 COVER = "封面主句只写一个读者在意的具体疑问、顾客独白、想要的画面或可见反差，小红书尽量12字内，抖音10字内。与标题互补，正文能兑现。别写口号、熟词套话、标签或脱离条件的价格。"
@@ -158,7 +160,9 @@ _FAKE_TESTIMONIAL = re.compile(
     r"(?:上期|往期|之前|昨天|前几天|不少|很多|好多|一位|有位|每位|很多位)?(?:学员|老客|老顾客|顾客|客户|同学|买家)(?:们)?(?:都|一致|纷纷|普遍|喝完|用完|试完|体验完|上完)?(?:反馈|评价|直呼|夸|赞|说(?:很|超|太|真|特别|好喝|值得|不错|绝了|差别)|表示|推荐)|"
     r"作为(?:一名|一个)?(?:学员|老客|顾客|消费者|过来人)|"
     r"(?:我|本人)(?:亲自|刚|上次|昨天|周末)?(?:去上了|上完|参加完|报了这门|体验完|刚上完)[^，。！？\n]{0,12}(?:课|工作坊|体验|实操)|"
-    r"(?:学员|顾客|客户|买家)(?:一致|普遍)?好评|好评如潮"
+    r"(?:学员|顾客|客户|买家)(?:一致|普遍)?好评|好评如潮|"
+    r"(?:学员|顾客|客户|买家|老客|同学)(?:们)?(?:都|一致|纷纷|普遍)(?:说|觉得|认为|给出|喜欢)|"
+    r"(?:学员|顾客|客户|买家|老客|同学)(?:们)?说[：:“「]"
 )
 _INTERNAL_LEAK = re.compile(r"【内部[^】]*】|(?:^|\n)\s*(?:待验证假设|内部假设|内部判断|素材缺口|拍摄提示)\s*[：:]")
 _XHS_SAVEABLE = re.compile(r"对比|对照|分两步|第一步|步骤|清单|避坑|先看|先试|先问|分别|加奶前后|如果[^。！？\n]{1,16}就|什么时候|①|②|1[.、]")
@@ -257,21 +261,19 @@ def extract_brand_anchor(assets, topic=""):
     }
 
 
-def _has_testimonial_basis(assets, output=None):
+def _testimonials(assets):
+    # A private observation is a topic lead. Only a complete, attributable
+    # statement in a selected business document can support public copy.
+    statements = set()
     for a in assets or ():
         if a.get("kind") in EXCLUDED_ASSET_KINDS:
             continue
-        text = a.get("content", "")
-        if _FAKE_TESTIMONIAL.search(text) or re.search(r"学员反馈|学员评价|真实反馈|顾客评价|顾客原话", text):
-            return True
-    basis = (output or {}).get("topic_basis") or {}
-    if basis.get("status") == "sourced":
-        for src in basis.get("sources") or ():
-            if src.get("source") in ("customer_quote", "own_comment", "field_observation", "published_feedback"):
-                quote = src.get("quote", "")
-                if _FAKE_TESTIMONIAL.search(quote):
-                    return True
-    return False
+        for sentence in re.split(r"(?<=[。！？；\n])", a.get("content", "")):
+            if (_FAKE_TESTIMONIAL.search(sentence) and not PRIVATE.search(sentence)
+                    and not UNCONFIRMED.search(sentence) and not re.search("暂无|尚无|无反馈|并未|未授权|不能引用|[？?]", sentence)):
+                line = re.sub(r"^\s*(?:可公开(?:引用)?|已授权|真实反馈|顾客原话)[：:]\s*", "", sentence)
+                statements.add(normalized(line))
+    return statements
 
 
 def methodology_hints(output, p):
@@ -394,6 +396,7 @@ def goal_gaps(output, assets):
 def assess(output, assets, p, *, additional_claim_text=(), sources=None, gaps=None):
     """Checks are observable checks, not semantic fact verification."""
     issues = []
+    blockers = []
     copy_text = public_text(output)
     text = unicodedata.normalize('NFKC', copy_text)
     if re.search(r'百分之百有效|100%有效|保证(?:治愈|痊愈|赚钱|盈利)|绝对安全|零风险|永久有效|国家级|世界第一', text, re.I):
@@ -414,8 +417,6 @@ def assess(output, assets, p, *, additional_claim_text=(), sources=None, gaps=No
     if p in ("xhs", "douyin"):
         if _UNFAIR.search(text):
             issues.append("比较缺少明确对象或范围，请列出同规格、同条件的依据，或改为和原有做法比较。")
-        if _FAKE_TESTIMONIAL.search(text) and not _has_testimonial_basis(assets, output):
-            issues.append("检测到未经资料证实的学员/顾客反馈或亲历表述，无真实素材时请勿冒充学员，请核对或修改。")
         if _INTERNAL_LEAK.search(copy_text):
             issues.append("对外文案中出现内部假设、缺口或拍摄提示标注，请与正文分开后再发布。")
         shots = [line for line in output.get("storyboard", []) if isinstance(line, str)]
@@ -423,14 +424,24 @@ def assess(output, assets, p, *, additional_claim_text=(), sources=None, gaps=No
         # A crew-only item such as a 500ml measuring cup is not a product claim.
         shots.extend(line for key in ("image_suggestions", "shooting_list") for line in output.get(key, [])
                      if isinstance(line, str) and VISIBLE_COPY.search(line))
-        claim_checks, claim_issues = check_indexed("\n".join([copy_text, *shots, *additional_claim_text]),
-                                                  sources or index_sources(assets))
+        public = "\n".join([copy_text, *shots])
+        if _FAKE_TESTIMONIAL.search(public):
+            supported = _testimonials(assets)
+            if any(_FAKE_TESTIMONIAL.search(line) and normalized(line) not in supported
+                   for line in re.split(r"(?<=[。！？；\n])", public)):
+                blockers.append("反馈与原话不符，请保留可公开的完整评价及人数。无真实素材时请勿冒充学员或顾客。")
+        if PRIVATE.search(public):
+            blockers.append("对外文案含内部资料或成本信息，请移除后再确认。")
+        issues.extend(blockers)
+        claim_checks, claim_issues = check_indexed("\n".join([public, *additional_claim_text]), sources or index_sources(assets))
+        blockers.extend(f"「{c['sentence']}」{c['reason']}" for c in claim_checks if c.get("blocking"))
         issues.extend(claim_issues)
         issues.extend(goal_gaps(output, assets) if gaps is None else gaps)
     issues.extend(m for m in output.get("missing", []) if m.strip())
     return {
         "status": "needs_input" if issues else "checked",
         "issues": list(dict.fromkeys(issues)),
+        "blockers": list(dict.fromkeys(blockers)),
         "claim_checks": claim_checks,
         "hints": methodology_hints(output, p),
         "note": "发布前仍需核对价格、产品效果和购买方式是否准确。方法论自检是结构提示，不预测流量或转化。",
@@ -453,15 +464,20 @@ def generated_text_filter(output, sources, missing, assets=None):
     observations = (output.get("topic_basis") or {}).get("sources", [])
     unsupported_motive = observations and not any(
         re.search("嫌贵|太贵|价格高", s.get("quote", "")) for s in observations)
-    allow_testimonial = _has_testimonial_basis(assets, output) if assets is not None else False
+    supported = _testimonials(assets)
 
     def clean(text):
         if _UNFAIR.search(text):
             missing.append("请核对比较对象、同一条件下的差别和可公开的依据。")
             text = "".join(s for s in re.split(r"(?<=[。！？；\n])", text) if not _UNFAIR.search(s)).strip()
-        if not allow_testimonial and _FAKE_TESTIMONIAL.search(text):
-            missing.append("缺少真实学员或顾客反馈素材，已删去未经证实的亲历与评价表述。")
-            text = "".join(s for s in re.split(r"(?<=[。！？；\n])", text) if not _FAKE_TESTIMONIAL.search(s)).strip()
+        if _FAKE_TESTIMONIAL.search(text):
+            kept = []
+            for sentence in re.split(r"(?<=[。！？；\n])", text):
+                if _FAKE_TESTIMONIAL.search(sentence) and normalized(sentence) not in supported:
+                    missing.append("缺少真实学员或顾客反馈素材，已删去未经证实的亲历与评价表述。")
+                else:
+                    kept.append(sentence)
+            text = "".join(kept).strip()
         if _INTERNAL_LEAK.search(text):
             text = "".join(s for s in re.split(r"(?<=\n)", text) if not _INTERNAL_LEAK.search(s)).strip()
         if _BOAST.search(text):

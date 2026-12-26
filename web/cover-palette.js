@@ -95,6 +95,10 @@ const CoverPalette = (() => {
         lums.push(luminance(r, g, b));
       }
     }
+    return sampleStats(lums, inkRgb);
+  }
+
+  function sampleStats(lums, inkRgb) {
     if (!lums.length) return null;
     const inkLum = luminance(inkRgb[0], inkRgb[1], inkRgb[2]);
     const p10Of = (targetLum) => {
@@ -145,34 +149,77 @@ const CoverPalette = (() => {
     return typeof svgText === "string" ? svgText.replace(/<text\b[^>]*>[^<]*<\/text>/g, "") : "";
   }
 
+  async function renderPixels(source, width, height, opaque) {
+    const image = new Image();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (opaque) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, width, height);
+    }
+    ctx.drawImage(image, 0, 0, width, height);
+    return ctx.getImageData(0, 0, width, height).data;
+  }
+
   async function inspectSvg(svgUrl) {
     if (typeof document === "undefined" || typeof Image === "undefined") return null;
     let svgText;
     try { svgText = decodeSvgDataUrl(svgUrl); } catch { return null; }
     const meta = parseSvgMeta(svgText);
     if (!meta) return null;
-    const clean = stripSvgText(svgText);
-    const image = new Image();
-    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(clean);
-    try { await image.decode(); } catch { return null; }
-    const scale = 0.25;
-    const width = 270, height = 360;
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(image, 0, 0, width, height);
-    const scaled = {
-      x: meta.box.x * scale,
-      y: meta.box.y * scale,
-      w: meta.box.w * scale,
-      h: meta.box.h * scale,
-    };
-    const result = contrastP10(ctx.getImageData(0, 0, width, height).data, width, height, scaled, meta.ink);
-    return result ? { ...result, overlay: meta.overlay } : null;
+    // Two passes through the same image renderer used for PNG export. The
+    // padded ink-only pass also reveals text clipped by the original viewBox.
+    const root = new DOMParser().parseFromString(svgText, "image/svg+xml").documentElement;
+    const photo = root.querySelector("svg") || root.querySelector("image");
+    const [px,py,pw,ph] = ["x","y","width","height"].map(k => Number(photo?.getAttribute(k)));
+    root.querySelectorAll("rect,circle,image,defs,svg").forEach(node => node.remove());
+    const runs = [...root.querySelectorAll("text")].filter(n => n.textContent.trim() && !n.hasAttribute("fill"));
+    // Server-side artwork marks generated images separately from editable copy.
+    root.querySelectorAll("text[fill]").forEach(node => node.remove());
+    if (!runs.length || runs.length > 120) return null;
+    const samples = runs.map((run,i) => {
+      // Encode the line number in the ink layer so a single unreadable line
+      // cannot be averaged away by the rest of the photograph.
+      run.setAttribute("fill", "rgb(" + (2*i+1) + ",0,0)");
+      return [];
+    });
+    const w=1080, h=1440, pad=32, stride=w+2*pad;
+    root.setAttribute("viewBox", [-pad, -pad, stride, h+2*pad].join(" "));
+    root.setAttribute("width",stride);
+    root.setAttribute("height",h+2*pad);
+    await document.fonts.ready;
+    const [bg, mask] = await Promise.all([
+      renderPixels(stripSvgText(svgText), w, h, true),
+      renderPixels(new XMLSerializer().serializeToString(root), stride, h+2*pad, false),
+    ]);
+    const rgb = parseHex(meta.ink);
+    let issue = "";
+    for (let j=0; j<mask.length; j+=4) {
+      if (mask[j+3] < 250) continue;
+      const index = mask[j] >> 1;
+      if (!samples[index]) continue;
+      const x=(j/4)%stride-pad, y=Math.floor(j/4/stride)-pad;
+      if (x<48 || x>=w-48 || y<36 || y>=h-36) {
+        issue="「"+runs[index].textContent.slice(0,28)+"」超出安全区，请换行或缩短文字";
+        break;
+      }
+      if (!meta.overlay && x>=px && x<px+pw && y>=py && y<py+ph) {
+        issue="「"+runs[index].textContent.slice(0,28)+"」压到照片，请调整文字或切换版式";
+        break;
+      }
+      const k=(y*w+x)*4;
+      samples[index].push(luminance(bg[k],bg[k+1],bg[k+2]));
+    }
+    if (issue) return {level:"fail",issue,overlay:meta.overlay};
+    const weakest = samples.map((values,i) => ({...sampleStats(values,rgb),i}))
+      .filter(s => Number.isFinite(s.p10)).sort((a,b) => a.p10-b.p10)[0];
+    if (!weakest) return null;
+    if (weakest.level === "fail") issue="「"+runs[weakest.i].textContent.slice(0,28)+"」底色对比不足，请调整配色或版式";
+    return {...weakest, issue, overlay:meta.overlay};
   }
 
   return {swatches, fromImage, contrastP10, decodeSvgDataUrl, parseSvgMeta, stripSvgText, inspectSvg};

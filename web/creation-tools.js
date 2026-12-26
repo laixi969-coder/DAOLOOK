@@ -19,6 +19,44 @@
     return JSON.stringify([...fields.map(key => value[key] || ''), value.tags || [],
       value.comments ? ['atmosphere','knowledge','pinned'].map(key => value.comments[key] || '') : null]);
   }
+  // Compare what the reader learns, independently of a draft's approval and cover status.
+  function decision(d) {
+    const plan = d.topic_basis?.review_required || d.topic_basis?.status==='demo' ? null : d.topic_plan;
+    const sentences = (d.body || '').replace(/^【演示稿】\s*/, '').trim().split(/\n|(?<=[。？！])/).map(s=>s.trim()).filter(Boolean);
+    const opening = sentences.find(s=>s!==d.cover_text && s!==d.title) || sentences[0] || '';
+    const shot = d.storyboard?.[0] || d.image_suggestions?.[0] || d.shooting_list?.[0] || d.brand_memory?.visual_anchor || '';
+    const last = d.storyboard?.length>1 ? d.storyboard.at(-1) : '';
+    const hook = d.hook?.replace(/^台词[：:]\s*/, '').split(/画面[：:]/)[0].trim();
+    return {problem: plan?.problem || (d.demo && d.cover_text) || d.angle || '', opening: hook || opening, shot, last,
+      answer: plan?.answer || (d.topic_basis?.review_required ? '' : d.value) || opening};
+  }
+  function contrasts(main, candidates) {
+    const normalize = s => (s || '').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]/gu, '');
+    const profile = c => {
+      const d = decision(c.data);
+      const text = normalize([d.problem, d.answer, d.shot].join(' ')).slice(0, 480);
+      const pairs = new Set();
+      for (let i=1;i<text.length;i++) pairs.add(text.slice(i-1,i+1));
+      return {c, pairs, topic:normalize(d.problem), answer:normalize(d.answer), angle:normalize(c.data.angle)};
+    };
+    function difference(a,b) {
+      if (a.topic && a.topic===b.topic && (a.answer===b.answer || a.angle===b.angle)) return 0;
+      let overlap=0;
+      for (const pair of a.pairs) if (b.pairs.has(pair)) overlap++;
+      const total=a.pairs.size+b.pairs.size;
+      if (!total) return Number(a.topic!==b.topic);
+      return 1-2*overlap/total;
+    }
+    const selected=[profile(main)], pool=candidates.map(profile);
+    while (selected.length<3 && pool.length) {
+      // Maximize the smallest difference to every draft already on screen.
+      const distances=pool.map(p=>Math.min(...selected.map(s=>difference(p,s))));
+      const farthest=Math.max(...distances);
+      if (!farthest) break;
+      selected.push(...pool.splice(distances.indexOf(farthest),1));
+    }
+    return selected.slice(1).map(p=>p.c);
+  }
   function shortlist(items, workspace) {
     const first = items.find(c => c.tracking?.status !== 'published');
     if (!first) return null;
@@ -29,7 +67,7 @@
       const hasPhoto = (c.data.image_asset_ids || []).some(id => workspace.assets.some(a => a.id === id && a.kind === '图片'));
       const q = c.data.quality;
       const issues = q?.issues?.length || 0;
-      const readiness = c.ready_at ? 4 : q?.status === 'checked' ? 3 : q?.status === 'review' ? 2 : q ? 0 : 1;
+      const readiness = q?.blockers?.length ? -1 : c.ready_at ? 4 : q?.status === 'checked' ? 3 : q?.status === 'review' ? 2 : q ? 0 : 1;
       return {c, hasCover, hasPhoto, issues, readiness};
     };
     const ranked = batch.map(facts).sort((a,b) => b.readiness-a.readiness || a.issues-b.issues || Number(b.hasCover)-Number(a.hasCover) || Number(b.hasPhoto)-Number(a.hasPhoto));
@@ -38,12 +76,7 @@
     if (best.c.ready_at) reasons[0] = '这版稿件已由你确认可发布';
     if (best.hasCover) reasons.push('已保存封面，可在下方下载');
     else if (best.hasPhoto) reasons.push('关联的产品或人物照片仍可用于制作封面');
-    const picks = [best.c];
-    const angle = c => [c.data.direction, c.data.angle].filter(Boolean).join(':');
-    for (const {c} of ranked.slice(1)) {
-      if (picks.length === 3) break;
-      if (angle(c) && !picks.some(p => angle(p) === angle(c))) picks.push(c);
-    }
+    const picks = [best.c, ...contrasts(best.c, ranked.slice(1).map(entry=>entry.c))];
     return {main: best.c, alternatives: picks.slice(1), rest: items.filter(c => !picks.includes(c)), reasons};
   }
   function createEditStore(storage, now = Date.now) {
@@ -69,7 +102,7 @@
       clearUser(user) { try {for(let i=storage.length-1;i>=0;i--){const key=storage.key(i);if(key?.startsWith(prefix+user+':'))storage.removeItem(key);}}catch{} },
     };
   }
-  const tools = {editable, publicCopy, fingerprint, shortlist, createEditStore};
+  const tools = {editable, publicCopy, fingerprint, decision, contrasts, shortlist, createEditStore};
   if (typeof module !== 'undefined') module.exports = tools;
   else root.CreationTools = tools;
 })(typeof window !== 'undefined' ? window : this);

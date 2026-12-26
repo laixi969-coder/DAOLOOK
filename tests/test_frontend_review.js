@@ -511,6 +511,7 @@ const testAdmin = (name, code) => test(name, code, true);
       unknown_batches:1,model:{calls:2,retries:1,input_tokens:25,output_tokens:10,
       usage_calls:1,metered_tasks:3,tasks:4,per_confirmed_microusd:null}};
     const html=cohortOverview(c);
+    assert(cohortOverview({...c,first_batches:3,first_published_in_week:1}).includes("33%（1/3）"));
     assert.ok(html.includes("25%（1/4）") && html.includes("0%（0/2）") && html.includes("0 分钟"));
     assert.ok(html.includes("估算模型费</p><strong>—"));
     const group={account_id:"account",account_name:"分店<一>",platform:"xhs",goal:"sales",window:"7d",
@@ -520,6 +521,44 @@ const testAdmin = (name, code) => test(name, code, true);
     assert.ok(goalWindowTable([{...group,paired_actions:0}]).includes("0.0 订单/千次浏览"));
     assert.ok(!goalWindowTable([{...group,paired_views:0}]).includes("÷ 0"));
     assert.ok(table.includes("分店&lt;一&gt;") && table.includes("含付费流量"));
+  `);
+  await test('effects filters agree with loaded rows, including zero metrics and the first hour',`
+    const items=Array.from({length:16},(_,i)=>({id:String(i),created_at:new Date().toISOString(),
+      data:{title:"门店 "+i,goal:"leads",comment_layout:{}},tracking:{status:"draft"}}));
+    S.workspace={...page([], "cursor"),creations:items}; S.page="effects";
+    const check=(stage,label,n)=>{
+      S.stage=stage;
+      const html=effectsPage();
+      assert.equal((html.match(/class="wb-row"/g)||[]).length,n);
+      assert.ok(html.includes(label+" "+n+"</button>"));
+    };
+    check("all","全部",16);check("published","已发布",0);
+    items[0].data.quality={blockers:["价格有冲突"]};
+    assert.match(pipeline(items[0]),/data-action="edit-draft"[^>]+data-checks="1"/);
+    items[0].tracking={status:"published",published_at:new Date().toISOString()};
+    items[0].results={recorded_at:"test",note:"客户追问",views:0};
+    assert.equal(workStatus(items[0]),"待回填");
+    check("pending-results","待回填",1);
+    items[0].results.windows={"7d":{leads:0}};
+    assert.equal(workStatus(items[0]),"已回填");
+    check("pending-results","待回填",0);
+    assert.match(resultSummary(items[0]),/7 天 · 有效咨询 0/);
+    check("all","全部",16);check("draft","待发布",15);check("firsthour","第一小时进行中",1);
+    check("published","已发布",1);
+    for (const item of items) item.tracking=items[0].tracking;
+    check("draft","待发布",0);check("published","已发布",16);
+  `);
+  await test('feedback picker uses the selected window, matched goal and comparable traffic only',`
+    S.workspace={...page(),assets:[{id:"a",kind:"账号",name:"总店"}],feedback_accounts:{windows:[
+      {account_id:"a",platform:"xhs",goal:"leads",period:"7d",groups:[
+        {platform:"xhs",traffic_type:"organic",posts:2,used:2,total:0},
+        {platform:"xhs",traffic_type:"paid",posts:1,used:0,total:null}]}
+    ]}};
+    const html=feedbackAccountPicker("original","a","xhs","leads");
+    assert.ok(html.includes("7 天 · 有效咨询") && html.includes("可引用 2/3 篇"));
+    assert.ok(html.includes("自然流量 2/2 篇，合计 0") && html.includes("含付费流量 0/1 篇"));
+    assert.match(feedbackCount("a","xhs","leads","24h"),/24 小时.*本次不引用/);
+    assert.match(feedbackCount("a","xhs","sales","7d"),/订单.*本次不引用/);
   `);
   await test('results editor preserves unknowns, prevents accidental loss and saves the selected window',`
     const pub="2020-01-01T12:00:00Z";const draft={id:"c",tracking:{status:"published",published_at:pub},
@@ -613,6 +652,45 @@ const testAdmin = (name, code) => test(name, code, true);
     assert.equal(card.includes('<script>'),false);assert.equal(card.includes('<img src=x>'),false);
     const aside=alternatives([draft,alt],draft);
     assert.ok(aside.includes('钓鱼帖 · 提问截流') && aside.includes('一杯分两次喝？') && aside.includes('0-3s：桌面近景倒奶'));
+  `);
+  await test('scope is preserved, previews are inert until confirmed and stale proposals cannot open',`
+    const original={id:"c",revision:3,data:{title:"旧标题",body:"原文"}};
+    const task={id:"t",result:JSON.stringify({revision:3,preview:{title:"<新标题>"}})};
+    let proposals=0, requests=0, html="";
+    modal=(name,markup)=>{proposals++;html=markup;};
+    document.querySelector=s=>s==="#rewrite-field"?{value:"title"}:s==="#rewrite-instruction"?{value:"更直接"}:
+       s===".dialog"?{classList:{add(){}}}:null;
+    S.editSession={id:"c",revision:3,dirty:true,sourceDigest:"seen"};
+    api=async(url,opts)=>{
+      const payload=JSON.parse(opts.body);
+      requests++;assert.equal(url,"/api/creations/c/rewrite");
+      assert.equal(payload.field,"title");assert.equal(payload.revision,3);assert.equal(payload.preview,true);
+      assert.equal(payload.source_digest,"seen");
+      return {task_ids:["t"]};
+    };
+    poll=async(ids,done)=>done([task]); ensureCreationContext=async()=>original;
+    await requestRewrite(false);assert.equal(requests,0);
+    S.editSession.dirty=false;
+    await requestRewrite(true);assert.equal(requests,0);
+    await Promise.all([requestRewrite(false),requestRewrite(false)]);
+    assert.equal(requests,1);assert.equal(proposals,1);
+    assert(html.includes("&lt;新标题&gt;") && html.includes("旧标题") && html.includes("应用为新版本"));
+    assert(!html.includes("原文"));assert.equal(original.data.title,"旧标题");
+    showRewritePreview(task,{...original,revision:4});
+    showRewritePreview(task,{...original,tracking:{status:"published"}});
+    assert.equal(proposals,1);
+  `);
+  await test('each unresolved claim presents the source once, with an exact jump back to the body',`
+    S.workspace=page();
+    const check={sentence:"两人共128元",reason:"计价人数不符",status:"review",source:{asset_id:"temporary",quote:"每人128元"}};
+    const text="本场两人共128元。";
+    S.editSession={key:workspaceKey(),body:text,checks:[check]};
+    const html=editorFactChecks({claim_checks:[check],blockers:["「两人共128元」计价人数不符","缺少评价"]});
+    assert.equal(html.split("计价人数不符").length,2);
+    assert(html.includes("每人128元") && html.includes("定位原句") && html.includes("缺少评价"));
+    let range="";
+    document.querySelector=()=>({value:text,focus(){},scrollIntoView(){},setSelectionRange:(a,b)=>range=text.slice(a,b)});
+    actions["locate-claim"]({dataset:{index:"0"}});assert.equal(range,check.sentence);
   `);
   console.log('Frontend review regressions passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

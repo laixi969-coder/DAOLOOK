@@ -2,7 +2,7 @@
 import copy
 import json
 from .db import db, dumps, now
-from . import content_quality, draft_sources, resource_limits, questions
+from . import claim_checks, content_quality, draft_sources, resource_limits, questions, production
 
 FIELDS = {"title": 300, "body": 30000, "cover_text": 300, "hook": 2000, "cta": 2000}
 REWRITE_LISTS = {"titles": (20, 300), "storyboard": (60, 2000), "shooting_list": (60, 2000),
@@ -29,6 +29,24 @@ def revision(c, ident):
     return c.execute("SELECT COALESCE(MAX(revision),0) FROM creation_revisions WHERE creation_id=?", (ident,)).fetchone()[0]
 
 
+def checks_expired(output):
+    """The approved text can remain unchanged while an offer expires overnight."""
+    quality = output.get("quality") or {}
+    today = claim_checks.business_today().isoformat()
+    return "blockers" not in quality or any(
+        item.get("valid_through", today) < today for item in quality.get("claim_checks", [])
+    )
+
+
+def ensure_publishable(c, ident, project):
+    """Use the current business date and selected assets inside the caller's transaction."""
+    row = creation(c, ident, project)
+    current = with_current_facts(c, ident, project, json.loads(row["data"]), row["platform"], revision(c, ident))
+    blockers = (current.get("quality") or {}).get("blockers")
+    if blockers:
+        raise EditError("请先修改或补充依据：" + blockers[0], 409)
+
+
 def confirm_ready(ident, project, expected, expected_sources=None):
     """Confirm the version the editor read. Keep the first confirmation for batch timing."""
     with db() as c:
@@ -41,11 +59,14 @@ def confirm_ready(ident, project, expected, expected_sources=None):
         same_revision = current and current["revision"] == expected
         if expected_sources is not None and expected_sources != digest:
             raise EditError("所选事实资料已变化，请刷新并核对当前资料后再确认", 409)
+        published = c.execute("SELECT 1 FROM creation_tracking WHERE creation_id=? AND status='published'", (ident,)).fetchone()
+        if not published:
+            ensure_publishable(c, ident, project)
         if same_revision and current["source_digest"] == digest:
             return {"revision": expected, "confirmed_at": current["confirmed_at"]}
         if expected_sources is None and (row["task_id"] or same_revision):
             raise EditError("所选事实资料需重新核对，请刷新后确认", 409)
-        if not same_revision and c.execute("SELECT 1 FROM creation_tracking WHERE creation_id=? AND status='published'", (ident,)).fetchone():
+        if not same_revision and published:
             raise EditError("稿件已经发布，无法补记发布前核对时间", 409)
         stamp = now()
         c.execute("INSERT INTO creation_readiness(creation_id,revision,first_confirmed_at,confirmed_at,source_digest) "
@@ -167,7 +188,7 @@ def save(ident, project, expected, changes=None, restore=None, edit_minutes=None
         current = revision(c, ident)
         if current != expected:
             raise EditError("稿件已在其他页面更新，你的修改仍保留在编辑框中。请复制备份后重新打开最新版本。", 409)
-        if c.execute("SELECT 1 FROM creation_tracking WHERE creation_id=? AND status='published'", (ident,)).fetchone() or c.execute("SELECT 1 FROM creation_results WHERE creation_id=?", (ident,)).fetchone():
+        if production.locked(c, ident):
             raise EditError("已发布或已记录效果的稿件保留原文，请另行创作新稿。", 409)
         original = json.loads(row["data"])
         reason = "手动编辑"

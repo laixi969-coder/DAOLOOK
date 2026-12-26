@@ -181,6 +181,8 @@ class QuestionApiTests(unittest.TestCase):
         self.assertEqual(self.listing()["feedback"], [])
         self.post("/api/tracking/" + ident, {"status": "published"})
         self.post("/api/results/" + ident, {"results": {"note": ""}})
+        self.assertEqual(self.listing()["feedback"][0]["text"], "精修交付要多久？")
+        self.post("/api/results/" + ident, {"results": {"note": ""}, "clear_note": True})
         self.assertEqual(self.listing()["feedback"], [])
         self.post("/api/results/" + ident, {"results": {"note": "新的问题"}})
         self.c.req(f"/api/creations/{ident}?project_id={self.p}", "DELETE")

@@ -4,9 +4,11 @@ import base64
 import hashlib
 import io
 import json
+import re
 import zipfile
 
-from . import adapters, covers, editing
+from . import adapters, editing
+from .covers import raw_image
 from .db import dumps, now, uid
 
 ROLES = ("cover", "detail", "scene")
@@ -16,15 +18,6 @@ SCOPES = ("reference", "generate", "deliver", "revoked")
 
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
-
-
-def raw_image(content):
-    if not isinstance(content, str) or not content:
-        raise ValueError("请选择有效照片")
-    covers.prepare(
-        {"title": "照片"}, {"asset_id": "src"}, [{"kind": "图片", "id": "src", "content": content, "name": ""}]
-    )
-    return base64.b64decode(content.split(",", 1)[1], validate=True)
 
 
 def inline(raw):
@@ -49,6 +42,56 @@ def library(c, project):
     return items
 
 
+def cover_choices(c, project):
+    """Filter every copy of a restricted photo, even if it has another asset ID."""
+    restricted = {row[0] for row in c.execute(
+        "SELECT digest FROM pack_sources WHERE project_id=? AND scope!='deliver'", (project,)
+    )}
+    photos, removed = [], set()
+    for row in c.execute(
+        "SELECT id,name,CASE WHEN ? THEN content END AS photo FROM assets "
+        "WHERE project_id=? AND kind='图片' ORDER BY created_at DESC,id DESC", (bool(restricted), project)
+    ):
+        if restricted and digest(raw_image(row["photo"])) in restricted:
+            removed.add(row["id"])
+        else:
+            photos.append({"id": row["id"], "name": row["name"]})
+    return photos, removed
+
+
+def check_scope(c, project, key, purpose):
+    permission = c.execute(
+        "SELECT scope FROM pack_sources WHERE project_id=? AND digest=?", (project, key)
+    ).fetchone()
+    scope = permission[0] if permission else "unknown"
+    if scope == "revoked":
+        raise editing.EditError("授权已撤销，请更换照片", 409)
+    if purpose == "generate" and scope not in ("generate", "deliver"):
+        raise editing.EditError("请在资产库确认商品、人物及参考图可用于生成", 409)
+    # Standalone project uploads predate pack grants. An explicit grant always
+    # applies to every identical photo, including saved and queued artwork.
+    if (purpose == "deliver" or (purpose == "cover" and permission)) and scope != "deliver":
+        raise editing.EditError("请在资产库确认照片可对外交付", 409)
+    return scope
+
+
+def check_cover(c, project, artwork):
+    key = artwork.get("photo_digest")
+    if not key and artwork.get("brief", {}).get("asset_id"):
+        # Pre-upgrade covers are snapshots. Check the original embedded pixels
+        # even after the source was replaced, deleted or uploaded under a new ID.
+        photo = artwork.get("photo")
+        url = artwork.get("url", "")
+        if not photo and url.startswith("data:image/svg+xml;base64,"):
+            svg = base64.b64decode(url.split(",", 1)[1]).decode()
+            embedded = re.search(r'href="(data:image/(?:png|jpeg|webp);base64,[^"]+)"', svg)
+            photo = embedded and embedded[1]
+        if photo:
+            key = digest(raw_image(photo))
+    if key:
+        check_scope(c, project, key, "cover")
+
+
 def source(c, project, ident, purpose="preview"):
     row = c.execute(
         "SELECT content,scope,digest FROM pack_sources WHERE project_id=? AND id=?", (project, ident)
@@ -62,17 +105,7 @@ def source(c, project, ident, purpose="preview"):
     if not content:
         raise editing.EditError("照片已移除，请重新选图", 409)
     key = digest(raw_image(content))
-    permission = c.execute(
-        "SELECT scope FROM pack_sources WHERE project_id=? AND digest=?", (project, key)
-    ).fetchone()
-    scope = permission[0] if permission else "unknown"
-    if scope == "revoked":
-        raise editing.EditError("授权已撤销", 409)
-    if purpose == "generate" and scope not in ("generate", "deliver"):
-        raise editing.EditError("请在资产库确认商品、人物及参考图可用于生成", 409)
-    if purpose == "deliver" and scope != "deliver":
-        raise editing.EditError("请在资产库确认照片可对外交付", 409)
-    return content, key, scope
+    return content, key, check_scope(c, project, key, purpose)
 
 
 def register(c, project, content, name, scope, origin, linked=None):

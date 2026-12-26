@@ -499,6 +499,13 @@ def creation_prompt(version, platform):
         BAOKUAN_GLOBAL_CORE, "用一个有依据的动作、物件或短句留下记忆点，避免套话。")
     if matched == memory:
         concise = concise.rstrip() + "\n\n" + BRAND_MEMORY_COMMON + "\n" + addon
+        concise += ("\n把每篇单独交给第一次看到它的人。删掉标题和结尾后，顾客仍能从正文说出自己的顾虑、可见证据和下一步。"
+                    "删去只换语气的重复建议。原料不足时让顾客问清条件，不替商家作答。涉及价格时把计价单位、适用范围和例外写在同一句，人数上限不能推算余位。")
+        concise += ("\n三张图各自承担一个任务。首图只问一个具体问题，第二张用实物或动作回答，末图收拢已知条件与办理方式。"
+                    "逐张检查单独截图是否会误读。实拍建议写清主体、手的动作和留白方向，避免把三张图都拍成纸条。"
+                    if platform == "xhs" else
+                    "\n静音对照首镜与末镜。首镜让商品或顾虑直接入画，末镜让观众看到选择依据或下一步。"
+                    "每镜只完成一个动作，沿用同一实物、朝向和手势，台词能在该镜时长内自然说完。")
     text = version.replace(matched, concise.rstrip())
     text = text.replace("正文用「XX」占位", "正文省略缺项").replace("脚本用「XX」占位", "脚本省略缺项")
     text = text.replace("没有就写 XX 并记入 missing", "没有只记入 missing")

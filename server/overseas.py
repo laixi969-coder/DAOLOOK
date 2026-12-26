@@ -3,7 +3,8 @@ import copy
 import re
 from . import adapters, content_quality, questions
 from .overseas_library import PLATFORMS as SOCIAL_PLATFORMS
-from .overseas_prompt import VISUAL_ACTION_EDITION, VISUAL_NAME
+from .overseas_prompt import (PRODUCT_DIRECTION, VISUAL_ACTION_EDITION, VISUAL_NAME, VISUAL_PROMPT,
+                              VISUAL_ACTION_PROMPT, VISUAL_BAOKUAN_PROMPT)
 
 LANGUAGES = {'en-zh':'English','es-zh':'Spanish','fr-zh':'French','de-zh':'German'}
 PLATFORMS = {'overseas':'TikTok + Reels + Shorts', **SOCIAL_PLATFORMS}
@@ -154,7 +155,57 @@ def benchmark(project,brief):
     return {'examples':[selected] if selected else [],'keyword':brief.get('keyword') or brief['topic'],'note':'仅使用用户主动选择的参考；旧版案例仅供启发，不要求套用案例结构、产品事实或复杂拍法。'}
 
 
-def demo_outputs(brief,assets,batch):
+def product_ideas(brief, assets, requirements):
+    """Use a single confirmed object. No material, service or outcome is inferred."""
+    topic = brief['topic']
+    direction = topic + ' ' + requirements
+    if re.search(r'纸牌|纸卡|字卡|纯文字|纸飞机', direction) and not re.search(r'不要|禁止|不用', direction):
+        return []
+    if (brief.get('reference_snapshot') or {}).get('mechanism') and not re.search('只拍|仅拍|仅手|手部|hands.only', direction, re.I):
+        return []
+    texts = [a.get('content', '') for a in assets if a.get('kind') not in ('图片', '禁用词')]
+    context = ' '.join((direction, *texts))
+    gear = r'器具|手冲壶|滤杯|分享壶|dripper|kettle|gear'
+    if re.search(r'手冲|pour[ -]?over', direction, re.I) and re.search(gear, context, re.I):
+        if re.search(r'(?:不提供|没有|不拍|不要|禁止|不可用)(?:任何|手冲|拍摄)?(?:器具|手冲壶|滤杯|分享壶)', context):
+            return []
+        prop = next((name for name in ('手冲壶', '滤杯', '分享壶') if name in direction), '手冲器具')
+        labels = ('Pour-over coffee', 'Café de filtro', 'Café filtre', 'Handfilterkaffee')
+        if re.search('体验课|手冲课|工作坊|workshop', topic, re.I):
+            labels = ('Pour-over workshop', 'Taller de café de filtro', 'Atelier café filtre', 'Handfilter-Workshop')
+        tags = ['PourOver', 'CoffeeGear']
+    elif re.search(r'充电器|无线充|\bcharger\b', topic, re.I):
+        prop, labels, tags = '充电器', ('Charger', 'Cargador', 'Chargeur', 'Ladegerät'), ['Tech', 'Charger']
+    elif re.search(r'咖啡杯|水杯|马克杯|coffee mug', topic, re.I):
+        prop, labels, tags = '杯子', ('Cup', 'Taza', 'Tasse', 'Tasse'), ['Cup', 'EverydayDesign']
+    else:
+        return []
+    lang = list(LANGUAGES).index(brief['language'])
+    silent = bool(re.search(r'无字幕|纯画面|不要字幕|no text', direction, re.I))
+    ideas = [
+        ('掌心作尺', '一只手有多大', '掌心和实物放在同一平面，能看出相对大小。',
+         '固定手机，垂直俯拍。', [f'一只手紧贴{prop}的左边缘张开。', f'指尖向右合拢，顺着{prop}的外缘停住。'],
+         [f'手掌在{prop}旁突然摊开', f'小指贴齐{prop}底边', f'拇指和食指沿{prop}两侧张开'],
+         '手机固定后开录，掌根与实物底边对齐。全程一镜，最后停一拍。', '手掌轻落桌面',
+         '和手掌比一比', ('Next to my hand', 'Junto a mi mano', 'À côté de ma main', 'Neben meiner Hand')),
+        ('轮廓接剪', '从侧面到上方', '同一处边缘把两个角度连起来。',
+         '手机先平拍，再固定俯拍。', [f'指尖贴着{prop}侧面向上划到顶端。', f'切到俯视，指尖从同一点沿{prop}外缘划完半圈。'],
+         [f'指尖从{prop}底边向上滑', f'指尖在{prop}侧边轻点两次', f'指尖贴着{prop}外缘停住'],
+         '实物不动，分两次拍。剪点对齐指尖位置，保持手从同侧进入。', '指尖轻触实物',
+         '从上面看', ('Seen from above', 'Desde arriba', 'Vu de haut', 'Von oben gesehen')),
+        ('声音回环', '听得到的节拍', '实物落位的声音决定剪点，最后回到第一帧。',
+         '固定手机，斜俯拍桌面。', [f'指尖轻点画面左侧的{prop}，它随下一声跳到中央。', f'再点一下，{prop}回到左侧，指尖停回起点。'],
+         [f'指尖落在{prop}上', f'手指在{prop}边缘敲出一快一慢', f'指尖贴住{prop}又弹起'],
+         '先拍左侧，再把实物移到中央重拍。按轻点声硬切，结尾复用开头一帧。', '两声轻点',
+         '听这两下', ('Two taps', 'Dos toques', 'Deux petits coups', 'Zweimal tippen')),
+    ]
+    return [dict(angle=angle, name=name, role=role, camera=camera, actions=actions, hooks=hooks, shoot=shoot,
+                 sound=sound, caption_zh='' if silent else zh, caption={brief['language']:'' if silent else lines[lang]},
+                 visible=1, props='一件' + prop, product=labels[lang], headline=lines[lang], tags=tags)
+            for angle, name, role, camera, actions, hooks, shoot, sound, zh, lines in ideas]
+
+
+def demo_outputs(brief,assets,batch,requirements=""):
     """Shootable demonstration setups. Only the supplied topic becomes a public claim."""
     topic = brief['topic']
     ideas = [
@@ -226,6 +277,9 @@ def demo_outputs(brief,assets,batch):
     available = ideas[offset:] + ideas[:offset]
     mechanism = (brief.get('reference_snapshot') or {}).get('mechanism')
     available.sort(key=lambda idea: idea['angle'] != mechanism)
+    products = product_ideas(brief, assets, requirements)
+    if products:
+        available = products
     calls_to_action = {
         'reach':{'en-zh':'Share this with a friend.', 'de-zh':'Teile das mit Freunden.', 'es-zh':'Compártelo con alguien.', 'fr-zh':'Partagez avec vos amis.'},
         'leads':{'en-zh':'What would you like to know?', 'de-zh':'Was möchtest du wissen?', 'es-zh':'¿Qué te gustaría saber?', 'fr-zh':'Que voulez-vous savoir ?'},
@@ -236,6 +290,8 @@ def demo_outputs(brief,assets,batch):
     for index, idea in enumerate(available[:3]):
         target = list(SOCIAL_PLATFORMS)[index] if brief['platform'] == 'overseas' else brief['platform']
         actions = idea['actions']
+        if products and index == 0:
+            actions = [''.join(actions)]
         caption = idea['caption'][brief['language']]
         shots = []
         for i, action in enumerate(actions):
@@ -265,6 +321,20 @@ def demo_outputs(brief,assets,batch):
             'comments':[tagline], 'hooks':[{'visual':h,'line':'','translation_zh':'','sfx':idea['sound']} for h in idea['hooks']],
             'shots':shots, 'evidence':[], 'demo':True,
         }
+        if products:
+            for i, shot in enumerate(shots):
+                if index == 1:
+                    shot['camera'] = ('固定手机，侧面平拍。', '固定手机，垂直俯拍。')[i]
+                if len(shots) > 1:
+                    shot['implementation'] = idea['shoot'].split('。')[i] + '。'
+                shot['ai_prompt'] = f"9:16 竖屏，仅手部。{shot['camera']}{shot['action']}同一桌面自然光，沿用实物外观。"
+            subject, line = idea['product'], idea['headline']
+            titles = [f"{subject} · {i['headline']}" for i in products]
+            output.update(title=f"{subject} · {line}" + (f" {batch}" if batch > 1 else ""),
+                          body=f"{subject} · {line}. {tagline}", titles=titles, tags=idea['tags'],
+                          cover_text=line, product_role=idea['role'], product_reveal=actions[0],
+                          image_suggestions=[actions[0]], cost_basis=f"一人，桌面，{idea['props']}。",
+                          shoot_setup=dict(people=1, locations=['桌面'], props=[idea['props']], simpler_take=''))
         output['topic_plan'] = {**questions.example(), 'problem':output['concept'], 'approach':'展示'}
         outputs.append(output)
     return outputs
@@ -272,7 +342,7 @@ def demo_outputs(brief,assets,batch):
 
 def create(brief,bench,assets,requirements,prompt,batch,previous=None,demo=False,history_results=None,observations=None):
     if demo:
-        outputs=demo_outputs(brief,assets,batch);model='demo-visual-shorts'
+        outputs=demo_outputs(brief,assets,batch,requirements);model='demo-visual-shorts'
         validate({'outputs':outputs},brief,assets,previous,require_setup=True)
     else:
         action_edition = VISUAL_ACTION_EDITION in prompt
@@ -303,6 +373,8 @@ def create(brief,bench,assets,requirements,prompt,batch,previous=None,demo=False
             if observations is not None:
                 questions.validate(result['outputs'],observations)
         instructions=questions.INSTRUCTION + "\n海外创作的客户问题仅作场景线索，展示、邀请和故事均可，不强制答疑。内部选题依据用中文。不同市场与平台的需求不能默认相同。history_results 保留实际 platform，只有与当前方案 target_platform 相同的效果可作比较。"
+        if prompt in (VISUAL_PROMPT, VISUAL_ACTION_PROMPT, VISUAL_BAOKUAN_PROMPT):
+            instructions += PRODUCT_DIRECTION
         result,model=adapters.model_json(payload,schema,prompt+'\n'+instructions,kind='create',validator=validator)
         outputs=result['outputs']
         for output in outputs:

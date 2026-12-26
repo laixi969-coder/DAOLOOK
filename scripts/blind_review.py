@@ -2,6 +2,7 @@
 import argparse
 import csv
 import hashlib
+from html import escape
 import json
 import math
 import os
@@ -15,7 +16,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 ARMS = ("baseline", "candidate")
 LABELS = ("A", "B")
-COLUMNS = ["编号", "稿件", "愿意发布", "首稿可确认", "编辑分钟", "事实错误数", "事实问题", "实拍返工镜头", "两稿偏好"]
+EDITOR_COLUMNS = ["编号", "稿件", "愿意发布", "首稿可确认", "编辑分钟", "事实错误数", "事实问题", "实拍返工镜头", "两稿偏好"]
+FIRST_LOOK = ["愿意点开", "条件误读", "第一眼复述"]
+COLUMNS = EDITOR_COLUMNS + FIRST_LOOK
 PUBLIC_FIELDS = {
     "title": "标题", "titles": "备选标题", "cover_text": "封面文字", "hook": "开头", "body": "正文",
     "tags": "话题", "cta": "行动引导", "script": "口播", "translation_zh": "中文翻译",
@@ -159,7 +162,15 @@ def indexed_responses(payload, expected):
         failure = row.get("failure")
         if failure is not None and (not isinstance(failure, str) or not failure.strip() or row.get("draft") is not None):
             raise ValueError(f"{ident} 应提供一份成品文案或明确失败原因")
-        results[ident] = {"draft": public_draft(row.get("draft")) if failure is None else None,
+        draft = row.get("draft")
+        copy = public_draft(draft) if failure is None else None
+        if isinstance(draft, dict):
+            first = draft.get("cover_text") or draft.get("hook") or draft.get("title") or str(draft.get("body") or "").strip().partition("\n")[0]
+            title = draft.get("title") or ""
+        else:
+            first, title = (copy or "本轮未交付稿件").partition("\n")[0], ""
+        results[ident] = {"draft": copy,
+                          "first": (str(first), str(title)),
                           "usage": checked_usage(row.get("usage", {}))}
     if results.keys() != expected.keys():
         raise ValueError("每个版本均需覆盖所有简报，失败也应单独登记")
@@ -211,23 +222,37 @@ def prepare(group, baseline, candidate, out):
         rng = secrets.SystemRandom()
         rng.shuffle(cases_ordered)
         book, blanks, key_cases = [], [], {}
+        first_look = ["""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>第一眼盲评</title>
+<style>body{margin:36px auto;width:min(92%,640px);color:#23392e;background:#fafaf3;font:16px/1.65 system-ui}
+h1{font-size:24px}h2{font-size:14px;font-weight:500}section{border-top:1px solid #ccd4c3;margin:28px 0}
+div{display:flex;gap:6%;justify-content:center}article{width:min(47%,168px);overflow-wrap:anywhere}
+b{display:flex;align-items:center;margin:8px 0;aspect-ratio:3/4;box-sizing:border-box;padding:12%;
+background:#e4ebd9;font:700 21px/1.45 "Songti SC",serif;text-wrap:balance}p{font-size:14px}</style>
+<h1>第一眼盲评</h1><p>先看等宽文字样张，记录是否愿意点开、你理解的商品与条件。再对照简报标记误读。</p>"""]
         for case in cases_ordered:
             blind_id = secrets.token_hex(6)
             arms = list(ARMS)
             rng.shuffle(arms)
             book.append(f"编号 {blind_id}\n\n业务简报\n{dump(case['input'])}")
+            first_look.append(f"<section><h2>编号 {blind_id}</h2><div>")
             sides = {}
             for label, arm in zip(LABELS, arms):
                 row = by_arm[arm][case["id"]]
                 sides[label] = {"arm": arm, "generated": row["draft"] is not None, "usage": row["usage"]}
                 copy = row["draft"] or "本轮未交付稿件"
+                first, title = row["first"]
+                first_look.append(f"<article>{label}<b>{escape(first or '无首屏文案')}</b>"
+                                  f"{escape(title) if title != first else ''}</article>")
                 book.append(f"稿件 {label}\n{copy}")
                 blanks.append([blind_id, label] + [""] * (len(COLUMNS) - 2))
+            first_look.append("</div></section>")
             key_cases[blind_id] = {"id": case["id"], "merchant": case["merchant"],
                                    "platform": case["input"]["platform"], "goal": case["input"]["goal"], "sides": sides}
         key = {"split": group["split"], "origin": group["origin"], "versions": versions, "cases": key_cases}
         (folder / "private-key.json").write_text(dump(key), encoding="utf-8")
         (folder / "review.txt").write_text("\n\n".join(book) + "\n", encoding="utf-8")
+        (folder / "first-look.html").write_text("\n".join(first_look) + "</html>", encoding="utf-8")
         with (folder / "ratings.csv").open("w", newline="", encoding="utf-8-sig") as fp:
             writer = csv.writer(fp)
             writer.writerow(COLUMNS)
@@ -255,15 +280,20 @@ def parse_rating(row, generated):
     minutes = rating_number(row["编辑分钟"], "编辑分钟")
     errors = rating_number(row["事实错误数"], "事实错误数", integer=True)
     shot = row["实拍返工镜头"]
-    if not generated and any(row[f] for f in COLUMNS[2:-1]):
+    if not generated and any(row[f] for f in EDITOR_COLUMNS[2:-1] + FIRST_LOOK):
         raise ValueError("生成失败的稿件评分栏应留空")
     if flags["首稿可确认"] == "1" and flags["愿意发布"] != "1":
         raise ValueError("首稿可确认时，愿意发布应为 1")
-    if not flags["愿意发布"] and any(row[f] for f in COLUMNS[3:-1]):
+    if not flags["愿意发布"] and any(row[f] for f in EDITOR_COLUMNS[3:-1]):
         raise ValueError("已填写评语的稿件还需要填写愿意发布")
     if row["事实问题"] and errors in (None, 0):
         raise ValueError("填写事实问题时应同时记录错误数")
-    return {"publish": int(flags["愿意发布"]) if flags["愿意发布"] else None,
+    if any(row[f] not in ("", "0", "1") for f in FIRST_LOOK[:2]):
+        raise ValueError("愿意点开、条件误读请填写 0 或 1")
+    return {"open": int(row["愿意点开"]) if row["愿意点开"] else None,
+            "misread": int(row["条件误读"]) if row["条件误读"] else None,
+            "recall": row["第一眼复述"],
+            "publish": int(flags["愿意发布"]) if flags["愿意发布"] else None,
             "first": int(flags["首稿可确认"]) if flags["首稿可确认"] else None,
             "minutes": minutes, "errors": errors, "issue": row["事实问题"],
             "shoot_rework": shot or None}
@@ -300,6 +330,10 @@ def summarize(rows):
             metrics[field]["per_publishable"] = (
                 ratio(sum(values), sum(publish)) if len(values) == n and len(publish) == generated else None
             )
+    for field in ("open", "misread"):
+        observed = [r[field] for r in rows if r[field] is not None]
+        metrics[field + "_recorded"] = len(observed)
+        metrics[field + "_rate_reviewed"] = ratio(sum(observed), len(observed))
     return metrics
 
 
@@ -309,12 +343,12 @@ def report(key, sheet):
     ratings, votes = {}, {}
     with Path(sheet).open(encoding="utf-8-sig", newline="") as fp:
         reader = csv.DictReader(fp)
-        if reader.fieldnames != COLUMNS:
+        if reader.fieldnames not in (COLUMNS, EDITOR_COLUMNS):
             raise ValueError("评分表列名与生成的模板不一致")
         for row in reader:
             if None in row or any(v is None for v in row.values()):
                 raise ValueError(f"第 {reader.line_num} 行列数错误")
-            row = {k: v.strip() for k, v in row.items()}
+            row = {k: row.get(k, "").strip() for k in COLUMNS}
             ident, label = row["编号"], row["稿件"]
             if (ident, label) not in expected or (ident, label) in ratings:
                 raise ValueError(f"第 {reader.line_num} 行编号或稿件代号无效、重复或属于其他轮次")
@@ -341,9 +375,9 @@ def report(key, sheet):
         by_arm[arm] = summarize(all_rows)
         paired[arm] = summarize([r for (i, _), r in ratings.items() if i in pairs and r["arm"] == arm])
     for (i, _), r in ratings.items():
-        if r["issue"] or r["shoot_rework"] not in ("无", None):
+        if r["issue"] or r["shoot_rework"] not in ("无", None) or r["recall"]:
             comments.append({"id": cases[i]["id"], "arm": r["arm"], "fact_issue": r["issue"],
-                             "reshoot": r["shoot_rework"]})
+                             "reshoot": r["shoot_rework"], "recall": r["recall"]})
     preferences = dict.fromkeys((*ARMS, "相当", "均不选"), 0)
     for i, vote in votes.items():
         preferences[cases[i]["sides"][vote]["arm"] if vote in LABELS else vote] += 1

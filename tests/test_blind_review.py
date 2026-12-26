@@ -107,6 +107,35 @@ class BlindReviewTests(unittest.TestCase):
         self.assertEqual(new["shoots_needing_rework"], 1)
         self.assertEqual(scored["editor_notes"][0]["reshoot"], "第2镜")
 
+    def test_first_look_is_blind_and_unrated_is_distinct_from_zero(self):
+        baseline, candidate = self.arm("old-model"), self.arm("new-model")
+        baseline["records"][0]["draft"].update(cover_text="<第一次来>", title="需要带工具吗？")
+        blind.prepare(self.group, baseline, candidate, self.out)
+        html = (self.out / "first-look.html").read_text()
+        self.assertIn("&lt;第一次来&gt;", html)
+        self.assertIn("需要带工具吗？", html)
+        for private in ("old-model", "new-model", "隐藏此字段", "测试简报", "shop-01"):
+            self.assertNotIn(private, html)
+        key = blind.read(self.out / "private-key.json")
+        result = blind.report(key, self.filled(lambda r: r.update(愿意点开="1", 条件误读="0", 第一眼复述="需自备")))
+        for arm in blind.ARMS:
+            score = result["all_cases"][arm]
+            self.assertEqual((score["open_recorded"], score["open_rate_reviewed"]), (2, 1))
+            self.assertEqual(score["misread_rate_reviewed"], 0)
+            self.assertIsNone(score["publishable_rate_reviewed"])
+        with self.assertRaisesRegex(ValueError, "条件误读"):
+            blind.report(key, self.filled(lambda r: r.update(条件误读="2")))
+        sheet = self.out / "ratings.csv"
+        with sheet.open("w", encoding="utf-8-sig", newline="") as fp:
+            writer = csv.DictWriter(fp, fieldnames=blind.EDITOR_COLUMNS)
+            writer.writeheader()
+            for ident in key["cases"]:
+                for side in blind.LABELS:
+                    writer.writerow({"编号":ident, "稿件":side, "愿意发布":1})
+        legacy = blind.report(key, sheet)["all_cases"]["candidate"]
+        self.assertEqual(legacy["publishable_rate_reviewed"], 1)
+        self.assertIsNone(legacy["misread_rate_reviewed"])
+
     def test_sheet_from_different_round_and_invalid_values_rejected(self):
         a, b = self.arm("before"), self.arm("after")
         blind.prepare(self.group, a, b, self.out)

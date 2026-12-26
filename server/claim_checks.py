@@ -17,7 +17,8 @@ SERVICE = r"(?:试用(?!装)(?:期)?|退换货|退货|换货)"
 RULES = {
     "policy": re.compile(rf"(?:(?:免费|无理由)\s*)?{DAYS}\s*(?:内\s*)?(?:免费|无理由)?{SERVICE}|"
                          rf"(?:免费|无理由)?{SERVICE}\s*(?:[为:：]\s*)?{DAYS}|(?:免费|无理由){SERVICE}|试用(?!装)"),
-    "urgency": re.compile(r"(?:库存|名额|席位)?(?:只剩|仅剩|还剩|最后|限量)\s*[一二两三四五六七八九十百零\d]+\s*(?:件|份|套|盒|单|席|位|个名额|个席位)|"
+    "urgency": re.compile(r"(?:库存|名额|席位)?(?:只剩|仅剩|还剩|剩余|最后|限量)\s*[一二两三四五六七八九十百零\d]+\s*(?:件|份|套|盒|单|席|位|个名额|个席位)|"
+                          r"(?:还(?:有|可约)|尚有|余下|剩下?|可约|余位|剩余名额|剩余席位)\s*[:：]?\s*[一二两三四五六七八九十百零\d]+\s*(?:个?名额|个?席位|个?位置|个?空位|席|位)|"
                           r"(?:名额|席位)(?:只剩|仅剩|还剩)\s*[一二两三四五六七八九十百零\d]+\s*(?:个|位|人|席)?|库存(?:告急|紧张|有限)|数量有限|(?:名额|席位)(?:有限|不多|紧张)|仅限今[天日]|仅此一天|限时(?:抢购|秒杀|优惠)|今晚截止"),
     "fulfillment": re.compile(r"(?:预约|报名|下单|购买|续费)(?:即可|即|可|就能)(?:享|享受|获)[^，。！？；\n]{0,12}(?:优惠|折扣|赠品|福利)|"
                               r"(?:可(?:以)?|需(?:要)?|必须|请)(?:自备|自带|自行准备)[^，。！？；、?\n]{1,20}|"
@@ -51,12 +52,22 @@ EXCLUDED_ASSET_KINDS = {"图片", "禁用词"}
 UNCONFIRMED = re.compile(r"拟(?:于|在|推|上|提供|定|免费)|计划(?:在|于|推|上|提|试|价|中)|打算|建议(?:推出|提供|新增|上线)|未开放|示意|假设|推测|"
                          r"待(?:核实|确认|上线|审批)|尚未|未(?:上线|生效|实施)|竞品|参考笔记|是否|能否|[吗么][」”]?$|[客用]户询问|顾客问")
 NO_ROUTE = re.compile(r"(?:立即|马上|赶紧|直接|现在就|点击|快来)(?:购买|下单|抢购)|(?:点击?|打开|通过|戳)(?:下方|上方|主页|下边|这个)?链接|链接(?:购买|下单)")
-STRONG = re.compile(r"[。！？；;\r\n]+(?![。！？；;\r\n]|[ \t]*(?:仅限|仅适用于|截止|截至|有效至|(?:该|本次|此)?(?:活动|优惠)(?:有效|截止|截至|仅限|仅适用于)))")
+EXCEPTION = r"[^，,。！？、；;!?\n\r]{1,32}(?:除外|不适用|不参与(?:此优惠|活动)?)"
+STRONG = re.compile(rf"[。！？；;\r\n]+(?![。！？；;\r\n]|[ \t]*(?:仅限|仅适用于|截止|截至|有效至|{EXCEPTION}|(?:该|本次|此)?(?:活动|优惠)(?:有效|截止|截至|仅限|仅适用于)))")
 SOFT = re.compile(r"[，、]+|,(?!\d{3}(?!\d))|(?:和|与|而)(?=(?:[A-Za-z]款|[大中小][份杯号]|试[饮吃用]装|体验装|正装|非?会员|原价|现价|券后|到店价))")
 CHANNEL_ACTION = re.compile(r"(?:下单|购买|付款)(?!前)|买到|订购|拍下|预约|预订|预定|订货|团购|选购|入口|销售渠道|仅限|仅售|发售|有售|有卖|上架|点击.{0,5}链接")
 PERIOD = re.compile(r"有效|保质|到期|截止|截至|起至|限时|活动|促销|优惠|券|结束|至")
 NEGATIVE = re.compile(r"(?:不支持|不接受|不提供|不能在?|不可在?|无需|无法|没有|不在|不含|不|不是|并非|不走|未|禁止|严禁|不得|请勿|不要)(?:宣称|宣传|标注|添加|写作|写成|写为|写)?\s*$")
 EXPIRED = re.compile(r"已(?:过期|到期|结束|失效)|已下架")
+PRIVATE = re.compile(r"内部(?:成本|价格?|资料|备忘|信息|核算|使用)|进货价|成本价|成本[：:为约 ]*[￥¥\d]|保密|不对外(?:公开|宣传|披露)|禁止对外|不得对外|仅供内部")
+PRICE_TERMS = {
+    "按人": re.compile(r"每(?:人|位)|人均|单人|/人|/位|元一(?:人|位)"),
+    "订金": re.compile(r"订金|定金|预付款|预付金|订位费|押金"),
+    "全款": re.compile(r"全款|全额(?:费用|支付)?|一次付清"),
+    "尾款": re.compile(r"尾款|余款|补款"),
+    "合计": re.compile(r"合计|总计|总共|合共|一共|总价|打包价"),
+}
+GROUP_PRICE = re.compile(r"(双|[一二两三四五六七八九十\d]+)人(?:同行|一起|套餐|合计|总计|总共|一共|共计|价|共|只要|仅需|(?=¥|\d+元))")
 CONDITIONS = {
     "非会员": r"非会员|普通顾客", "会员": r"(?<!非)会员|VIP",
     "新客": r"新客|新用户|首单|新人", "老客": r"老客|老用户",
@@ -99,7 +110,7 @@ def normalize_groups(text):
 
 def explicit_limits(text):
     """Keep unfamiliar restrictions verbatim. Known synonyms are checked as conditions."""
-    limits = set()
+    limits = {normalize_groups(m[0]) for m in re.finditer(EXCEPTION, text)}
     for match in LIMIT.finditer(text):
         term = re.split(rf"(?:优惠价|售价|价格|现价|可享|享受|享有)|(?=¥|{NUM}元)", match[1], maxsplit=1)[0]
         remainder = term
@@ -282,6 +293,11 @@ def extract(text, asset_id="", name=""):
                 if kind in ("price", "spec"):
                     local = compact(parts[index])
                     conditions.update(unit for unit in pack_units if CONDITIONS[unit].search(local))
+                if kind == "price":
+                    conditions.update(label for label, regex in PRICE_TERMS.items() if regex.search(local))
+                    for group in GROUP_PRICE.finditer(local):
+                        size = group[1].replace("双", "2").translate(CN_DIGITS)
+                        conditions.add("按人" if size == "1" else size + "人价")
                 if kind in ("price", "promotion"):
                     conditions.update(re.findall(r"满\d+(?:\.\d+)?(?=元?(?:可享|可用|可打|享|打|起用))", normalized))
                 subjects = set(VARIANT.findall(normalized))
@@ -315,6 +331,8 @@ def dated_bounds(claim):
 
 
 def availability_issue(source, claim, today):
+    if PRIVATE.search(source.sentence):
+        return "该资料含内部信息，不能作为公开承诺的依据"
     if source.question or UNCONFIRMED.search(source.sentence):
         return "请补充已生效的自家资料，示意、提问或计划不能证明当前可用"
     bounds = set(dated_bounds(source))
@@ -352,10 +370,14 @@ def check_claims(text, assets, today=None):
     return check_indexed(text, index_sources(assets), today)
 
 
+def business_today():
+    return datetime.now(ZoneInfo(os.environ.get("DAOLOOK_DISPLAY_TIMEZONE", "Asia/Shanghai"))).date()
+
+
 def check_indexed(text, index, today=None, *, full_scope=False):
     sources, names = index
     if today is None:
-        today = datetime.now(ZoneInfo(os.environ.get("DAOLOOK_DISPLAY_TIMEZONE", "Asia/Shanghai"))).date()
+        today = business_today()
     checks = []
     issues = []
     seen = set()
@@ -421,8 +443,15 @@ def check_indexed(text, index, today=None, *, full_scope=False):
                 reason = availability_issue(source, claim, today)
         else:
             source = next((s for s in scoped if s.key == claim.key), next(iter(scoped), None))
-            if source and source.negative != claim.negative:
+            if source and PRIVATE.search(source.sentence):
+                reason = "该资料含内部信息，不能作为公开承诺的依据"
+            elif claim.kind == "urgency":
+                reason = "人数上限不能推断余量，请核对带当日日期的库存或名额记录"
+            elif source and source.negative != claim.negative:
                 reason = "资料对该说法的肯定或否定与稿件不同"
+            elif source and claim.kind == "price" and source.conditions != claim.conditions and any(
+                    term in PRICE_TERMS or term.endswith("人价") for term in source.conditions ^ claim.conditions):
+                reason = "计价人数或款项类型不同，请保留每人价、合计、订金或全款的原始口径"
             elif source and source.key == claim.key and (source.conditions != claim.conditions or not has_limits(source)):
                 reason = "适用条件需要核对，请对照前后句和原文"
             else:
@@ -438,6 +467,15 @@ def check_indexed(text, index, today=None, *, full_scope=False):
                 suggestion = re.sub(NUM, str(source.key), claim.literal, count=1)
         check = {"kind": claim.kind, "value": claim.literal, "sentence": sentence,
                  "status": "review" if reason else "matched", "reason": reason}
+        if reason and (claim.kind in ("price", "capacity", "urgency", "validity", "promotion")
+                       or source and (PRIVATE.search(source.sentence) or "已到期" in reason)):
+            check["blocking"] = True
+        if source and not reason:
+            ends = [day for role, day in dated_bounds(source) if role == "end"]
+            if claim.kind == "urgency":
+                ends.append(today)
+            if ends:
+                check["valid_through"] = min(ends).isoformat()
         if claim.negative:
             check["negative"] = True
         if suggestion:

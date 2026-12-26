@@ -1,6 +1,5 @@
 """Three independent layouts bound to an approved Xiaohongshu manuscript."""
 
-import html
 import json
 import re
 
@@ -9,6 +8,7 @@ from . import (
     draft_sources,
     editing,
     pack_jobs,
+    production,
     publish_pack,
     resource_limits,
 )
@@ -117,23 +117,7 @@ def layout(ctx, i, plan):
     style = plan["style"] or defaults["style"]
     text = ctx["texts"][i]
     if plan["text_only"]:
-        palette = covers.reference_palette(colors)
-        bg, fg, accent = palette if palette else ("#f4efdf", "#253e37", "#aa543d")
-        lines, size, leading = covers.fit_title(text, 920, 76, 1160)
-        top_y = 720 - len(lines) * leading // 2
-        words = "".join(
-            f'<text x="80" y="{top_y + j * leading + size}">{html.escape(line)}</text>'
-            for j, line in enumerate(lines)
-        )
-        text_box = f"80,{top_y},920,{max(leading, len(lines) * leading)}"
-        svg = (
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440" viewBox="0 0 1080 1440" '
-            f'data-text-box="{text_box}" data-text-ink="{fg}">'
-            f'<rect data-bg="1" width="1080" height="1440" fill="{bg}"/>'
-            f'<rect x="80" y="{max(64, top_y - 36)}" width="96" height="8" fill="{accent}"/>'
-            f'<g font-family="PingFang SC,sans-serif" '
-            f'font-size="{size}" font-weight="600" fill="{fg}">{words}</g></svg>'
-        )
+        svg = publish_pack.text_svg(text, i, style, covers.reference_palette(colors))
     elif i:
         svg = publish_pack.inner_svg(text, i - 1, covers.reference_palette(colors)).replace(
             "xMidYMid slice", covers.CROP_ALIGN[crop] + " slice"
@@ -254,6 +238,7 @@ def update(c, ctx, args):
 def export(c, ctx, args):
     if args.get("confirmed") is not True:
         raise ValueError("请先核对三页与商品信息")
+    editing.ensure_publishable(c, ctx["key"][1], ctx["key"][0])
     files = args.get("files")
     if (
         not isinstance(files, list)
@@ -378,11 +363,53 @@ def handle(user, project, ident, args):
         return result
 
 
+def exported_packs(c, project, ident):
+    editing.creation(c, ident, project)
+    revision = editing.revision(c, ident)
+    rows = c.execute(
+        "SELECT version,created_at FROM pack_events WHERE project_id=? AND creation_id=? AND kind='export' "
+        "AND json_array_length(data,'$.files')=3 AND json_extract(data,'$.revision')=? "
+        "ORDER BY created_at DESC,version DESC", (project, ident, revision))
+    return {"revision": revision, "versions": [dict(r) for r in rows]}
+
+
+def export_thumbnail(c, project, ident, version, role):
+    """Rebuild this export's composition, checking the original image and its current grant."""
+    if role not in ROLES:
+        raise ValueError("请选择发布图页码")
+    record = c.execute(
+        "SELECT data FROM pack_events WHERE project_id=? AND creation_id=? AND kind='export' "
+        "AND version=? AND json_array_length(data,'$.files')=3", (project, ident, version),
+    ).fetchone()
+    if not record:
+        raise EditError("该图组不存在", 404)
+    exported = json.loads(record["data"])
+    revision = exported["revision"]
+    data, texts, source = manuscript(c, project, ident, revision, preview=True)
+    if len(texts) != 3 or source != exported["source"]:
+        raise EditError("资料已变更，无法还原此图组", 409)
+    plans = [exported["pages"][exported["roles"].index(r)] for r in ROLES]
+    ctx = {"key": (project, ident, revision, source), "plans": plans,
+           "data": data, "texts": texts, "defaults": exported["style"]}
+    i = ROLES.index(role)
+    photo, key, _ = resolve(c, ctx, i, "deliver")
+    if key != exported["originals"][exported["roles"].index(role)]:
+        raise EditError("照片已变更，无法还原此图组", 409)
+    return layout(ctx, i, plans[i])["svg"].replace('xlink:href="daolook-pack-photo"', f'xlink:href="{photo}"')
+
+
 def feedback(c, project, ident):
     row = c.execute(
-        "SELECT version FROM pack_events WHERE project_id=? AND creation_id=? AND kind='export' "
-        "AND json_array_length(data,'$.files')=3 ORDER BY created_at DESC LIMIT 1",
+        "SELECT e.version,r.data,k.published_at FROM creation_tracking k "
+        "JOIN creation_results r ON r.creation_id=k.creation_id "
+        "JOIN pack_events e ON e.project_id=k.project_id "
+        "AND e.creation_id=k.creation_id AND e.version=k.pack_version AND e.kind='export' "
+        "AND json_extract(e.data,'$.revision')=k.published_revision "
+        "WHERE k.project_id=? AND k.creation_id=? AND k.status='published'",
         (project, ident),
     ).fetchone()
     if row:
-        pack_jobs.event(c, project, ident, "feedback", row[0])
+        results = json.loads(row['data'])
+        results['windows'] = production.current_windows(results, row['published_at'])
+        if production.has_results({**results, 'note': ''}):
+            pack_jobs.event(c, project, ident, "feedback", row['version'])

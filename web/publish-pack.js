@@ -184,12 +184,17 @@
       if (role === 'detail' && patch.photo && patch.photo !== 'text') product = patch.photo;
       draw();
     };
-    const svgUrl = (p) =>
+    const photoFrame = 'data:image/svg+xml;base64,' + btoa(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440">' +
+      '<rect width="1080" height="1440" fill="#d5d7cf"/>' +
+      '<path d="M0 0L1080 1440M1080 0L0 1440" stroke="#a6aa9f" stroke-width="4"/></svg>',
+    );
+    const svgUrl = (p, photo = pack.images[p.digest]) =>
       'data:image/svg+xml;charset=utf-8,' +
       encodeURIComponent(
         p.resolved.svg.replace(
           'xlink:href="daolook-pack-photo"',
-          () => `xlink:href="${pack.images[p.digest] || ''}"`,
+          () => `xlink:href="${photo || ''}"`,
         ),
       );
     function error(e) {
@@ -216,6 +221,34 @@
         panel.removeAttribute('aria-busy');
       }
     }
+    function shootList(count) {
+      if (count === pack.pages.filter((p) => !p.text_only).length) return '';
+      const seen = new Set();
+      const missing = ['detail', 'cover', 'scene'].map(pageOf).filter((p) => {
+        if (p.text_only) return false;
+        if (!p.digest || seen.has(p.digest)) return true;
+        seen.add(p.digest);
+        return false;
+      });
+      const shots = missing.map((p) => {
+        let shot;
+        if (p.role === 'cover') {
+          shot = {
+            method: '竖拍主体全貌，窄幅构图，主体放在画面中轴。',
+            overlay: p.resolved.crop === 'bottom' ? '主体放下半部，上方留干净背景放标题。' : '主体放上半部，下方留干净背景放标题。',
+            brand: '正面拍全主体，四周留出裁切空间，避开杂物。',
+            portrait: '竖拍使用中的主体，关键动作放在画面中间。',
+          }[p.resolved.style];
+        } else if (p.fact) {
+          shot = '正面拍清对应的实物标签或公示信息，避免反光，适用条件拍全。';
+        } else {
+          shot = p.role === 'detail' ? '靠近拍能说明这句话的实物细节，用侧光，焦点落在细节上。'
+            : '退后一步，拍下实际使用动作和周围环境，避开无关人脸。';
+        }
+        return `<li><strong>${roles[p.role]}</strong> · ${esc(shot)} ${btn('pick', '选图', p.role, 'secondary small', p.locked ? 'disabled' : '')}</li>`;
+      });
+      return `<details class="pk-details"><summary>补拍清单 · ${shots.length} 张</summary><ul>${shots.join('')}</ul></details>`;
+    }
     function preview() {
       const count = new Set(pack.pages.map((p) => p.digest).filter(Boolean)).size;
       const pending = pack.pages.filter((p) => p.photo && p.digest && p.scope !== 'deliver');
@@ -233,11 +266,8 @@
           return `<figure>
           <div class="pk-row"><strong>${name}</strong><span>${title}</span>
           ${btn('lock', p.locked ? '已锁定' : '锁定', p.role, 'pk-lock', `aria-pressed="${p.locked}" aria-label="${p.locked ? '解锁' : '锁定'}${name}"`)}</div>
-          ${
-            image
-              ? `<button type="button" class="pack-zoom" data-pack="zoom" aria-label="放大${name}"><img src="${esc(svgUrl(p))}" alt="${name}"></button>`
-              : btn('pick', '＋ 选择或上传照片', p.role, 'pk-empty')
-          }
+          <button type="button" class="pack-zoom" data-pack="zoom" aria-label="放大${name}"><img src="${esc(svgUrl(p, image ? undefined : photoFrame))}" alt="${name}${image ? '' : '排版预览'}"></button>
+          ${image ? '' : btn('pick', '＋ 选择或上传照片', p.role, 'secondary small', p.locked ? 'disabled' : '')}
           <figcaption>${esc(p.text)}</figcaption>
           ${choose(
             'photo',
@@ -248,7 +278,7 @@
           ${p.warning ? notice(p.warning) : p.review ? notice('关联文案或资料已变化') : p.fact ? '<small>涉及事实，限实拍或文字页</small>' : ''}
           ${p.review || (p.warning && p.digest) ? btn('reviewed', '已重新核对', p.role) : ''}
           <details class="pk-details"><summary>排版与来源</summary>
-          ${!i ? label('标题位置', choose('style', { '': '沿用封面', brand: '上方', portrait: '下方', method: '左侧', overlay: '图上落字' }, p.style, `data-role="${p.role}"`)) : ''}
+          ${!i ? label('标题位置', choose('style', { '': '沿用封面', brand: '上方', portrait: '下方', method: '左侧', overlay: p.text_only ? '反色居中' : '图上落字' }, p.style, `data-role="${p.role}"`)) : ''}
           ${!p.text_only ? label('裁切位置', choose('crop', { '': '默认 · ' + { top: '靠上', center: '居中', bottom: '靠下' }[p.resolved.crop], top: '靠上', center: '居中', bottom: '靠下' }, p.crop, `data-role="${p.role}"`)) : ''}
           ${p.photo ? btn('palette', '从照片取色', p.role) : ''}${p.palette ? btn('reset-color', '沿用封面配色', p.role) : ''}
           <p>${esc(p.version ? '生成版本 · ' + p.version.slice(0, 8) : asset(p.photo)?.name || '本地排版')}</p>
@@ -266,7 +296,7 @@
         ${btn('pairs', '单独下载所选 MP4 与静图')}</details>`
         : '';
       return `<div class="pk-row pk-count"><strong>3 页目前用了 ${count} 张照片</strong>
-        ${count < pack.pages.filter((p) => !p.text_only).length ? '<span>有重复或缺失底图</span>' : ''}
+        ${shootList(count)}
         ${btn('phone', phone ? '三联预览' : '手机缩略图', '', 'secondary small', `aria-pressed="${phone}"`)}
         ${btn('gray', gray ? '恢复彩色' : '去色灰度', '', 'secondary small', `aria-pressed="${gray}"`)}
         ${pack.capabilities.enabled ? btn('tab', '补齐组图', 'shoot', 'primary small') : ''}</div>
@@ -503,6 +533,10 @@
       }</section></div>`;
     }
     function quoteView() {
+      const proofs = Object.entries(quote.proofs || {}).map(([role, svg]) => {
+          return `<figure><img src="${esc(svgUrl({ resolved: { svg } }, photoFrame))}" alt="${roles[role]}排版预览">
+            <figcaption>${roles[role]}</figcaption></figure>`;
+        }).join('');
       const items = quote.items
         .map(
           (p) => `<div class="pk-row"><strong>${esc(roles[p.role] || kinds[quote.kind])}</strong>
@@ -519,8 +553,9 @@
       ]
         .filter(Boolean)
         .join(' / ');
-      return `<h3>确认${kinds[quote.kind]}</h3><p>${esc(summary)}</p>${items}
-        ${quote.kind === 'pack_image' ? '<p>锁定商品、人物授权与光向，中文在本地排版。相邻拍法可能近似。</p>' : ''}
+      return `<h3>确认${kinds[quote.kind]}</h3><p>${esc(summary)}</p>
+        ${proofs ? `<small>排版预览 · 灰框为待生成照片</small><div class="pk-proofs">${proofs}</div>` : ''}
+        ${items}
         ${pack.demo ? notice('本次仅演示流程，不调用真实模型。') : ''}
         <div class="pk-row pk-bottom"><strong>共 ${quote.items.length} 项 · 上限 ${quote.total} 积分</strong>
         ${btn('back', '返回修改')}${btn('submit', '确认提交 · ' + quote.total + ' 积分', quote.token, 'primary')}</div>`;
@@ -610,10 +645,10 @@
       );
       const lowContrast = contrasts
         .filter((item) => item && item.level !== 'pass')
-        .map((item) => `${roles[item.role]}（P10 ${item.p10}:1）`);
+        .map((item) => `${roles[item.role]} · ${item.issue || ('最弱行对比 P10 ' + item.p10 + ':1，建议调整配色')}`);
       const notes = [
         diff ? '底图主色差异较大，请核对同款商品颜色。' : '',
-        lowContrast.length ? `${lowContrast.join('、')}字区对比偏低，建议微调配色或排版。` : '',
+        lowContrast.length ? lowContrast.join('。') : '',
         phone ? '请检查缩略图中的标题与主体是否被裁切或遮挡。' : '',
         gray ? '当前为去色灰度检视，核对视觉最重区域是否落在重点信息上。' : '',
       ].filter(Boolean);
@@ -699,7 +734,10 @@
         const key = [p.digest, p.resolved.svg].join();
         if (!cache.has(key)) {
           if (cache.size >= 6) cache.delete(cache.keys().next().value);
-          cache.set(key, await rasterizeCover(svgUrl(p), 'png'));
+          const url = svgUrl(p);
+          const stat = await CoverPalette.inspectSvg(url);
+          if (!stat || stat.issue) throw new Error(roles[p.role] + ' · ' + (stat?.issue || '无法核对实际排版，请重新预览'));
+          cache.set(key, await rasterizeCover(url, 'png'));
         }
         const bytes = new Uint8Array(await cache.get(key).arrayBuffer());
         files.push(await filesum(bytes));

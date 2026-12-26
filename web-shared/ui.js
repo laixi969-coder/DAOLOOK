@@ -130,13 +130,12 @@ function modal(title, content, wide = false) {
   S.modalFocus = document.activeElement;
   $("#overlay").innerHTML =
     `<div class="overlay"><section class="dialog ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dialog-head"><h2>${title}</h2><button class="close" data-action="close" aria-label="关闭">${icon("close")}</button></div>${content}</section></div>`;
-  setTimeout(
-    () =>
-      $(
-        ".dialog input:not([type=hidden]), .dialog textarea, .dialog button",
-      )?.focus(),
-    30,
-  );
+  const dialog = $(".dialog");
+  setTimeout(() => {
+    if (dialog?.isConnected && !dialog.contains(document.activeElement)) {
+      dialog.querySelector("input:not([type=hidden]), textarea, button")?.focus();
+    }
+  }, 30);
 }
 function close() {
   S.editSession = null;

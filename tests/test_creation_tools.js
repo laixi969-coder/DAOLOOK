@@ -24,6 +24,15 @@ assert.equal(tools.shortlist([make('legacy',undefined,'')],workspace).main.id,'l
 const onlyOneAngle = tools.shortlist([make('a',checked,'同一角度'),make('b',checked,'同一角度')],workspace);
 assert.equal(onlyOneAngle.alternatives.length,0);
 assert.equal(onlyOneAngle.rest.length,1);
+const question = {problem:"第一次来要带壶吗？",answer:"店里备好器具。"};
+const newCustomer = make("新手",checked,"第一次来",{topic_plan:question});
+const rephrased = make("另一种语气",checked,"省钱",{topic_plan:{...question,problem:"第一次来要带壶吗！"},image_suggestions:["拍一张桌面照片"]});
+const budget = make("预算",checked,"两人总价",{topic_plan:{problem:"两个人来怎么算？",answer:"按每人价格计算。"}});
+const travel = make("到店",checked,"到店前确认",{topic_plan:{problem:"坐得下吗？",answer:"先问余位。"}});
+assert.deepEqual(new Set(tools.contrasts(newCustomer,[rephrased,budget,travel])),new Set([budget,travel]));
+assert.equal(tools.contrasts(newCustomer,[rephrased]).length,0);
+assert.equal(tools.decision({body:"【演示稿】要带壶吗？\n店里已备好。",cover_text:"要带壶吗？"}).opening,"店里已备好。");
+assert.equal(tools.shortlist([make("冲突",{...checked,blockers:["有冲突"]},"有封面"),newCustomer],workspace).main,newCustomer);
 assert.equal(tools.publicCopy({title:'标题',body:'正文',tags:['咖啡'],hook:'内部镜头',quality:{note:'内部检查'}}),'标题\n\n正文\n\n#咖啡');
 const data = new Map();
 const storage = {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),key:i=>[...data.keys()][i],get length(){return data.size;}};

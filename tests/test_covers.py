@@ -148,3 +148,14 @@ class CoverTests(unittest.TestCase):
         self.assertRegex(root_center.get("data-text-ink"), r"^#[0-9a-fA-F]{6}$")
         frame = root_center.find(".//{*}svg")
         self.assertEqual((frame.get("x"), frame.get("y"), frame.get("width"), frame.get("height")), ("0", "0", "1080", "1440"))
+
+    def test_long_model_names_do_not_overprint_the_photo(self):
+        for title in ("实测SurfaceLaptopStudio", "为什么选PhilipsSonicareDiamondClean", "新品" + "W" * 31):
+            with self.subTest(title=title):
+                brief = {**covers.plan({"title": title})["brief"], "style": "method"}
+                svg = ET.fromstring(covers.cover_svg(brief, "photo"))
+                runs = svg.findall(".//{*}text")
+                self.assertEqual("".join(run.text for run in runs), title)
+                for run in runs:
+                    right = int(run.get("x")) + covers.cover_units(run.text) * int(run.get("font-size"))
+                    self.assertLess(right, int(svg.find(".//{*}svg").get("x")))

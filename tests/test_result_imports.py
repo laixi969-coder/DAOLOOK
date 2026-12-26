@@ -142,10 +142,70 @@ class ResultImportTests(unittest.TestCase):
         self.assertFalse(self.post('/api/results/preview',{**request,'account_id':secondary})[1]['valid'])
         other_project=self.c.req('/api/projects','POST',{'name':'其他项目'})[1]['id']
         self.assertEqual(self.post('/api/results/preview',{**request,'project_id':other_project})[0],400)
-        self.post('/api/tracking/'+cid,{'published_at':'2099-01-01T00:00:00Z'})
+        self.assertEqual(self.post('/api/tracking/'+cid,{'published_at':'2099-01-01T00:00:00Z'})[0],400)
+        self.assertTrue(self.post('/api/results/preview',request)[1]['valid'])
+        self.assertEqual(self.post('/api/tracking/'+cid,{'published_at':fixtures.D.now()})[0],200)
         self.assertIn('观察期',self.post('/api/results/preview',request)[1]['rows'][0]['message'])
         self.post('/api/tracking/'+cid,{'status':'draft'})
         self.assertFalse(self.post('/api/results/preview',request)[1]['valid'])
+
+    def test_blank_and_legacy_empty_results_never_lock_or_replace_metrics(self):
+        first = self.ids[0]
+        route = '/api/results/' + first
+        blank = {'results': {'note': ' '}, 'expected_updated_at': None, 'expected_published_at': None}
+        self.assertEqual(self.post(route, blank), (200, {'ok':True, 'saved':False}))
+        self.assertEqual(self.effect(first), {})
+        with fixtures.D.db() as c:
+            c.execute('INSERT INTO creation_results VALUES(?,?,?,?)',
+                      (first,self.p,fixtures.D.dumps({'note':'','windows':{}}),fixtures.D.now()))
+        self.assertEqual(self.effect(first), {})
+        edit = '/api/creations/'+first+'/edit'
+        self.assertEqual(self.post(edit,{'revision':0,'changes':{'title':'空表单不锁稿'}})[0],200)
+        self.assertEqual(self.post(route,{**blank,'results':{'views':0,'leads':5}})[0],200)
+        self.assertEqual(self.post(route,{'results':{'views':12}})[0],200)
+        self.assertEqual(self.post(route,{'results':{'note':''}})[1]['saved'],False)
+        self.assertEqual(self.effect(first)['leads'],5)
+        self.assertEqual(self.post(edit,{'revision':1,'changes':{'title':'锁定后修改'}})[0],409)
+
+    def test_publication_matches_seen_revision_and_sources_and_refuses_future_date(self):
+        ident = self.ids[0]
+        route = '/api/tracking/'+ident
+        original = next(c for c in self.ws()['creations'] if c['id']==ident)
+        form = dict(expected_tracking=None, expected_revision=0, expected_source_digest=original['source_digest'],
+                    status='published',account_id=self.account('主账号'),post_id='a_new_title')
+        self.assertEqual(self.post(route,{**form,'published_at':'2099-01-01T00:00:00+08:00'})[0],400)
+        self.assertEqual(self.post(route,{**form,'expected_source_digest':'changed'})[0],409)
+        self.assertEqual(self.post('/api/creations/'+ident+'/edit',{'revision':0,'changes':{'title':'另一个窗口的新标题'}})[0],200)
+        self.assertEqual(self.post(route,form)[0],409)
+        old_form = {k:v for k,v in form.items() if k not in ('expected_revision','expected_source_digest')}
+        self.assertEqual(self.post(route,old_form)[0],409)
+        self.assertEqual(self.ws()['stats']['published'],0)
+        fresh = next(c for c in self.ws()['creations'] if c['id']==ident)
+        status, publication = self.post(route, {**form,'expected_revision':1,'expected_source_digest':fresh['source_digest']})
+        self.assertEqual(status,200,publication)
+        self.assertEqual((publication['revision'],publication['published_revision']),(1,1))
+
+    def test_window_is_filtered_before_limit_and_matches_the_picker(self):
+        acc = self.account('门店')
+        a,b = self.ids[:2]
+        self.formal([a,b])
+        for i, ident in enumerate((a,b)):
+            self.bind(ident,acc,'post'+str(i))
+            self.post('/api/results/'+ident,{'window':'7d','results':{'leads':i}})
+        with fixtures.D.db() as c:
+            for i in range(120):
+                ident = fixtures.D.uid()
+                c.execute("""INSERT INTO creation_outputs(id,project_id,source_id,task_id,data,created_at)
+                    SELECT ?,project_id,source_id,task_id,data,created_at FROM creation_outputs WHERE id=?""",(ident,a))
+                c.execute("""INSERT INTO creation_tracking(creation_id,project_id,status,account_id,published_at)
+                    VALUES(?,?,'published',?,'2020-04-01T12:00:00+00:00')""",(ident,self.p,acc))
+                c.execute("INSERT INTO creation_results VALUES(?,?,?,?)",(ident,self.p,fixtures.D.dumps({'leads':i}),fixtures.D.now()))
+        selected = jobs.history_results(self.p,'xhs','leads',acc,'7d')
+        self.assertEqual(sorted(r['results']['windows']['7d']['leads'] for r in selected),[0,1])
+        summary = self.ws()['feedback_accounts']
+        self.assertEqual(sum(g['posts'] for g in summary['groups']),122)
+        self.assertEqual(summary['windows'],[dict(account_id=acc,platform='xhs',goal='leads',period='7d',
+            groups=[dict(platform='xhs',traffic_type='organic',posts=2,used=2,total=1)])])
 
     def test_explicit_feedback_window_ignores_unmatched_rows(self):
         acc=self.account("门店")

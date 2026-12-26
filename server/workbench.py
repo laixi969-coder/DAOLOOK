@@ -168,6 +168,7 @@ def change(project, user, data):
                         or not c.execute("SELECT 1 FROM creation_readiness WHERE creation_id=? AND revision=? AND source_digest=?",
                                          (ident,version,digest)).fetchone()):
                     raise Error("请先确认当前版本可发布",409)
+                editing.ensure_publishable(c,ident,project)
                 output = json.loads(row["data"])
                 lane = "overseas" if output.get("overseas") else "discover"
                 formal = not output.get("demo") and c.execute(

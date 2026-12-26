@@ -1,11 +1,12 @@
 """DAOLOOK original, deterministic cover planning and typography. No third-party prompts."""
 
 import base64
+import hashlib
 import html
 import re
 import unicodedata
 
-VERSION = "daolook-cover-1.5"
+VERSION = "daolook-cover-1.6"
 STYLES = [
     {
         "id": "brand",
@@ -121,11 +122,25 @@ def semantic_wrap(text, capacity, measure=units):
         lines = []
         cur = []
         cur_w = 0.0
-        for tok in tokens:
+        # Break an oversized Latin model name before filling the current line.
+        # Previously a long token after a short prefix bypassed splitting.
+        parts = []
+        for token in tokens:
+            if measure(token) <= capacity:
+                parts.append(token)
+                continue
+            for word in re.split(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", token):
+                pieces = wrap(word, capacity, measure)
+                if len(pieces) > 1 and pieces[-1][0] in NO_LINE_START and len(pieces[-2]) > 1:
+                    tail = pieces[-2][-1] + pieces[-1]
+                    if measure(tail) <= capacity:
+                        pieces[-2], pieces[-1] = pieces[-2][:-1], tail
+                parts.extend(pieces)
+        for tok in parts:
             tok_w = measure(tok)
             if cur and cur_w + tok_w > capacity:
                 # If breaking right after an opening quote/bracket, carry it down.
-                if len(cur) > 1 and cur[-1][-1] in NO_LINE_END:
+                if len(cur) > 1 and cur[-1][-1] in NO_LINE_END and measure(cur[-1] + tok) <= capacity:
                     moved = cur.pop()
                     lines.append(cur)
                     cur = [moved, tok]
@@ -134,13 +149,6 @@ def semantic_wrap(text, capacity, measure=units):
                     lines.append(cur)
                     cur = [tok]
                     cur_w = tok_w
-            elif not cur and tok_w > capacity:
-                # Single oversized token: hard-split cleanly so loop always progresses.
-                chunks = wrap(tok, capacity, measure)
-                for piece in chunks[:-1]:
-                    lines.append([piece])
-                cur = [chunks[-1]]
-                cur_w = measure(chunks[-1])
             else:
                 cur.append(tok)
                 cur_w += tok_w
@@ -194,7 +202,7 @@ def fit_title(value, width, preferred_size, max_height):
         for size in (preferred_size, 64, 48, 36, 29):
             leading = round(size * 1.17)
             lines = wrapper(value, width / size, cover_units)
-            if len(lines) * leading <= max_height:
+            if len(lines) * leading <= max_height and all(cover_units(line) * size <= width for line in lines):
                 if (len(lines) == 2 and "\n" not in value and cover_units(lines[-1]) <= 3):
                     # Preserve punctuation and number-unit pairs when balancing the two lines.
                     for capacity in range(round(cover_units(value) / 2), int(width / size)):
@@ -245,6 +253,30 @@ def reference_palette(colors):
     return background, ink, accent
 
 
+def raw_image(photo):
+    if not isinstance(photo, str) or not photo:
+        raise ValueError("请选择有效照片")
+    match = re.fullmatch(
+        r"data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)", photo
+    )
+    if not match or len(photo) > 3000000:
+        raise ValueError("请使用不超过 2 MB 的 PNG、JPEG 或 WebP 图片")
+    try:
+        raw = base64.b64decode(match[2], validate=True)
+    except ValueError:
+        raise ValueError("图片编码无效")
+    if len(raw)>2*1024*1024:
+        raise ValueError("图片最大支持 2 MB")
+    valid = (
+        (match[1] == "png" and raw.startswith(b"\x89PNG\r\n\x1a\n"))
+        or (match[1] == "jpeg" and raw.startswith(b"\xff\xd8\xff"))
+        or (match[1] == "webp" and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
+    )
+    if not valid:
+        raise ValueError("图片格式与内容不一致")
+    return raw
+
+
 def prepare(output, requested, assets):
     if not isinstance(requested, dict):
         raise ValueError("封面参数格式不正确")
@@ -286,28 +318,11 @@ def prepare(output, requested, assets):
     if brief["asset_id"] and not asset:
         raise ValueError("所选图片不存在，请重新选择项目图片")
     photo = asset["content"] if asset else ""
-    if photo:
-        match = re.fullmatch(
-            r"data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)", photo
-        )
-        if not match or len(photo) > 3000000:
-            raise ValueError("请使用不超过 2 MB 的 PNG、JPEG 或 WebP 图片")
-        try:
-            raw = base64.b64decode(match[2], validate=True)
-        except ValueError:
-            raise ValueError("图片编码无效")
-        if len(raw)>2*1024*1024:
-            raise ValueError("图片最大支持 2 MB")
-        valid = (
-            (match[1] == "png" and raw.startswith(b"\x89PNG\r\n\x1a\n"))
-            or (match[1] == "jpeg" and raw.startswith(b"\xff\xd8\xff"))
-            or (match[1] == "webp" and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
-        )
-        if not valid:
-            raise ValueError("图片格式与内容不一致")
+    raw = raw_image(photo) if photo else b""
     return {
         "brief": brief,
         "photo": photo,
+        "photo_digest": hashlib.sha256(raw).hexdigest() if photo else "",
         "asset_name": asset["name"] if asset else "",
         "demo": bool(output.get("demo")),
     }
@@ -492,14 +507,14 @@ def render(prepared, final=False):
         "model": "deterministic-layout",
         "brief": b,
         "asset_name": prepared["asset_name"],
+        "photo_digest": prepared.get("photo_digest", ""),
         "style_origin": "DAOLOOK 原创排版",
         "validation": {
             "warnings": warnings,
             "ready": not needs_photo or bool(photo),
             "checks": [
                 "1080 × 1440 · 3:4",
-                "语义断句与安全区已检查",
-                "中文使用字体排版",
+                "按语义断行",
             ],
         },
     }

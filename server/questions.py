@@ -97,6 +97,7 @@ def feedback(c, project, platform=None, limit=20, account_id=None):
         "JOIN source_contents s ON s.id=o.source_id JOIN creation_tracking k ON k.creation_id=o.id "
         "LEFT JOIN publication_bindings b ON b.creation_id=o.id AND b.account_id=k.account_id "
         "WHERE (? IS NULL OR k.account_id=?) AND o.project_id=? AND o.deleted_at IS NULL AND k.status='published' "
+        "AND julianday(k.published_at)<=julianday('now') "
         "AND COALESCE(json_extract(o.data,'$.demo'),0)=0 "
         "AND length(trim(COALESCE(json_extract(r.data,'$.note'),'')))>0 "
         "AND (? IS NULL OR COALESCE(json_extract(o.data,'$.target_platform'),s.platform)=? "

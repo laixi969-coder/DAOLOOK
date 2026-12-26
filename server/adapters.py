@@ -1029,7 +1029,7 @@ def creation_example(p):
 
 def demo_outputs(p, topic, batch, assets=(), goal="reach"):
     # Use only a short, complete customer-facing fact. Never dump a document into a public draft.
-    from .claim_checks import LABELS, UNCONFIRMED, check_claims
+    from .claim_checks import LABELS, RULES, UNCONFIRMED, check_claims
     from .content_quality import extract_brand_anchor
     excerpt = ""
     excerpt_id = "temporary"
@@ -1037,6 +1037,9 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
     extra_id = "temporary"
     detail = "使用条件"
     route = ""
+    wash = bool(re.search(r"洗车|汽车清洗|汽车美容|车身清洗|车辆清洗", topic))
+    if wash:
+        assets = [a for a in assets if not re.search(r"咖啡|拿铁|加奶|试喝", a.get("content", ""))]
     anchor = extract_brand_anchor(assets, topic)
     temporary = next((a.get("content","").strip() for a in assets if a.get("id")=="temporary"),"")
     if (4 <= len(temporary) <= 160 and not re.search(r"内部|保密|禁用|成本|不得|不要|不可|密码|电话|@|https?://|\d{7}|用户补充回答",temporary)):
@@ -1057,17 +1060,31 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
             supplies = re.search(r"(?:^|。)((?:店里|现场|课程|店内|场馆)提供(?:器具|画具|工具|器材|材料|设备)(?:和(?:咖啡豆|原料|材料|颜料|画纸))?)。", temporary)
             if supplies:
                 extra = supplies[1]
+    supporting = [(aid, quote) for aid, quote in anchor["extra_quotes"] if aid == anchor["asset_id"]]
     if not excerpt and anchor["quote"]:
         excerpt = anchor["quote"]
         excerpt_id = anchor["asset_id"]
-        if len(anchor["extra_quotes"]) > 1:
-            extra_id, extra = anchor["extra_quotes"][1]
-    elif excerpt and not extra and anchor["quote"] and anchor["quote"] != excerpt:
+        others = [(aid, quote) for aid, quote in supporting if quote != excerpt]
+        if others:
+            # The action and its price can be in either order. Keep the full sentence
+            # with any restrictions, never a detached number or a different product.
+            extra_id, extra = next((pair for pair in others if RULES["price"].search(pair[1])), others[0])
+    elif excerpt and not extra and anchor["quote"] and anchor["quote"] != excerpt and anchor["asset_id"] == excerpt_id:
         extra_id, extra = anchor["asset_id"], anchor["quote"]
-    has_before_after = bool(anchor["claim"] and re.search(r"加奶前后|前后.{0,6}(?:试喝|试饮|试吃|对比|对照)|分别试喝", anchor["claim"]))
+    if not route:
+        route = next((line for aid, line in supporting if aid == excerpt_id and len(line) <= 60
+                      and re.search(r"私信.{0,15}(?:预约|报名|购买|下单)", line) and not re.search("不|未|禁止|无法", line)), "")
+    facts = excerpt + "。" + extra
+    coffee = bool(re.search("咖啡|黑咖|拿铁|手冲", topic + facts))
+    has_before_after = (coffee and "同一杯" in facts and "加奶前后" in facts
+                        and bool(re.search("试喝|试饮|品尝", facts))
+                        and not re.search("不(?:可|能|支持|允许)|禁止|取消|无法", facts))
+    event = not has_before_after and not wash and re.search(r"活动|体验|工作坊|课", topic + facts)
+    tags = (["洗车", "用车日常", "汽车清洁"] if wash else
+            ["咖啡体验课" if event or "课" in topic else "咖啡", "手冲咖啡" if "手冲" in topic + facts else "咖啡日常", "新手入门"]
+            if coffee else ["生活方式", "体验课" if event else "日常记录", "选择指南"])
     goal_cta = {
-        "reach": f"把两款的{detail}并排写下，看看哪一款更合适。" if detail in ("规格", "容量", "价格")
-                 else "把这条留着，做决定时对照自己的情况。",
+        "reach": "下次做选择时，拿这条和自己的情况比一比。",
         "leads": "",
         "sales": route + "。" if route else "先向商家核对所选规格、到手价和购买方式。",
     }[goal]
@@ -1101,9 +1118,36 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
     prompts = ["上次用起来哪里最不顺手？", "你最愿意为哪一项多花钱？", "你想核对哪项额外费用？", "你是给自己用还是送人？",
                "哪一点你想亲自试试？", "你打算多久用一次？", "哪一步最占你的时间？", "你想先省掉哪一步？"]
     audiences = ["正在了解这个主题的人"] * len(specs)
-    if detail == "名额" and "每人" in excerpt and re.search(r"活动|体验|工作坊|课", excerpt):
+    if wash:
+        angles = [
+            ("洗完车，后视镜边缘还有水吗", "水从哪儿流下来？", "镜面看着干了，壳子底下还可能挂着水。取车时绕到侧面，看一眼那条接缝。"),
+            ("洗车前后，车门下沿藏着什么", "蹲下来才看得见", "站着容易只看到门板上的反光。沿着车门下沿找一处泥点，在相同高度看洗前和洗后。"),
+            ("洗车要拍对比照，先选好光线", "亮了，还是干净了？", "一张在阴影里，一张迎着太阳，连车漆颜色都变了。两次都让同一条反光线落在车门上。"),
+            ("只想洗车，轮毂要另算吗", "轮辐背面洗不洗？", "轮毂正面和轮辐背面是两个位置。把最在意的那一处指给店员看，问明白报价洗到哪里。"),
+            ("洗车后玻璃有水印，怎么看清", "坐回驾驶座再看", "从车外看，玻璃上全是天空的倒影。车停稳后坐进驾驶座，迎着斜光更容易看出水印。"),
+            ("洗车套餐，什么时候选基础款", "多付的钱花在哪？", "如果只想冲掉车身浮灰，先问基础项目能不能覆盖。需要清理脚垫或座椅时，再逐项问价。"),
+            ("第一次拍洗车对比照，拍哪里", "只留同一块车漆", "选一处门把手当参照，两次都让它落在画面同一个角。只拍自己的车，避开车牌和路人。"),
+            ("赶时间去洗车，要留多久", "别漏算排队时间", "等空位、清洗、擦干都占时间。后面还有安排，先问现在进场大约几点能提车。"),
+        ]
+        shots = ["沿后视镜下缘横移，停在接缝上", "蹲下对准车门底边，同机位切换洗前与洗后",
+                 "锁定曝光，沿车门反光线做前后对照", "手指从轮辐正面移到背面", "同一块玻璃从车外切到停稳的车内",
+                 "在空白纸上分开写车身和车内", "以门把手为参照对齐洗前洗后两张照片", "手写排队、清洗、擦干三段时间"]
+        prompts = ["你最常在哪儿看见水痕？", "你取车时先看车门还是轮眉？", "对比照里，你会先看哪个位置？",
+                   "你最想单独问价的是哪一项？", "你坐进车里最容易发现哪里的水印？", "哪些车内项目你习惯自己做？",
+                   "你拍过最难对齐的是哪个角度？", "你通常能留出多长时间洗车？"]
+        audiences = ["在意取车后水痕的车主", "常走泥路的车主", "想核对清洗效果的车主", "看不懂轮毂清洗报价的车主",
+                     "在意前挡风玻璃水印的车主", "只想洗车身的车主", "想记录洗车前后差别的车主", "赶时间的通勤车主"]
+        specs = [(kind, angles[i][1].rstrip("？")) for i, (kind, _) in enumerate(specs)]
+        if batch > 1:
+            specs = [(kind, f"{angle}·第{batch}批") for kind, angle in specs]
+    elif event:
         from .creation_retry import event_angles
-        angles, shots, prompts = event_angles(name, extra)
+        # Reference remixes often carry a style direction in place of a topic.
+        # Use a short event name from the same public sentence as the terms.
+        match = re.search(r"(?:举办|开设|开办|办|开|店内|现场)([\u4e00-\u9fff]{1,6}(?:体验课|实操课|工作坊))", facts)
+        if match and (match[1] not in topic or name == "这次选择"):
+            name = match[1]
+        angles, shots, prompts = event_angles(name, facts)
     elif has_before_after:
         audiences = [
             "平时只点拿铁、担心听不懂黑咖术语的新手",
@@ -1220,6 +1264,10 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
         mark = "名字" if "名字" in excerpt else "日子"
         shots[0], prompts[0] = "把写好刻字内容的纸条贴在杯身上试位置", "你准备什么时候送出这份礼物？"
         angles[0] = (f"{name}，把心意留在手边", "杯上刻什么好？", f"把有纪念意义的{mark}刻在杯上。赶着送礼，来不及预订就选不刻字的现成礼物。")
+    if wash:
+        anchor["shoot_mode"] = "手机固定机位拍车身局部，无需出镜，避开车牌和行人"
+        if anchor["claim"]:
+            anchor["visual_anchor"] = "车身局部同机位前后对照，保持机位和光线不变"
     brand_memory = (
         {"claim": anchor["claim"], "visual_anchor": anchor["visual_anchor"], "shoot_mode": anchor["shoot_mode"]}
         if anchor["claim"]
@@ -1234,12 +1282,22 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
         quote_pairs = []
         if excerpt:
             quote_pairs.append((excerpt_id, excerpt))
-        if extra and (i >= 6 or has_before_after) and extra != excerpt:
+        if extra and (i >= 6 or has_before_after or event or RULES["price"].search(extra)) and extra != excerpt:
             quote_pairs.append((extra_id, extra))
-        fact = "".join(q + "。" for _, q in quote_pairs if not (goal == "sales" and route == q))
+        if route and (goal == "sales" or event or has_before_after) and (excerpt_id, route) not in quote_pairs:
+            quote_pairs.append((excerpt_id, route))
+        book = goal == "leads" and route and (event or has_before_after) and route != excerpt
+        fact = "".join(q + "。" for _, q in quote_pairs if not ((goal == "sales" or book) and route == q))
         cta = goal_cta or prompts[i]
-        action = takeaway.split("。")[0]
-        body = "\n\n".join((f"【演示稿】{cover}", fact + takeaway, cta))
+        if goal == "reach" and (wash or event or has_before_after):
+            cta = prompts[i]
+        if goal == "leads" and (wash or event or has_before_after):
+            cta = prompts[i] + route + "。" if book else "想问细节，可以从这里聊起。" + prompts[i]
+        action, _, rest = takeaway.partition("。")
+        # Answer the question before repeating booking terms shared by every event draft.
+        middle = (takeaway, fact) if event or p == "douyin" else (fact, takeaway)
+        separator = "\n" if p == "douyin" else "\n\n"
+        body = separator.join(filter(None, (f"【演示稿】{cover}", *middle, cta)))
         if (batch > 1 and not has_before_after) or batch > 2:
             body += f"\n\n（演示版本 {batch}）"
         missing = ["演示模板，请在发布前逐项核实业务信息。"]
@@ -1254,32 +1312,32 @@ def demo_outputs(p, topic, batch, assets=(), goal="reach"):
                 "evidence": [{"asset_id": aid, "quote": q} for aid, q in quote_pairs],
                 "brand_memory": dict(brand_memory),
                 "title": title,
-                "titles": [title, cover, action],
+                "titles": [title, prompts[i], action if len(action) <= 20 else cover],
                 "direction": direction,
                 "role": DIRECTION_ROLES[direction],
                 "angle": angle,
                 "cover_text": cover,
                 "body": body,
-                "tags": ["生活方式", "创作灵感", "日常记录"],
+                "tags": list(tags),
                 "image_suggestions": [
                     shots[i],
-                    *( [f"共用识别画面：{shared_shot}"] if shared_shot else ["无出镜桌面/实物实拍特写（手机固定机位）"] ),
-                    "可收藏判断步骤清单图",
+                    shared_shot or brand_memory["shoot_mode"],
+                    f"尾图保留一句自查问题：{prompts[i]}",
                 ],
                 "hook": f"台词：{cover}画面：{shots[i]}。"
                 if p == "douyin"
                 else "",
                 "storyboard": [
                     f"0–3s：近景，{shots[i]}。字幕：{cover}",
-                    f"3–15s：中景展示依据，口播：{fact or action}",
-                    f"15–30s：动作特写，口播：{takeaway if fact else takeaway.split('。',1)[-1]}",
-                    f"30–40s：全景，口播：{cta}",
+                    f"3–15s：停在关键细节，口播：{takeaway if fact else action + '。'}",
+                    *([f"15–30s：{shared_shot or shots[i]}。口播：{fact or rest}"] if fact or rest else []),
+                    f"30–40s：回到开场画面，口播：{cta}",
                 ]
                 if p == "douyin"
                 else [],
                 "shooting_list": [
-                    "手机固定机位、桌面自然光（无需真人出镜，可纯手部与实物实拍）",
-                    shared_shot or "真实使用场景与手边现有道具",
+                    brand_memory["shoot_mode"],
+                    shots[i],
                 ]
                 if p == "douyin"
                 else [],
@@ -1379,7 +1437,14 @@ def create(content, assets, requirements, version, batch, analysis=None, previou
         if observations is not None:
             questions.attach(outputs, observations)
         return annotate(outputs, assets, p, goal), model
-    topic = requirements.strip()[:60] or (content.get("title") or "这个主题").split("｜")[0]
+    # A reference title and private writing instructions cannot name the merchant's product.
+    topic = "这次选择"
+    material = "。".join(a.get("content", "") for a in assets if a.get("kind") in ("产品信息", "品牌资料", None))
+    category = re.search(r"汽车清洗|洗车|汽车美容|车身清洗|车辆清洗|手冲体验课|咖啡体验课|手冲咖啡|工作坊|体验课|咖啡|挂耳", material)
+    if category:
+        topic = category[0]
+    elif not material and re.fullmatch(r"[一-龥]{1,8}", requirements.strip()) and re.search(r"课|活动|咖啡|洗车|体验|挂耳", requirements):
+        topic = requirements.strip()
     return annotate(questions.attach(demo_outputs(p, topic, batch, assets, goal), observations or [], demo=True), assets, p, goal), "demo"
 
 
@@ -1676,31 +1741,71 @@ def _merge_rewrite_output(output, draft, fields, reply, p, assets, clean):
     return updated
 
 
-def rewrite(output, instruction, version, p, demo=False, assets=()):
+REWRITE_LABELS = {
+    "title":"标题", "cover_text":"封面文案", "body":"正文", "cta":"结尾行动", "hook":"开场",
+    "titles":"备选标题", "tags":"话题", "comments":"评论", "storyboard":"分镜",
+    "shooting_list":"拍摄清单", "image_suggestions":"配图建议", "script":"口播脚本",
+}
+_ONLY_FIELD = re.compile(
+    r"(?<!不)(?:只|仅)(?:需要|能|想|要)?\s*(?:改写|修改|重写|优化|调整|改)\s*(?:一下|下|一改)?\s*"
+    r"(正文|标题|分镜|封面(?:文字|文案|标题)?|话题|拍摄清单|配图建议|评论|前三秒|开场|结尾行动|备选标题|口播脚本)")
+
+
+def _demo_body(output, label):
+    """Reframe existing public paragraphs. The user's private request never becomes copy."""
+    body = re.sub(r"^【演示(?:稿|重写|红队爆款精修 2\.0)】", "", output.get("body", ""))
+    paragraphs = [line.strip() for line in body.splitlines() if line.strip()]
+    if len(paragraphs) > 2 and paragraphs[0] == output.get("cover_text"):
+        paragraphs.pop(0)
+    else:
+        question = output.get("cover_text")
+        if question and question not in body:
+            paragraphs.insert(0, question)
+    return f"【{label}】" + "\n\n".join(paragraphs)
+
+
+def rewrite(output, instruction, version, p, demo=False, assets=(), *, field=None):
     """Apply bounded writing and production-copy edits to the stored draft."""
     from .content_quality import COVER, cover_choices, generated_text_filter, repair_question, normalized
     fields, draft, context, properties = _rewrite_setup(output, p)
     # A narrow instruction is a write boundary, even when a provider returns a full object.
-    target = re.match(r"\s*请?(?:只|仅)(?:改|修改|改写|重写|优化)\s*(正文|标题|分镜|封面(?:文字|文案|标题)?|话题|拍摄清单|配图建议|评论|前三秒|开场)(?=[，,。！!：:\s]|$)", instruction)
+    narrow = _ONLY_FIELD.search(instruction)
+    if not field and narrow:
+        label = "封面文案" if narrow[1].startswith("封面") else "开场" if narrow[1] == "前三秒" else narrow[1]
+        field = next(k for k, v in REWRITE_LABELS.items() if v == label)
+    target = field is not None
     if target:
-        field = "cover_text" if target[1].startswith("封面") else {
-            "正文":"body", "标题":"title", "分镜":"storyboard", "话题":"tags", "前三秒":"hook", "开场":"hook",
-            "拍摄清单":"shooting_list", "配图建议":"image_suggestions", "评论":"comments"}[target[1]]
-        if field not in properties:
+        if not isinstance(field, str) or field not in properties:
             raise ValueError("这条稿件没有指定的可编辑字段")
         fields = {field}
         properties = {field: properties[field]}
     if demo:
+        alternatives = [t for t in draft.get("titles", []) if t and len(t) <= (20 if p == "xhs" else 25)
+                        and normalized(t) not in {normalized(draft.get(k, "")) for k in ("title", "cover_text")}]
         if fields == {"cover_text"}:
             options = cover_choices(output, assets)
-            if not options:
+            if not options and not alternatives:
                 raise ValueError("演示稿缺少可直接用作封面的正文短句，请手动编辑封面文字")
-            changes = {"cover_text": options[0]["title"]}
+            changes = {"cover_text": options[0]["title"] if options else alternatives[0]}
+        elif field == "title":
+            other = next(iter(alternatives), "")
+            if not other:
+                other = "第一次尝试，先看哪一步？" if draft.get("title") != "第一次尝试，先看哪一步？" else "要不要试，先看这个细节"
+            changes = {"title": other}
+        elif field == "hook" and alternatives:
+            shot = draft.get("hook", "").partition("画面：")[2]
+            changes = {"hook": alternatives[0] + ("画面：" + shot if shot else "")}
+        elif field == "cta":
+            choices = [*alternatives, draft.get("cover_text"), "你最想先核对哪一点？", "你还有哪里没想清楚？"]
+            changes = {"cta": next(v for v in choices if v and v != draft.get("cta"))}
+        elif field == "tags" and len(draft.get("tags", [])) > 1:
+            changes = {"tags": draft["tags"][:-1]}
+        elif field == "comments" and alternatives:
+            changes = {"comments": {**draft["comments"], "atmosphere": alternatives[0]}}
         elif target and fields != {"body"}:
             raise ValueError("演示模式请手动修改该字段，接入真实模型后可按指令改写")
         else:
-            note = f"（演示重写 · 指令「{instruction[:24]}」：接入真实模型后才会按指令改写）"
-            changes = {"body": note + "\n" + output.get("body", "")}
+            changes = {"body": _demo_body(output, "演示重写")}
         return editing.edited_data({**output, "demo": True}, changes, p, assets), "demo"
 
     from .claim_checks import index_sources
@@ -1746,7 +1851,7 @@ def rewrite(output, instruction, version, p, demo=False, assets=()):
     # Keep specific editorial requests on the open rewrite path. Selection is only for
     # general requests for a decision aid, with both alternatives grounded in the draft.
     if (target and version in builtin_rewrites
-            and (not instruction[target.end():].strip(" ，。,！!")
+            and (narrow and not instruction[narrow.end():].strip(" ，。,！!")
                  or re.search("最在意|最关心|点击理由|何时不用|适合谁|怎么选|顾虑|购买理由", instruction))
             and not re.search("保留|必须|删|语气|风格|字以|不提|不要|加入|改成|改为|押韵|幽默|英文|双语|突出价格|[0-9]", instruction)):
         from .content_quality import bounded_choices
@@ -1791,7 +1896,7 @@ def rewrite(output, instruction, version, p, demo=False, assets=()):
         "type":"object", "minProperties":1, "additionalProperties":False, "properties":properties,
     }}}
     if target and field in editing.FIELDS:
-        schema = {"output":{field:"改写后的" + target[1]}}
+        schema = {"output":{field:"改写后的" + REWRITE_LABELS[field]}}
         if field in ("cover_text", "title"):
             if variants:
                 instructions += "\n点出具体规格或项目，让人知道在选什么，保留计量单位与限制，不只写情绪。"
@@ -1809,20 +1914,17 @@ def rewrite(output, instruction, version, p, demo=False, assets=()):
 def redteam_rewrite(output, instruction, version, p, demo=False, assets=()):
     """Stage 4 five-dimension red-team audit and forced rewrite into a 2.0 draft."""
     if demo:
-        focus = f" · 侧重「{instruction[:20]}」" if instruction else ""
-        note = f"（演示红队爆款精修 2.0{focus}：接入真实模型后执行五维红队打分与推翻重构）"
-        changes = {"body": note + "\n" + output.get("body", "")}
+        changes = {"body": _demo_body(output, "演示红队爆款精修 2.0")}
         updated = editing.edited_data({**output, "demo": True}, changes, p, assets)
         updated["redteam_review"] = {
             "version": "2.0",
             "demo": True,
             "scores": {"hook": 6, "emotion": 6, "meme": 5, "sharpness": 7, "fit": 7},
             "fatal_issues": [
-                "开头钩子不够锋利，缺少具体场景冲突或反常识对比（演示示例）",
-                "缺少 1 秒可记住的超级模因或低门槛评论站队口子（演示示例）",
-                "产品与核心痛点的因果绑定偏弱，建议强化去 Logo 不可替代性（演示示例）",
+                "首句重复了封面问题，读者要往下翻才能看到答案。",
+                "可以用一张实拍图说明读者要核对的细节。",
             ],
-            "summary": "演示模式未调用模型；切换真实服务后将对低于 8 分的段落执行推翻级重构。",
+            "summary": "演示模式使用原有文案调整开头，保留原有事实和结尾。",
             "note": "演示红队审稿模板，仅展示结构，不预测流量或转化。",
         }
         return updated, "demo"

@@ -49,14 +49,21 @@ def project_report(c, project, as_of=None):
     cutoff = (as_of - datetime.timedelta(days=7)).isoformat()
     # An unsuccessful or deleted batch remains in the submission denominator.
     rows = c.execute("""
-        SELECT t.id,m.mode,t.created_at FROM tasks t JOIN task_model_metrics m ON m.task_id=t.id
+        SELECT t.id,m.mode,t.created_at,json_extract(t.payload,'$.source_id') AS source
+        FROM tasks t JOIN task_model_metrics m ON m.task_id=t.id
         WHERE t.project_id=? AND t.kind IN ('original','create') AND julianday(t.created_at)<=julianday(?)
+        ORDER BY julianday(t.created_at), t.rowid
     """, (project, cutoff))
     batches = {}
+    first_by_source = {}
     unknown_batches = 0
     for row in rows:
         if row["mode"] == "live":
-            batches[row["id"]] = {"ready": False, "published": False, "submitted_at": production.moment(row["created_at"])}
+            batches[row["id"]] = {"ready": False, "published": False, "in_week": False,
+                                   "submitted_at": production.moment(row["created_at"])}
+            # A retry must not turn an unsuccessful first submission into a conversion.
+            if row["source"]:
+                first_by_source.setdefault(row["source"], batches[row["id"]])
         elif row["mode"] == "unknown":
             unknown_batches += 1
     seven_day_posts = seven_day_filled = confirmed_drafts = 0
@@ -70,11 +77,14 @@ def project_report(c, project, as_of=None):
         WHERE o.project_id=? AND m.mode='live' AND COALESCE(json_extract(o.data,'$.demo'),0)=0
     """, (project,))
     for row in submitted:
-        published = row["status"] == "published"
+        when = production.moment(row["published_at"])
+        published = row["status"] == "published" and when is not None and when <= as_of
         if row["task_id"] in batches:
             batch = batches[row["task_id"]]
             if published:
                 batch["published"] = True
+                if batch["submitted_at"] and datetime.timedelta() <= when - batch["submitted_at"] <= datetime.timedelta(days=7):
+                    batch["in_week"] = True
             if row["first_confirmed_at"]:
                 batch["ready"] = True
                 confirmed_drafts += 1
@@ -82,7 +92,6 @@ def project_report(c, project, as_of=None):
                 if first and batch["submitted_at"] and first >= batch["submitted_at"]:
                     elapsed = (first - batch["submitted_at"]).total_seconds()
                     batch["first_seconds"] = min(elapsed, batch.get("first_seconds", elapsed))
-        when = production.moment(row["published_at"])
         if published and when and as_of - when >= datetime.timedelta(days=7):
             seven_day_posts += 1
             snapshot = json.loads(row["week"] or "{}")
@@ -126,6 +135,9 @@ def project_report(c, project, as_of=None):
         "confirmed_batches": sum(b["ready"] for b in batches.values()),
         "first_confirm_minutes": statistics.median(latencies) / 60 if latencies else None,
         "published_batches": sum(b["published"] for b in batches.values()),
+        "published_in_week": sum(b["in_week"] for b in batches.values()),
+        "first_batches": len(first_by_source),
+        "first_published_in_week": sum(b["in_week"] for b in first_by_source.values()),
         "confirmed_drafts": confirmed_drafts, "seven_day_posts": seven_day_posts, "seven_day_filled": seven_day_filled,
         "manual_revisions": manual_revisions, "timed_revisions": len(minutes),
         "median_edit_minutes": statistics.median(minutes) if minutes else None, "model": costs,

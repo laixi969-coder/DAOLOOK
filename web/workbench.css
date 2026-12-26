@@ -98,6 +98,25 @@
 .wb-back .back { margin:0 }
 .wb-feedback { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px }
 .wb-feedback select { width:100% }
+.wb-feedback small:empty { display:none }
+#publish-form .publication-copy { margin:0 0 16px; border-bottom:1px solid var(--line); padding-bottom:14px; overflow-wrap:anywhere }
+#publish-form summary { cursor:pointer; line-height:1.5; font-weight:600 }
+#publish-form .publication-copy p { white-space:pre-line; margin:10px 0 0; line-height:1.7; font-size:14px }
+#publish-form .publication-update { margin-bottom:18px }
+#publish-form .publication-update strong { display:block; margin-bottom:6px; font-size:13px; color:var(--ink-2) }
+#publish-form .form-error { margin-bottom:12px }
+#publish-pack-preview:not(:empty) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-bottom:20px; font-size:12px }
+#publish-pack-preview img { width:100%; aspect-ratio:3/4; border:1px solid var(--line); border-radius:4px }
+.effects-list .result-summary { margin:6px 0 0; line-height:1.7; justify-content:flex-start; gap:16px }
+.effects-list .actions { margin:0 }
+.effects-list .wb-row:first-child { padding-top:2px }
+.effects-list .wb-row:last-child { padding-bottom:2px }
+@media (max-width:640px) {
+  #publish-form .field { margin-bottom:10px; gap:5px }
+  #publish-form .publication-copy { margin-bottom:12px; padding-bottom:10px }
+  #publish-pack-preview:not(:empty) { margin-bottom:14px }
+  #publish-form button[type=submit] { position:sticky; bottom:0; box-shadow:0 -5px 12px 4px var(--paper) }
+}
 .wb-list code { overflow-wrap:anywhere; user-select:all }
 .wb-submit .text-btn { text-align:center }
 @media(max-width:760px) {
@@ -105,4 +124,96 @@
   .wb-feedback .field { margin:0 }
   .wb-submit .text-btn { margin:0 }
   .wb-nav a { white-space:nowrap }
+}
+
+/* Reference and manuscript reading surfaces. */
+.wb-takeaway { margin:20px 0 8px }
+.wb-takeaway h2 { margin:0 0 6px }
+.wb-breakdown { border-top:1px solid var(--line); margin-top:16px }
+.wb-breakdown summary,.wb-compare summary { padding:12px 0; color:var(--green); font-weight:600; cursor:pointer }
+.composer { scroll-margin-top:72px }
+.wb-feature,.wb-mini { display:grid; grid-template-columns:clamp(108px,11vw,160px) minmax(0,1fr); align-items:center; gap:24px; overflow-wrap:anywhere }
+.wb-feature small,.wb-state,.wb-compare small { color:var(--ink-2); font-size:13px }
+.wb-cover-link { padding:0; text-align:left }
+.wb-poster { display:block; width:100%; aspect-ratio:3/4; border-radius:5px; background:var(--wash); object-fit:contain }
+span.wb-poster { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; padding:10%; container-type:inline-size; position:relative; isolation:isolate; overflow:hidden }
+span.wb-tone-0 { background:#f1e2c5; color:#47331c }
+span.wb-tone-1 { background:#173d31; color:#eff6d9 }
+span.wb-tone-2 { background:#eed5c7; color:#713322 }
+span.wb-poster::before { content:""; position:absolute; right:-15%; bottom:-10%; width:88%; aspect-ratio:1; border:4cqw solid; border-radius:50%; opacity:.085; z-index:-1 }
+span.wb-poster span { color:inherit; font:600 10cqw/1.5 "PingFang SC",sans-serif; letter-spacing:.05em }
+span.wb-poster b { color:inherit; font:800 20cqw/1.25 "Songti SC",serif; line-break:strict; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; text-wrap:balance }
+span.wb-poster b.medium { font-size:15cqw; -webkit-line-clamp:5 }
+span.wb-poster b.long { font-size:12cqw; -webkit-line-clamp:7 }
+span.wb-poster i { width:28%; height:3cqw; background:currentColor; opacity:.7 }
+.wb-feature h3,.wb-compare h3 { font-family:"Songti SC","STSong",serif; font-weight:800; color:#20362c }
+.wb-feature p { color:var(--ink-2); line-height:1.65; margin:0 }
+.wb-shot { font-size:14px; line-height:1.8; margin:18px 0; color:var(--ink-2); overflow-wrap:anywhere }
+.wb-shot+.wb-shot { margin-top:-10px }
+.wb-shot b,.wb-compare p b { margin-right:8px; color:var(--ink) }
+.wb-alert,.wb-reading .draft .wb-alert { color:#863820; background:#fcf0e6; padding:12px 16px; margin-top:16px; line-height:1.7; border-radius:8px; overflow-wrap:anywhere }
+.wb-alert strong { display:block }
+#editor-facts li.wb-conflict { padding:12px 14px; background:#fcf0e6; color:#863820; list-style:none; margin:10px 0 10px -18px; border-radius:8px; font-size:14px; line-height:1.65 }
+#editor-facts .wb-conflict>div+div { color:#544b3c; border-top:1px solid #dfd6c5; margin:8px 0; padding-top:8px }
+.wb-diff p { text-wrap:pretty }
+.wb-reading .draft>.wb-controls { margin:18px 0 0; border-block:1px solid var(--line); padding:14px 0 }
+.wb-state { margin-left:auto }
+.wb-reading .draft>.draft-output-section { border:none; padding:16px 0; background:transparent }
+.wb-reading .draft-body { color:var(--ink) }
+.wb-reading .draft>.draft-output-section h4 { font-size:13px; color:var(--ink-2) }
+.wb-next { padding:16px 0 0 }
+.wb-next .text-btn { margin-left:auto }
+.wb-aside .wb-choice { border:0; border-top:1px solid var(--line-2); border-radius:0; background:none; padding:16px 4px }
+.wb-aside .wb-choice:hover { background:var(--wash) }
+.wb-mini { width:100%; grid-template-columns:78px minmax(0,1fr); gap:14px }
+.wb-mini strong { color:var(--ink); line-height:1.55 }
+.wb-lead,.wb-reveal { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+.wb-compare-dialog.dialog.wide { width:1000px }
+.wb-compare { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:20px }
+.wb-compare section { display:flex; flex-direction:column; align-items:flex-start; min-width:0; padding:18px; background:var(--panel); overflow-wrap:anywhere }
+.wb-compare section>details { width:100%; margin-top:auto }
+.wb-compare .wb-poster { width:min(100%,168px); margin:10px auto 20px }
+.wb-compare span.wb-poster { padding:16px }
+.wb-compare h3 { line-height:1.5; font-size:21px }
+.wb-compare p { margin:10px 0; line-height:1.65; white-space:pre-line }
+.wb-compare details { margin:12px 0; border-block:1px solid var(--line) }
+@media(max-width:760px) {
+  .wb-feature { grid-template-columns:31% minmax(0,1fr); gap:16px }
+  .wb-reading .wb-feature h3 { font-size:21px; margin:6px 0 }
+  .wb-feature p { font-size:13px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+  .wb-back .btn { padding:7px 10px; font-size:13px }
+  .wb-state { font-size:12px }
+  .wb-reading .draft>.wb-controls { gap:6px }
+  .wb-compare-dialog.dialog.wide { padding:18px; max-height:94dvh }
+  .wb-compare { grid-auto-columns:78%; overflow-x:auto; scroll-snap-type:x mandatory; gap:12px }
+  .wb-compare section { padding:12px; scroll-snap-align:start }
+  .wb-compare h3 { font-size:18px }
+  .source-meta { flex-wrap:wrap }
+  .heading .wb-controls { width:100% }
+  .wb-back .text-btn[data-page="creations"] { display:none }
+  .draft-editor-dialog .editor-actions { position:sticky; bottom:-20px; z-index:1; background:var(--paper); padding:10px 0; border-top:1px solid var(--line-2); gap:6px }
+  .draft-editor-dialog .editor-actions .btn { padding:10px 5px; font-size:14px }
+  .draft-editor-dialog .editor-actions .text-btn { flex-basis:100%; padding:5px }
+}
+
+.wb-diff-dialog.dialog.wide { width:940px }
+.wb-diff { margin-bottom:18px }
+.wb-diff>div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:10px }
+.wb-diff>div>div { padding:18px; background:var(--panel) }
+.wb-diff>div>div+div { background:var(--wash) }
+.wb-diff p { line-height:1.8; margin-top:12px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:16px }
+.wb-diff-bar { display:flex; flex-wrap:wrap; gap:12px; padding:12px 0; position:sticky; bottom:0; background:var(--paper) }
+.editor-rewrite button[hidden] { display:none }
+#rewrite-status:not(:empty) { margin-top:12px; color:var(--green) }
+#editor-checks:focus { outline:2px solid var(--green); outline-offset:4px }
+.wb-mini strong,.wb-feature h3,.wb-compare h3,.heading h1 { text-wrap:balance }
+.detail-cover { background:var(--wash) }
+.detail-cover img { object-fit:contain }
+@media(max-width:760px) {
+  .wb-diff>div { grid-template-columns:minmax(0,1fr) }
+  .wb-diff-bar { gap:8px }
+  .wb-diff-bar .btn { padding:10px; font-size:14px }
+  .wb-reading .draft>.wb-controls .wb-state { margin:0; order:-1; width:100%; display:flex; align-items:center; min-height:26px }
+  .wb-reading .draft>.wb-controls .wb-state summary { padding:4px 8px }
+  .wb-reading .draft>.wb-controls .btn { flex:1 }
 }

@@ -1,9 +1,9 @@
 import hashlib, json, queue, threading
 from contextlib import nullcontext
 from .db import db, uid, now, dumps, setting, ledger
-from .result_imports import HAS_GOAL_METRIC
+from .result_imports import HAS_GOAL_METRIC, window_samples
 from . import adapters, covers, discovery, overseas, overseas_library, spending, resource_limits, audit, access, questions, production
-from . import content_quality, experience, delivery_metrics, draft_sources, editing, remakes, pack_jobs
+from . import content_quality, experience, delivery_metrics, draft_sources, editing, remakes, pack_jobs, pack_library, publish_pack
 
 MAX_USER_ACTIVE = 20
 MAX_GLOBAL_ACTIVE = 200
@@ -27,16 +27,25 @@ def history_results(project, platform, goal, account_id=None, period=None):
     if period == "off" or (period and not account_id):
         return []
     with db() as c:
+        c.execute('BEGIN')
+        ids = None
+        if period:
+            selected, _ = window_samples(c, project, account_id, platform, goal, period)
+            ids = selected.get((account_id, platform, goal, period))
+            if not ids:
+                return []
         rows = c.execute(
             "SELECT o.data,r.data AS results,r.updated_at,k.published_at,k.account_id,COALESCE(b.traffic_type,'unknown') AS traffic_type,COALESCE(json_extract(o.data,'$.target_platform'),s.platform) AS platform FROM creation_results r "
             "JOIN creation_outputs o ON o.id=r.creation_id JOIN source_contents s ON s.id=o.source_id "
             "JOIN creation_tracking k ON k.creation_id=o.id LEFT JOIN publication_bindings b ON b.creation_id=o.id AND b.account_id=k.account_id "
             "WHERE (? IS NULL OR k.account_id=?) AND o.project_id=? AND k.status='published' AND o.deleted_at IS NULL "
+            "AND julianday(k.published_at)<=julianday('now') "
             "AND COALESCE(json_extract(o.data,'$.demo'),0)=0 AND json_extract(o.data,'$.goal')=? "
             "AND (COALESCE(json_extract(o.data,'$.target_platform'),s.platform)=? "
             "OR (?='overseas' AND COALESCE(json_extract(o.data,'$.target_platform'),s.platform) IN ('tiktok','instagram','youtube'))) "
-            f"AND (? IS NULL OR {HAS_GOAL_METRIC}) ORDER BY r.updated_at DESC,o.id DESC LIMIT ?",
-            (account_id, account_id, project, goal, platform, platform, account_id, 120 if period else 12),
+            f"AND (? IS NULL OR {HAS_GOAL_METRIC}) AND (? IS NULL OR o.id IN (SELECT value FROM json_each(?))) "
+            "ORDER BY r.updated_at DESC,o.id DESC LIMIT 12",
+            (account_id, account_id, project, goal, platform, platform, account_id, period, dumps(ids)),
         ).fetchall()
     result = []
     for row in rows:
@@ -66,17 +75,7 @@ def history_results(project, platform, goal, account_id=None, period=None):
                 entry["brand_memory"] = {k: v for k, v in output["brand_memory"].items()
                                          if k in ("claim", "visual_anchor", "shoot_mode") and isinstance(v, str) and v.strip()}
         result.append(entry)
-    if period:
-        # Do not draw comparisons from a single post in a traffic/platform group.
-        from collections import Counter
-        def group(row):
-            return row["platform"], row["traffic_type"]
-        counts = Counter(map(group, result))
-        result = [row for row in result if counts[group(row)] >= 2][:12]
-        # Truncation can leave just one post from a different traffic source.
-        counts = Counter(map(group, result))
-        result = [row for row in result if counts[group(row)] >= 2]
-    return result[:12]
+    return result
 
 
 def discover_pick():
@@ -131,11 +130,7 @@ def rewrite_target(c, ident, project, revision):
     row = editing.creation(c, ident, project)
     if editing.revision(c, ident) != revision:
         raise ValueError("稿件已被修改，请打开最新版本后重新发起重写")
-    locked = c.execute(
-        "SELECT 1 FROM creation_tracking WHERE creation_id=? AND status='published' "
-        "UNION ALL SELECT 1 FROM creation_results WHERE creation_id=? LIMIT 1", (ident, ident),
-    ).fetchone()
-    if locked:
+    if production.locked(c, ident):
         raise ValueError("稿件已发布或已记录效果，保留原文；重写已取消并退回积分")
     return row
 
@@ -170,6 +165,54 @@ def rewrite_original(c, row):
     if task["images"] is not None:
         original.setdefault("image_asset_ids", json.loads(task["images"]))
     return original
+
+
+def save_rewrite(c, row, payload, output):
+    ident = row["id"]
+    revision = payload["revision"] + 1
+    reason = "红队爆款精修 · 2.0 终稿" if payload.get("mode") == "redteam" else "AI 定向重写"
+    c.execute("INSERT OR IGNORE INTO creation_revisions VALUES (?,?,?,?,?)",
+              (ident, 0, row["data"], "初始稿", row["created_at"]))
+    c.execute("INSERT INTO creation_revisions VALUES (?,?,?,?,?)", (ident, revision, dumps(output), reason, now()))
+    c.execute("UPDATE creation_outputs SET data=? WHERE id=?", (dumps(output), ident))
+    return revision
+
+
+def apply_rewrite(user, project, ident, task_id, expected):
+    """Apply the server-generated change once. Never trust a copy supplied by the browser."""
+    if not isinstance(task_id, str) or type(expected) is not int or expected < 0:
+        raise editing.EditError("请提供重写任务和原稿版本")
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        task = c.execute("SELECT payload,result FROM tasks WHERE id=? AND user_id=? AND project_id=? "
+                         "AND kind='rewrite' AND state='SUCCEEDED'", (task_id, user, project)).fetchone()
+        if not task:
+            raise editing.EditError("重写预览不存在", 404)
+        payload, result = json.loads(task["payload"]), json.loads(task["result"])
+        if not payload.get("preview") or payload["creation_id"] != ident or payload["revision"] != expected:
+            raise editing.EditError("预览与当前稿件或版本不符", 409)
+        row = editing.creation(c, ident, project)
+        revision = editing.revision(c, ident)
+        if result.get("applied") and revision == expected + 1:
+            return {"revision": revision, "data": json.loads(row["data"])}
+        if revision != expected or production.locked(c, ident):
+            raise editing.EditError("稿件已被修改、发布或记录效果，无法应用旧预览", 409)
+        if draft_sources.signature(c, ident, project, row["task_id"]) != payload["source_digest"]:
+            raise editing.EditError("业务资料已变化，请重新核对后改写", 409)
+        draft = rewrite_original(c, row)
+        output = questions.mark_edited({**draft, **result["preview"]}, draft)
+        if result.get("redteam_review"):
+            output["redteam_review"] = result["redteam_review"]
+        if payload.get("execution_mode") == "demo":
+            output["demo"] = True
+        output = editing.recheck(output, row["platform"], draft_sources.for_creation(c, ident, project))
+        revision = save_rewrite(c, row, payload, output)
+        result.pop("preview")
+        result.pop("redteam_review", None)
+        result.update(applied=True, revision=revision)
+        c.execute("UPDATE tasks SET result=? WHERE id=?", (dumps(result), task_id))
+        resource_limits.check_storage(c, user)
+        return {"revision": revision, "data": output}
 
 
 def task_cost(kind, payload, rules=None):
@@ -263,6 +306,9 @@ def submit_many(user, project, kind, payloads, actor=None, request_id="", *, con
             for row in active if row["project_id"] == project and row["kind"] == kind
         }
         for payload in payloads:
+            if kind == "cover" and payload.get("prepared"):
+                editing.ensure_publishable(c, payload["creation_id"], project)
+                pack_library.check_cover(c, project, payload["prepared"])
             fingerprint = submission_fingerprint(kind, payload)
             if fingerprint in existing:
                 raise TaskAdmissionError("相同任务正在处理中，请在任务进度中查看，无需重复提交", 409, None)
@@ -693,17 +739,20 @@ def _run(ident):
         if not state(ident, "GENERATING"):
             return
         with db() as c:
+            c.execute("BEGIN")
             row = rewrite_target(c, payload["creation_id"], t["project_id"], payload["revision"])
+            if payload.get("source_digest") and draft_sources.signature(c, row["id"], t["project_id"], row["task_id"]) != payload["source_digest"]:
+                raise ValueError("所选资料已变化，请重新发起重写")
             draft = rewrite_original(c, row)
             assets = draft_sources.for_creation(c, row["id"], t["project_id"])
-        original = (row["data"], row["created_at"])
         if payload.get("mode") == "redteam":
             output, model = adapters.redteam_rewrite(
                 draft, payload.get("instruction", ""), prompt, p, demo, assets
             )
         else:
+            options = {"field": payload["field"]} if payload.get("field") else {}
             output, model = adapters.rewrite(
-                draft, payload["instruction"], prompt, p, demo, assets
+                draft, payload["instruction"], prompt, p, demo, assets, **options
             )
     else:
         if not state(ident, "GENERATING"):
@@ -716,6 +765,8 @@ def _run(ident):
         if not output:
             raise ValueError("稿件已删除或不存在")
         if payload.get("prepared"):
+            with db() as c:
+                pack_library.check_cover(c, t["project_id"], payload["prepared"])
             image = covers.render(payload["prepared"], final=True)
         else:
             image = adapters.cover(json.loads(output["data"]), payload["direction"], demo=demo)
@@ -812,19 +863,21 @@ def _run(ident):
             result["facts"] = len(facts)
         if kind == "rewrite":
             target = payload["creation_id"]
-            rewrite_target(c, target, t["project_id"], payload["revision"])
+            row = rewrite_target(c, target, t["project_id"], payload["revision"])
+            if payload.get("source_digest") and draft_sources.signature(c, target, t["project_id"], row["task_id"]) != payload["source_digest"]:
+                raise ValueError("所选资料已变化，请重新发起重写")
             output = editing.recheck(output, p, draft_sources.for_creation(c, target, t["project_id"]))
-            c.execute(
-                "INSERT OR IGNORE INTO creation_revisions VALUES (?,?,?,?,?)",
-                (target, 0, original[0], "初始稿", original[1]),
-            )
-            revision_reason = "红队爆款精修 · 2.0 终稿" if payload.get("mode") == "redteam" else "AI 定向重写"
-            c.execute(
-                "INSERT INTO creation_revisions VALUES (?,?,?,?,?)",
-                (target, payload["revision"] + 1, dumps(output), revision_reason, now()),
-            )
-            c.execute("UPDATE creation_outputs SET data=? WHERE id=?", (dumps(output), target))
-            result["revision"] = payload["revision"] + 1
+            if payload.get("preview"):
+                # Store only the changed public copy, not images, citations or source documents.
+                fields = {*editing.FIELDS, *editing.REWRITE_LISTS, "tags", "script", "comment_layout"}
+                changes = {k: v for k, v in output.items() if k in fields and draft.get(k) != v}
+                if not changes:
+                    raise ValueError("改写未改变原文，请换一个要求")
+                result.update(preview=changes, revision=payload["revision"], creation_ids=[target])
+                if output.get("redteam_review"):
+                    result["redteam_review"] = output["redteam_review"]
+            else:
+                result["revision"] = save_rewrite(c, row, payload, output)
         if outputs:
             ids = []
             for output in outputs:
@@ -846,6 +899,12 @@ def _run(ident):
                 )
             result["creation_ids"] = ids
         if image:
+            if payload.get("prepared"):
+                editing.ensure_publishable(c, payload["creation_id"], t["project_id"])
+                pack_library.check_cover(c, t["project_id"], payload["prepared"])
+                issues = publish_pack.cover_issues(c, t["project_id"], payload["creation_id"], payload["prepared"]["brief"])
+                if issues:
+                    raise editing.EditError(issues[0], 409)
             iid = uid()
             c.execute(
                 "INSERT INTO generated_images VALUES (?,?,?,?,?,?)",

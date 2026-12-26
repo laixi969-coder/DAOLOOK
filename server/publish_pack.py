@@ -4,10 +4,103 @@ import html
 import json
 import re
 
-from . import claim_checks, covers, draft_sources, editing, pack_library
+from . import claim_checks, content_quality, covers, draft_sources, editing, pack_library
 
 
 PHOTO_MARKER = "daolook-pack-photo"
+
+
+def display_phrases(part, capacity):
+    """Prefer punctuation, then a balanced clause break over splitting a word."""
+    phrases = []
+    for phrase in re.split(r"(?<=[，。！？；])|\n", part):
+        if not phrase:
+            continue
+        if covers.cover_units(phrase) > capacity:
+            cuts = [m.start() for m in re.finditer(r"由|从|再|就能|不必|(?<!第)一[个只杯套场份]|需要|应该|可以", phrase)]
+            options = [(phrase[:i], phrase[i:]) for i in cuts if 3 <= i <= len(phrase) - 3]
+            if options:
+                phrases.extend(min(options, key=lambda pair: max(map(covers.cover_units, pair))))
+                continue
+        phrases.append(phrase)
+    return phrases
+
+
+def text_svg(text, index, style, palette):
+    """Typeset only approved words, at a display and a reading size."""
+    bg, fg, accent = palette or ("#f6f1e4", "#173c34", "#c95337")
+    cover = index == 0
+    if index == 2 or (cover and style == "overlay"):
+        bg, fg = fg, bg
+    width = 708 if cover and style == "method" else 914
+    # Keep the opening sentence and the detail in visual reading order. A
+    # punctuation break is preferable to a dangling particle or a number unit.
+    sentences = [s for s in re.split(r"(?<=[。！？])|\n", text) if s.strip()]
+    split = 1
+    if index == 2:
+        # The closing page keeps price and capacity on the main type level.
+        split = next((i for i, s in enumerate(sentences) if i and ACTION.search(s)), 1)
+    parts = [text] if cover or len(sentences) < 2 else ["\n".join(sentences[:split]), "\n".join(sentences[split:])]
+    primary = min(680, max(340, round(1100 * covers.cover_units(parts[0]) / max(1, covers.cover_units(text)))))
+    blocks = []
+    for i, part in enumerate(parts):
+        size = 144 if cover else (76 if i else 104)
+        phrases = display_phrases(part, width / size)
+        longest = max(map(covers.cover_units, phrases), default=0)
+        if (longest and covers.cover_units(part) * size > width
+                and longest * size <= width * (1.5 if cover else 1.16)):
+            size = min(size, int(width / longest))
+            part = "\n".join(phrases)
+        budget = 1060 if len(parts) == 1 else (primary if not i else 990 - primary)
+        if len(phrases) > 1 and len(phrases) * size * 1.3 > budget:
+            size = max(64, min(size, int(budget / len(phrases) / 1.32)))
+        lines, size, _ = covers.fit_title(part, width, size, budget * .89)
+        blocks.append((lines, size, round(size * 1.3)))
+    gap = 122 if len(blocks) == 2 else 0
+    height = sum(len(lines) * leading for lines, _, leading in blocks) + gap
+    top = (1440 - height) // 2
+    if cover and style == "brand":
+        top = 160
+    elif cover and style == "portrait":
+        top = 1280 - height
+
+    # A cropped series of offset rings occupies the free edge. Its radius
+    # follows the actual type block so it never runs behind long copy.
+    if cover and style == "method":
+        x, y, radius = 1310, 720, 450
+    elif cover and style == "portrait":
+        x, y, radius = 968, -40, min(674, top - 55)
+    else:
+        x, y, radius = 750, 1480, min(760 if cover else 248, 1380 - top - height)
+    rings = "".join(
+        f'<circle cx="{x}" cy="{y}" r="{round(radius * scale)}" fill="{color}"/>'
+        for scale, color in ((1, fg), (.94, bg), (.9, fg), (.84, bg), (.8, fg), (.54, bg), (.46, accent))
+    ) if radius > 100 else ""
+    serif = "Songti SC,Noto Serif CJK SC,serif"
+    sans = "PingFang SC,Microsoft YaHei,sans-serif"
+    words = []
+    cursor = top
+    for n, (lines, size, leading) in enumerate(blocks):
+        if n:
+            words.append(f'<rect x="82" y="{cursor + 48}" width="914" height="4" fill="{fg}"/>')
+            cursor += gap
+        family = serif if cover and style == "brand" else sans
+        placement = 'x="540" text-anchor="middle"' if cover and style == "overlay" else 'x="82"'
+        words.append(f'<g font-family="{family}" font-weight="{500 if n else 700}" font-size="{size}">')
+        for line in lines:
+            words.append(f'<text {placement} y="{cursor + size}">{html.escape(line)}</text>')
+            cursor += leading
+        words.append('</g>')
+    marker = "".join(
+        f'<rect x="{82+i*64}" y="78" width="46" height="12" fill="{accent if index == i else fg}"/>'
+        for i in range(3)
+    )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440" viewBox="0 0 1080 1440" '
+        f'data-text-box="82,{top},{width},{height}" data-text-ink="{fg}">'
+        f'<rect data-bg="1" width="1080" height="1440" fill="{bg}"/>'
+        f'{rings}{marker}<g fill="{fg}">{"".join(words)}</g></svg>'
+    )
 
 
 def inner_svg(text, index, palette=None):
@@ -21,10 +114,11 @@ def inner_svg(text, index, palette=None):
 
     raw_items = [ln.strip() for ln in text.splitlines() if ln.strip()]
     card_rows = None
-    if 2 <= len(raw_items) <= 5:
-        for size, cap in ((34, 24), (28, 30)):
+    paired = len(raw_items) > 1 and any(RESTRICTION.match(line) for line in raw_items[1:])
+    if not paired and 2 <= len(raw_items) <= 5:
+        for size in (66, 54, 44, 34, 28):
             lh = int(size * 1.48)
-            wrapped = [covers.semantic_wrap(item, cap) for item in raw_items]
+            wrapped = [covers.semantic_wrap(item, 872 / size, covers.cover_units) for item in raw_items]
             row_heights = [28 + len(lines) * lh for lines in wrapped]
             total_h = sum(row_heights) + 16 * (len(wrapped) - 1) + 40
             if 1308 - total_h >= 540:
@@ -50,20 +144,23 @@ def inner_svg(text, index, palette=None):
         text_box = f"66,{start_y},948,{max(line_height, cursor - start_y - 16)}"
         content_markup = "".join(nodes)
     else:
-        lines = covers.semantic_wrap(text, 23)
-        font_size = 40
-        if len(lines) > 8:
-            lines = covers.semantic_wrap(text, 32)
-            font_size = 29
-        if len(lines) > 16:
-            lines = covers.wrap(" ".join(text.split()), 32)
+        # Keep the qualifier in the same typographic block as its offer.
+        # Short captions remain legible when the full page is seen on a phone.
+        width = max((covers.cover_units(line) for line in raw_items), default=1)
+        display = max(60, min(84, int(928 / width)))
+        for font_size in (display, 48, 40, 29):
+            lines = covers.semantic_wrap(text, 928 / font_size, covers.cover_units)
+            if len(lines) * int(font_size * 1.55) <= 724:
+                break
+        else:
+            lines = covers.wrap(" ".join(text.split()), 32, covers.cover_units)
             if len(lines) > 16:
-                raise editing.EditError("封面文案超过图片容量，请调整封面文字并确认新版")
+                raise editing.EditError("内页文案超过图片容量，请精简后确认新版")
         line_height = int(font_size * 1.55)
         block_height = 60 + line_height * len(lines) if lines else 0
         photo_top = 66 if index % 2 == 0 else 66 + block_height
         photo_height = 1308 - block_height
-        text_y = (photo_top + photo_height + 58 if index % 2 == 0 else 110)
+        text_y = (photo_top + photo_height + 30 if index % 2 == 0 else 80) + font_size
         content_markup = "".join(
             f'<text x="76" y="{text_y + i * line_height}">{html.escape(line)}</text>'
             for i, line in enumerate(lines)
@@ -82,10 +179,11 @@ def inner_svg(text, index, palette=None):
 
 
 # A restriction may follow the price in its own sentence or on the next line.
-RESTRICTION = re.compile(r"^(?:[（(]|[但且仅限]|适用|不适用|不含|不叠加|不可|不支持|除外|有效|截至|截止|到期|"
+RESTRICTION = re.compile(rf"^(?:{claim_checks.EXCEPTION}|[（(]|[但且仅限]|适用|不适用|不含|不叠加|不可|不支持|除外|有效|截至|截止|到期|"
                          r"须|需凭|需满|限购|每人限|每单限|售完|数量有限|活动期间|(?:会员|新客|首单|到店|线下|线上)(?:专享|有效|限定)|"
                          r"(?:该|本次|此)(?:价格|活动|优惠))")
 OFFER = re.compile(r"[¥￥]|[0-9零一二三四五六七八九十]\s*(?:元|折|件|份|减)|售价|优惠|活动|购买|下单|试饮|开放")
+ACTION = re.compile(r"私信|预约|订位|预订|报名|下单|咨询|留言|到店购买|联系|扫码|问余位")
 
 
 def info_pages(data):
@@ -118,31 +216,47 @@ def info_pages(data):
         return blocks
 
     def fits(part):
-        return 0 < len(part) <= 1000 and len(covers.wrap(part, 32)) <= 16
+        return 0 < len(part) <= 1000 and len(covers.wrap(part, 32, covers.cover_units)) <= 16
 
     def different(part, picked):
         # A sentence already printed as part of another page is not a second point.
         return all(part not in old and old not in part for old in picked)
 
-    paragraphs = group(data.get("body", "").splitlines(), "\n")
-    picked = []
-    for part in paragraphs:
-        if fits(part) and different(part, picked):
-            picked.append(part)
-    if len(picked) >= 2:
+    def select(blocks):
+        picked = []
+        for part in blocks:
+            if fits(part) and different(part, picked):
+                picked.append(part)
+        if len(picked) > 2:
+            # A rhetorical opener already has the cover. Keep the answer and
+            # the complete offer, including adjacent conditions and booking.
+            headings = (data.get("title"), data.get("cover_text"), data.get("hook"))
+            first = picked[0]
+            if (first in headings or re.fullmatch(r"[^。！？!?\n]+[？?]", first)) and not OFFER.search(first):
+                picked.pop(0)
+            decisions = [i for i, p in enumerate(picked) if OFFER.search(p) or ACTION.search(p)]
+            if decisions and decisions[0] > 0:
+                start, end = decisions[0], decisions[-1] + 1
+                if start > 1 and re.search(r"周[一二三四五六日天]|门店|地址|地点|时间", picked[start - 1]):
+                    start -= 1
+                closing = "\n".join(picked[start:end])
+                if fits(closing):
+                    return [picked[0], closing]
         return picked[:2]
+
+    paragraphs = group(data.get("body", "").splitlines(), "\n")
+    picked = select(paragraphs)
+    if len(picked) == 2:
+        return picked
     # One-paragraph drafts are common. Only cut at sentence boundaries. Keep
     # adjoining qualifier sentences together, along with their punctuation.
     sentences = []
     for p in paragraphs:
         sentences.extend(group(re.split(r"(?<=[。！？!?])\s*|(?<=\.)\s+(?=[A-Z])", p), ""))
     if len(sentences) > len(paragraphs):
-        split = []
-        for part in sentences:
-            if fits(part) and different(part, split):
-                split.append(part)
-                if len(split) == 2:
-                    return split
+        split = select(sentences)
+        if len(split) == 2:
+            return split
         if not picked:
             picked = split
     layout = data.get("comment_layout") or {}
@@ -171,6 +285,20 @@ def layouts(data, pages, reference_colors=None, *, style="brand", crop="center")
     except ValueError as error:
         raise editing.EditError(str(error)) from error
     return [cover, inner_svg(pages[0], 0, palette), inner_svg(pages[1], 1, palette)]
+
+
+def cover_issues(c, project, ident, brief):
+    """Check all copy actually printed on an independent cover, as a single page."""
+    parts = [brief["brand"], brief["title"], brief["subtitle"]]
+    if brief["style"] == "method":
+        parts.extend(brief["points"])
+    text = "\n".join(part for part in parts if part)
+    assets = draft_sources.for_creation(c, ident, project)
+    quality = content_quality.assess({"body": text}, assets, "xhs", gaps=[])
+    warnings = list(quality["blockers"])
+    warnings.extend(f"封面 · 「{check['value']}」{check['reason']}"
+                    for check in quality["claim_checks"] if check["status"] != "matched" and not check.get("blocking"))
+    return warnings
 
 
 def claim_issues(c, project, ident, texts, data, roles=pack_library.ROLES):
@@ -234,6 +362,7 @@ def manifest(c, project, ident, revision, photo, expected):
     if expected:
         if expected != state:
             raise editing.EditError("稿件、照片或封面样式已变更，请重新预览", 409)
+        editing.ensure_publishable(c, ident, project)
         texts = [data.get("cover_text") or data["title"], *paragraphs]
         issues = claim_issues(c, project, ident, texts, data)
         if issues:

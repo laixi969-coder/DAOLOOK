@@ -10,7 +10,7 @@ from .ranking import score
 from .skills import SKILL_NAMES
 from . import audit, secret_store, spending, resource_limits, workspace, access, intake, account_deletion, mfa
 from .config import load_env, database_path
-from . import workbench, experience, remakes, model_platforms, admin_overview, finance
+from . import workbench, experience, remakes, model_platforms, admin_overview, finance, pack_library
 from .defaults import ENDPOINTS, REMAKE_PRICES, REMAKE_ROUTES
 from .frontend import static_file
 from .http_security import BoundedHTTPServer, RateLimiter, StaticCache, Rejected, client_ip, validate_request
@@ -753,7 +753,9 @@ class Handler(BaseHTTPRequestHandler):
                     url=row[0] if row else ''
                 else:
                     row=c.execute('SELECT data FROM generated_images WHERE id=? AND project_id=?',(ident,project_id)).fetchone()
-                    url=json.loads(row[0]).get('url','') if row else ''
+                    artwork=json.loads(row[0]) if row else {}
+                    pack_library.check_cover(c,project_id,artwork)
+                    url=artwork.get('url','')
             if not row:raise Error('图片不存在',404)
             match=re.fullmatch(r'data:image/(png|jpeg|webp|svg\+xml);base64,([A-Za-z0-9+/=]+)',url)
             if match:
@@ -1110,10 +1112,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/cover/plan":
                 with db() as c:
                     plan = covers.plan(output_data, draft_sources.for_creation(c, output["id"], project_id))
-                    plan["photos"] = [dict(row) for row in c.execute(
-                        "SELECT id,name FROM assets WHERE project_id=? AND kind='图片' ORDER BY created_at DESC,id DESC",
-                        (project_id,),
-                    )]
+                    plan["photos"], removed = pack_library.cover_choices(c, project_id)
                 available = {photo["id"] for photo in plan["photos"]}
                 plan["brief"]["asset_id"] = next(
                     (
@@ -1123,6 +1122,7 @@ class Handler(BaseHTTPRequestHandler):
                     ),
                     "",
                 )
+                plan["needs_photo_choice"] = bool(removed.intersection(output_data.get("image_asset_ids", [])))
                 return self.send(plan)
             brief = data.get("brief")
             if brief is None:
@@ -1133,9 +1133,19 @@ class Handler(BaseHTTPRequestHandler):
             with db() as c:
                 assets = c.execute("SELECT * FROM assets WHERE project_id=? AND id=? AND kind='图片'",
                                    (project_id, photo_id)).fetchall() if isinstance(photo_id, str) and photo_id else []
-            prepared = covers.prepare(output_data, brief, assets)
+                prepared = covers.prepare(output_data, brief, assets)
+                pack_library.check_cover(c, project_id, prepared)
+                if (not photo_id and output_data.get("image_asset_ids") and data.get("text_only") is not True
+                        and pack_library.cover_choices(c, project_id)[1].intersection(output_data["image_asset_ids"])):
+                    raise editing.EditError("原照片不可用于交付，请重新选择照片或选择不使用图片", 409)
+                warnings = publish_pack.cover_issues(c, project_id, output["id"], prepared["brief"])
+                if warnings and path == "/api/cover":
+                    raise editing.EditError(warnings[0], 409)
             preview = covers.render(prepared, final=path == "/api/cover")
             if path == "/api/cover/preview":
+                if warnings:
+                    preview["validation"]["ready"] = False
+                    preview["validation"]["warnings"] = warnings + preview["validation"]["warnings"]
                 return self.send(preview)
             return self.send(
                 {
@@ -1213,12 +1223,21 @@ class Handler(BaseHTTPRequestHandler):
                 {"task_ids": [jobs.submit(u["id"], project_id, "facts", {"asset_id": ident})]},
                 202,
             )
+        match = re.fullmatch(r"/api/creations/([a-f0-9]+)/apply-rewrite", path)
+        if match and method == "POST":
+            return self.send(jobs.apply_rewrite(u["id"], project_id, match.group(1),
+                                                data.get("task_id"), data.get("revision")))
         match = re.fullmatch(r"/api/creations/([a-f0-9]+)/rewrite", path)
         if match and method == "POST":
             ident = match.group(1)
             mode = data.get("mode") or "targeted"
             if mode not in ("targeted", "redteam"):
                 raise Error("不支持的重写模式")
+            field = data.get("field")
+            if "field" in data and (mode != "targeted" or not isinstance(field, str) or field not in adapters.REWRITE_LABELS):
+                raise Error("请选择一个支持定向重写的字段")
+            if type(data.get("preview", False)) is not bool:
+                raise Error("请确认是否先预览改动")
             instruction = data.get("instruction")
             if mode == "targeted":
                 if not isinstance(instruction, str) or not 2 <= len(instruction.strip()) <= 500:
@@ -1231,35 +1250,32 @@ class Handler(BaseHTTPRequestHandler):
             if type(data.get("revision")) is not int or data["revision"] < 0:
                 raise Error("缺少有效版本号，请重新打开稿件")
             with db() as c:
-                row = c.execute(
-                    "SELECT s.platform AS platform FROM creation_outputs o "
-                    "JOIN source_contents s ON s.id=o.source_id "
-                    "WHERE o.id=? AND o.project_id=? AND o.deleted_at IS NULL",
-                    (ident, project_id),
-                ).fetchone()
-                if not row:
-                    raise Error("稿件不存在", 404)
+                row = editing.creation(c, ident, project_id)
                 if row["platform"] not in ("xhs", "douyin"):
                     raise Error("定向重写目前支持小红书与抖音稿件")
-                if c.execute(
-                    "SELECT 1 FROM creation_tracking WHERE creation_id=? AND status='published'",
-                    (ident,),
-                ).fetchone() or c.execute(
-                    "SELECT 1 FROM creation_results WHERE creation_id=?", (ident,)
-                ).fetchone():
+                if field in ("comments", "script") and not json.loads(row["data"]).get(
+                    "comment_layout" if field == "comments" else field
+                ):
+                    raise Error("当前稿件没有这个字段")
+                if production.locked(c, ident):
                     raise Error("已发布或已记录效果的稿件保留原文，请另行创作新稿", 409)
-                current = c.execute(
-                    "SELECT COALESCE(MAX(revision),0) FROM creation_revisions WHERE creation_id=?",
-                    (ident,),
-                ).fetchone()[0]
-                if current != data["revision"]:
+                if editing.revision(c, ident) != data["revision"]:
                     raise Error("稿件已在其他页面更新，请重新打开最新版本", 409)
+                digest = draft_sources.signature(c, ident, project_id, row["task_id"])
+                if data.get("source_digest", digest) != digest:
+                    raise Error("业务资料已变化，请重新核对后改写", 409)
             rewrite_payload = {
                 "creation_id": ident,
                 "revision": data["revision"],
                 "instruction": clean_instruction,
                 "platform": row["platform"],
             }
+            if data.get("preview") or "source_digest" in data:
+                rewrite_payload["source_digest"] = digest
+            if field:
+                rewrite_payload["field"] = field
+            if data.get("preview"):
+                rewrite_payload["preview"] = True
             if mode == "redteam":
                 rewrite_payload["mode"] = "redteam"
             return self.send(
@@ -1312,6 +1328,12 @@ class Handler(BaseHTTPRequestHandler):
                         c.execute(
                             "UPDATE creation_outputs SET deleted_at=? WHERE id=?",
                             (now(), ident),
+                        )
+                        c.execute(
+                            "UPDATE tasks SET result=json_remove(result,'$.preview','$.redteam_review') "
+                            "WHERE project_id=? AND kind='rewrite' AND state='SUCCEEDED' "
+                            "AND json_extract(payload,'$.creation_id')=? AND json_type(result,'$.preview') IS NOT NULL",
+                            (project_id, ident),
                         )
                     elif kind == "assets":
                         asset = dict(c.execute('SELECT * FROM assets WHERE id=?', (ident,)).fetchone())
@@ -1404,32 +1426,56 @@ class Handler(BaseHTTPRequestHandler):
                                 "WHERE o.id=? AND o.project_id=? AND o.deleted_at IS NULL", (ident, project_id)).fetchone()
                 if not row:
                     raise Error("稿件不存在", 404)
-                if 'expected_updated_at' in data and data['expected_updated_at'] != row['updated_at']:
+                previous = json.loads(row['data'] or '{}')
+                if not production.has_results(previous):
+                    previous = {}
+                if 'expected_updated_at' in data and data['expected_updated_at'] != (row['updated_at'] if previous else None):
                     raise Error("效果记录已更新，请重新打开后填写", 409)
                 if 'expected_published_at' in data and data['expected_published_at'] != row['published_at']:
                     raise Error("发布时间已变化，请重新打开后填写", 409)
                 stamp = now()
-                previous = json.loads(row['data'] or '{}')
                 if row['status']=='published':
+                    production.publication_time(row['published_at'])
                     result_imports.validate_spend(row['traffic_type'], results)
-                if 'note' not in data['results'] and data.get('window','lifetime') != 'lifetime':
-                    results['note'] = previous.get('note','')
-                results = production.merge_result(previous, results, data.get('window','lifetime'),
-                                                  row['published_at'] if row['status']=='published' else None, stamp)
-                c.execute("INSERT OR REPLACE INTO creation_results VALUES (?,?,?,?)", (ident, project_id, dumps(results), stamp))
-                pack_studio.feedback(c,project_id,ident)
-                resource_limits.check_storage(c,u["id"])
-            return self.send({"ok": True})
+                merged = production.merge_result(previous, results, data.get('window','lifetime'),
+                                                 row['published_at'] if row['status']=='published' else None, stamp)
+                clear_note = data.get('clear_note') is True and not results['note'] and bool(previous.get('note'))
+                if clear_note:
+                    merged['note'] = ''
+                saved = (clear_note or production.has_results(results)) and merged != previous
+                if saved:
+                    if production.has_results(merged):
+                        c.execute("INSERT OR REPLACE INTO creation_results VALUES (?,?,?,?)", (ident, project_id, dumps(merged), stamp))
+                        pack_studio.feedback(c,project_id,ident)
+                    else:
+                        c.execute("DELETE FROM creation_results WHERE creation_id=?", (ident,))
+                    resource_limits.check_storage(c,u["id"])
+            return self.send({"ok": True, "saved": saved})
+        exports = re.fullmatch(r"/api/tracking/([a-f0-9]+)/exports", path)
+        if exports and method == "GET":
+            with db() as c:
+                c.execute("BEGIN")
+                if 'version' in q:
+                    content = pack_studio.export_thumbnail(c, project_id, exports[1], q['version'][0], q.get('role',['cover'])[0])
+                else:
+                    content = pack_studio.exported_packs(c, project_id, exports[1])
+            if 'version' in q:
+                return self.send(content.encode(), content_type='image/svg+xml',
+                                 headers={'Content-Security-Policy':"default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"})
+            return self.send(content)
         match = re.fullmatch(r"/api/tracking/([a-f0-9]+)", path)
         if match and method == "POST":
             ident = match.group(1)
             with db() as c:
                 c.execute("BEGIN IMMEDIATE")
-                if not c.execute(
-                    "SELECT 1 FROM creation_outputs WHERE id=? AND project_id=? AND deleted_at IS NULL",
-                    (ident, project_id),
-                ).fetchone():
-                    raise Error("稿件不存在", 404)
+                draft = editing.creation(c, ident, project_id)
+                revision = editing.revision(c, ident)
+                if 'expected_revision' in data or ('expected_tracking' in data and data.get('status') == 'published'):
+                    if type(data.get('expected_revision')) is not int or data['expected_revision'] != revision:
+                        raise Error("稿件版本已变化，请重新核对发布稿", 409)
+                if 'expected_source_digest' in data and data['expected_source_digest'] != draft_sources.signature(
+                        c, ident, project_id, draft['task_id']):
+                    raise Error("稿件依据已变化，请重新核对发布稿", 409)
                 row = c.execute(
                     "SELECT * FROM creation_tracking WHERE creation_id=?", (ident,)
                 ).fetchone()
@@ -1450,15 +1496,19 @@ class Handler(BaseHTTPRequestHandler):
                         cur["checklist"] = {}
                     elif not cur["published_at"]:
                         cur["published_at"] = now()
-                if "published_at" in data and cur["status"] == "published":
-                    value = str(data["published_at"] or "")
-                    try:
-                        import datetime as _dt
-
-                        _dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
-                    except ValueError:
-                        raise Error("发布时间格式不正确")
-                    cur["published_at"] = value
+                if cur["status"] == "published":
+                    cur["published_at"] = production.publication_time(data.get("published_at", cur["published_at"]))
+                prior_pack = row['pack_version'] if row and row['published_revision'] == revision else 'unknown'
+                pack_version = data.get('pack_version', prior_pack)
+                if pack_version != prior_pack:
+                    if cur["status"] != "published" or not isinstance(pack_version, str):
+                        raise Error("请核对实际发布的图组")
+                    if pack_version not in ('unknown', 'none'):
+                        for role in pack_studio.ROLES:
+                            pack_studio.export_thumbnail(c, project_id, ident, pack_version, role)
+                    if prior_pack != 'unknown' and c.execute(
+                            "SELECT 1 FROM pack_events WHERE creation_id=? AND kind='feedback'", (ident,)).fetchone():
+                        raise Error("已有反馈关联到原图组，不能将反馈转给其他图组", 409)
                 if "account_id" in data:
                     account = data["account_id"] or None
                     if account and not c.execute(
@@ -1471,7 +1521,7 @@ class Handler(BaseHTTPRequestHandler):
                 if "checklist" in data:
                     cur["checklist"] = production.clean_checklist(data["checklist"])
                 c.execute(
-                    "INSERT OR REPLACE INTO creation_tracking(creation_id,project_id,status,account_id,published_at,checklist,updated_at) VALUES (?,?,?,?,?,?,?)",
+                    "INSERT OR REPLACE INTO creation_tracking(creation_id,project_id,status,account_id,published_at,checklist,updated_at,published_revision,pack_version) VALUES (?,?,?,?,?,?,?,?,?)",
                     (
                         ident,
                         project_id,
@@ -1480,8 +1530,12 @@ class Handler(BaseHTTPRequestHandler):
                         cur["published_at"],
                         dumps(cur["checklist"]),
                         now(),
+                        revision if cur['status']=='published' else (row['published_revision'] if row else None),
+                        pack_version,
                     ),
                 )
+                if pack_version not in ('unknown','none'):
+                    pack_studio.feedback(c, project_id, ident)
                 row = c.execute(
                     "SELECT * FROM creation_tracking WHERE creation_id=?", (ident,)
                 ).fetchone()
@@ -1657,6 +1711,11 @@ class Handler(BaseHTTPRequestHandler):
                 (project,),
             ):
                 d = json.loads(r["data"])
+                confirmed = r["confirmed_at"]
+                if r["track_status"] != "published" and (confirmed or editing.checks_expired(d)):
+                    d = editing.with_current_facts(c, r["id"], project, d, r["platform"], editing.revision(c, r["id"]))
+                    if (d.get("quality") or {}).get("blockers"):
+                        confirmed = None
                 src = json.loads(r["source_data"] or "{}")
                 effect = json.loads(r["result_data"] or "{}")
                 windows = production.current_windows(effect, r["published_at"])
@@ -1709,7 +1768,7 @@ class Handler(BaseHTTPRequestHandler):
                         dumps(d["topic_plan"]) if d.get("topic_plan") else "",
                         dumps(d["topic_basis"].get("sources",[])) if d.get("topic_basis") else "",
                         dumps(d["topic_basis"].get("answer_sources",[])) if d.get("topic_basis") else "",
-                        r["confirmed_at"] if r["confirmed_at"] and r["source_digest"] == draft_sources.signature(c,r["id"],project,r["task_id"],source_versions) else "",
+                        confirmed if confirmed and r["source_digest"] == draft_sources.signature(c,r["id"],project,r["task_id"],source_versions) else "",
                         *(windows.get(period, {}).get(metric, "") for period in production.WINDOWS for metric in production.METRICS),
                         shoot.get("people",""), "、".join(shoot.get("locations",[])), "、".join(shoot.get("props",[])), shoot.get("simpler_take",""),
                         bm.get("claim",""), bm.get("visual_anchor",""), bm.get("shoot_mode","")]
@@ -1928,7 +1987,9 @@ class Handler(BaseHTTPRequestHandler):
                 tasks = [
                     dict(r)
                     for r in c.execute(
-                        "SELECT id,user_id,project_id,kind,state,result,error,cost,model,skill_version,created_at,updated_at FROM tasks ORDER BY created_at DESC,id DESC LIMIT 100"
+                        "SELECT id,user_id,project_id,kind,state,CASE WHEN kind='rewrite' AND json_valid(result) "
+                        "THEN json_remove(result,'$.preview','$.redteam_review') ELSE result END AS result,"
+                        "error,cost,model,skill_version,created_at,updated_at FROM tasks ORDER BY created_at DESC,id DESC LIMIT 100"
                     )
                 ]
                 skills = [

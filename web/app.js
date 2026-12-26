@@ -100,7 +100,7 @@ async function refresh() {
     S.inbox = S.reviewTarget = S.editSession = S.onePerson = null;
     S.feedbackAccount = ""; S.feedbackPeriod="7d";
     S.observation = {};
-    S.questionLibrary = S.questionEdit = S.resultsSession = null;
+    S.questionLibrary = S.questionEdit = S.resultsSession = S.publishSession = null;
     S.requirements = S.temporary = S.entryText = S.transcript = "";
     S.creationSource = null;
     S.focusCreation = null;
@@ -172,7 +172,7 @@ function pageContent() {
   const pending=S.boot.mode==='live' && (user.live_access===false || user.live_access===0);
   const notice=pending?`<div class="notice">${user.demo_account?'演示账号不能使用真实服务，请登录或注册已验证的邮箱账号。':`当前账号需验证邮箱或由管理员开通后使用真实服务。${button('验证邮箱 / 查看开通方式','account','secondary small')}`}</div>`:'';
   const content=notice+sectionNav()+pageBody();
-  return content + (!["draft","remakes","team"].includes(S.page) && S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">当前为已加载内容；筛选与统计基于已加载记录。</span></div>` : "");
+  return content + (!["draft","remakes","team"].includes(S.page) && S.workspace.pagination?.more ? `<div class="actions" style="margin-top:24px"><button class="btn secondary" data-action="load-workspace" ${S.loadingWorkspace?"disabled":""}>${S.loadingWorkspace?"正在读取…":"加载更早的内容与更多资料"}</button><span class="hint">筛选仅含已加载稿件，统计覆盖全项目。</span></div>` : "");
 }
 async function loadMoreWorkspace() {
   const key=workspaceKey(),cursor=S.workspace.pagination?.cursor,request=workspaceRequestSequence;
@@ -411,7 +411,16 @@ function detail() {
       "请返回发现灵感页面重新选择。",
       button("返回", "discover", "primary"),
     );
-  return `<button class="back" data-page="discover">${icon("back")}返回发现灵感</button>${heading(esc(s.data.title), "", button(s.saved ? "已保存参考" : "保存参考", "save-source", s.saved ? "secondary" : "primary", s.saved ? "check" : "plus", `data-id="${s.id}"`))}<div class="two-col"><section class="panel"><div class="detail-cover"><img src="${art(s)}" alt="参考主题插画"></div><div class="source-meta"><span>${esc(s.data.author || "未知作者")}</span><span>${fmt(s.data.likes)} 赞</span><span>${fmt(s.data.saves)} 收藏</span>${s.url && /^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">查看原文 ↗</a>` : ""}</div>${s.data.demo ? '<div class="notice">演示拆解：以下内容用于体验产品流程，不是真实平台抓取或模型分析。</div>' : ""}${s.data.transcript_source ? `<div class="hint">口播与字幕依据：${esc(s.data.transcript_source)}</div>` : s.data.transcript_note ? `<div class="notice">${esc(s.data.transcript_note)}；口播、镜头、节奏相关判断仅供参考。</div>` : ""}<h2>内容拆解</h2>${(s.analysis.sections || []).map((a, i) => `<div class="analysis-section"><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(a.name)}</h3><p>${esc(a.text)}</p></div></div>`).join("")}</section><section class="panel composer"><h2>${icon("spark")} 创作我的版本</h2>${s.url && !s.data.demo && (s.platform==="douyin" || s.data.media_url) ? button("用这条原片复刻视频","rm-reference","secondary small","video",`data-id="${s.id}"`) : ""}<form id="create-form">${goalPicker("create-goal", S.goal)}${feedbackAccountPicker("create",S.feedbackAccount,s.platform,S.goal)}<label class="field"><span>本次创作要求 <small style="display:inline;font-weight:400">可选</small></span><textarea id="requirements" rows="5" placeholder="比如：改成适合独立咖啡店的日常分享，语气轻松，面向刚接触手冲的年轻人…">${esc(S.requirements)}</textarea></label><div class="field"><span>选择项目资料 <small style="display:inline;font-weight:400">可选，不会自动使用</small></span>${S.workspace.assets.length ? S.workspace.assets.map((a) => `<label class="check-row"><input type="checkbox" name="asset" value="${esc(a.id)}" ${S.selectedAssets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("") : '<p class="muted">还没有长期资料，去「项目资料」添加品牌或产品信息。</p>'}</div><div class="inline-photo-upload"><label class="field"><span>上传产品图 / 个人 IP 形象图</span><input type="file" id="creation-photo-file" accept="image/png,image/jpeg,image/webp" multiple></label>${infoTip("图片上传说明", "每张最多 2 MB，一次最多 6 张。上传后保存到当前项目并自动勾选；封面默认带入一张，可重新选择。") }</div><label class="field"><span>本次临时资料 <small style="display:inline;font-weight:400">可选</small></span><textarea id="temporary" rows="3" placeholder="补充本次需要的真实信息，不会自动存入项目">${esc(S.temporary)}</textarea></label><label class="text-btn" style="cursor:pointer">${icon("plus")}上传文本资料<input type="file" id="temporary-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label>${questionIntake("create", S.observation)}<div class="hint">预计消耗 ${S.boot.rules.create} 积分，失败自动退还</div><button class="btn primary full" type="submit" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}生成 6 到 8 条我的版本 ${icon("arrow")}</button></form><div class="actions" style="margin-top:16px">${button(`查看已有稿件 (${S.workspace.creations.filter((c) => c.source_id === s.id).length})`, "source-creations", "secondary small", "edit")}</div></section></div>`;
+  const sections=s.analysis.sections || [];
+  const takeaway=sections.find(a=>/迁移|复用/.test(a.name)) || sections.find(a=>/爆点|开头/.test(a.name));
+  const toolbar=`<div class="wb-controls">
+    ${button("用这条参考创作","jump-create","primary small","arrow")}
+    ${button(s.saved ? "已保存参考" : "保存参考", "save-source", "secondary small", s.saved ? "check" : "plus", `data-id="${s.id}"`)}
+    </div>`;
+  return `<button class="back" data-page="discover">${icon("back")}返回发现灵感</button>
+    ${heading(esc(s.data.title),"",toolbar)}
+    <div class="two-col"><section class="panel"><div class="detail-cover"><img src="${art(s)}" alt="参考主题插画"></div><div class="source-meta"><span>${esc(s.data.author || "未知作者")}</span><span>${fmt(s.data.likes)} 赞</span><span>${fmt(s.data.saves)} 收藏</span>${s.url && /^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">查看原文 ↗</a>` : ""}</div>${s.data.demo ? '<div class="notice">演示拆解：以下内容用于体验产品流程，不是真实平台抓取或模型分析。</div>' : ""}${s.data.transcript_source ? `<div class="hint">口播与字幕依据：${esc(s.data.transcript_source)}</div>` : s.data.transcript_note ? `<div class="notice">${esc(s.data.transcript_note)}；口播、镜头、节奏相关判断仅供参考。</div>` : ""}${takeaway?`<section class="wb-takeaway"><h2>${esc(takeaway.name)}</h2><p>${esc(takeaway.text)}</p></section>`:""}
+    <details class="wb-breakdown"><summary>完整拆解 · ${sections.length} 项</summary>${sections.map((a, i) => `<div class="analysis-section"><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(a.name)}</h3><p>${esc(a.text)}</p></div></div>`).join("")}</details></section><section class="panel composer"><h2>${icon("spark")} 创作我的版本</h2>${s.url && !s.data.demo && (s.platform==="douyin" || s.data.media_url) ? button("用这条原片复刻视频","rm-reference","secondary small","video",`data-id="${s.id}"`) : ""}<form id="create-form">${goalPicker("create-goal", S.goal)}${feedbackAccountPicker("create",S.feedbackAccount,s.platform,S.goal)}<label class="field"><span>本次创作要求 <small style="display:inline;font-weight:400">可选</small></span><textarea id="requirements" rows="5" placeholder="比如：改成适合独立咖啡店的日常分享，语气轻松，面向刚接触手冲的年轻人…">${esc(S.requirements)}</textarea></label><div class="field"><span>选择项目资料 <small style="display:inline;font-weight:400">可选，不会自动使用</small></span>${S.workspace.assets.length ? S.workspace.assets.map((a) => `<label class="check-row"><input type="checkbox" name="asset" value="${esc(a.id)}" ${S.selectedAssets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("") : '<p class="muted">还没有长期资料，去「项目资料」添加品牌或产品信息。</p>'}</div><div class="inline-photo-upload"><label class="field"><span>上传产品图 / 个人 IP 形象图</span><input type="file" id="creation-photo-file" accept="image/png,image/jpeg,image/webp" multiple></label>${infoTip("图片上传说明", "每张最多 2 MB，一次最多 6 张。上传后保存到当前项目并自动勾选；封面默认带入一张，可重新选择。") }</div><label class="field"><span>本次临时资料 <small style="display:inline;font-weight:400">可选</small></span><textarea id="temporary" rows="3" placeholder="补充本次需要的真实信息，不会自动存入项目">${esc(S.temporary)}</textarea></label><label class="text-btn" style="cursor:pointer">${icon("plus")}上传文本资料<input type="file" id="temporary-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label>${questionIntake("create", S.observation)}<div class="hint">预计消耗 ${S.boot.rules.create} 积分，失败自动退还</div><button class="btn primary full" type="submit" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}生成 6 到 8 条我的版本 ${icon("arrow")}</button></form><div class="actions" style="margin-top:16px">${button(`查看已有稿件 (${S.workspace.creations.filter((c) => c.source_id === s.id).length})`, "source-creations", "secondary small", "edit")}</div></section></div>`;
 }
 function creations() {
   let items = S.workspace.creations.filter(
@@ -419,12 +428,7 @@ function creations() {
   );
   if (S.onlyFavorites) items = items.filter((c) => c.saved);
   const scoped = items;
-  if (S.stage && S.stage !== "all")
-    items = items.filter(
-      (c) =>
-        stageOf(c) === S.stage ||
-        (S.stage === "published" && stageOf(c) === "firsthour"),
-    );
+  if (S.stage && S.stage !== "all") items = items.filter(c=>inStage(c,S.stage));
   const overseasView = scoped.length > 0 && scoped.every(c => c.data.overseas);
   return (
     heading(
@@ -478,7 +482,7 @@ function redteamReviewBox(review, open = false) {
   const note = [review.edited_after ? "此后有新修改，仅供参考。" : "", review.note || ""].filter(Boolean).join(" ");
   return `<details class="transcript-box redteam-box"${open ? " open" : ""}><summary>红队爆款精修 · 2.0 终稿${review.demo ? " · 演示" : ""}</summary><div class="redteam-scores">${pills}</div>${issues}${review.summary ? `<p>${esc(review.summary)}</p>` : ""}${note ? `<p class="hint">${esc(note)}</p>` : ""}</details>`;
 }
-function draftCard(c, reasons = null, alternative = false) {
+function draftCard(c, reasons = null, alternative = false, feature = "") {
   const d = c.data;
   if (d.overseas) return overseasCard(c);
   const source =
@@ -492,11 +496,11 @@ function draftCard(c, reasons = null, alternative = false) {
   const bm = d.brand_memory && typeof d.brand_memory === "object" ? d.brand_memory : null;
   const supplementary = `<div class="draft-output-grid">${textBlock("岗位与切角", [d.direction, d.angle, d.role].filter(Boolean).join(" · ") || d.concept)}${textBlock("首图 / 封面文案", d.cover_text)}${bm ? textBlock("品牌主张", bm.claim) + textBlock("共用识别画面", bm.visual_anchor) + textBlock("拍摄方式", bm.shoot_mode) + textBlock("品牌依据缺口", bm.gap) : ""}${lineList("画面描述", d.storyboard)}${textBlock("脚本", d.script || d.hook)}${textBlock("中文翻译", d.translation_zh)}${lineList("标题备选", d.titles)}</div>${d.quality?.hints?.length ? `<details class="methodology-hints"><summary>方法论自检 · ${d.quality.hints.length} 条建议</summary><ul>${d.quality.hints.map(h => `<li>${esc(h)}</li>`).join("")}</ul></details>` : ""}${redteamReviewBox(d.redteam_review, false)}`;
   const issues = d.quality?.issues || [];
-  const check = issues.length ? `<details class="transcript-box"><summary>发布前需核对 · ${issues.length} 项</summary><ul>${issues.map(s => `<li>${esc(s)}</li>`).join("")}</ul>${button("补充资料重新创作","improve-draft","secondary small","edit",`data-id="${c.id}"`)}</details>` : "";
+  const check = issues.length && !c.ready_at ? `<details class="transcript-box"><summary>发布前需核对 · ${issues.length} 项</summary><ul>${issues.map(s => `<li>${esc(s)}</li>`).join("")}</ul>${button("补充资料重新创作","improve-draft","secondary small","edit",`data-id="${c.id}"`)}</details>` : "";
   const materials = lineList("配图建议", d.image_suggestions) + lineList("拍摄清单", d.shooting_list) + commentLayout(d.comment_layout);
   const role = reasons ? `<span class="direction-badge">${c.ready_at ? "已确认可发布" : "优先核对"}</span> ${infoTip("推荐依据", reasons.join("。"))}` : alternative ? '<span class="direction-badge">备选稿</span>' : "";
   const pack = source?.platform === "xhs" ? button(c.ready_at ? "图文发布包" : "查看缺图",c.ready_at ? "publish-pack" : "pack-check","secondary small","download",`data-id="${c.id}" data-revision="${c.revision || 0}"`) : "";
-  return `<article class="draft ${reasons ? "draft-featured" : ""}"><div class="draft-top"><span>${platformLabel(source?.platform)}${d.demo?" · 演示":""}</span><span>${date(c.created_at)}</span></div>${role}<h3>${esc(d.title)}</h3><section class="draft-output-section"><h4>正文与话题</h4><div class="draft-body">${esc(d.body)}</div>${d.tags?.length ? `<div class="tags">${d.tags.map(t => "#" + esc(t)).join(" ")}</div>` : ""}</section>${check}<details class="transcript-box"><summary>创意、脚本与备选标题</summary>${supplementary}${topicBasis(d)}</details>${materials ? `<details class="transcript-box"><summary>拍摄与运营资料</summary>${materials}</details>` : ""}${images.map(coverCard).join("")}<details class="transcript-box"><summary>发布与反馈${c.tracking?.status === "published" ? " · 已发布" : ""}</summary>${pipeline(c,source)}${resultSummary(c)}</details><div class="actions">${S.page==="draft"?"":button("编辑内容","edit-draft","secondary small","edit",`data-id="${c.id}"`)+button("查看本批","focus-draft","secondary small","",`data-id="${c.id}"`)}${button(issues.length && !c.ready_at ? "复制待核对稿" : "复制内容","copy","secondary small","copy",`data-id="${c.id}"`)}${button(c.saved?"已收藏":"收藏","save-creation","secondary small",c.saved?"check":"star",`data-id="${c.id}"`)}${button("封面","cover","secondary small","image",`data-id="${c.id}"`)}${pack}${button("删除","delete-creation","secondary small","trash",`data-id="${c.id}"`)}</div></article>`;
+  return `<article class="draft ${reasons ? "draft-featured" : ""}">${feature || `<div class="draft-top"><span>${platformLabel(source?.platform)}${d.demo?" · 演示":""}</span><span>${date(c.created_at)}</span></div>${role}<h3>${esc(d.title)}</h3>`}<section class="draft-output-section"><h4>正文与话题</h4><div class="draft-body">${esc(d.body)}</div>${d.tags?.length ? `<div class="tags">${d.tags.map(t => "#" + esc(t)).join(" ")}</div>` : ""}</section>${check}<details class="transcript-box"><summary>创意、脚本与备选标题</summary>${supplementary}${topicBasis(d)}</details>${materials ? `<details class="transcript-box"><summary>拍摄与运营资料</summary>${materials}</details>` : ""}${images.map(coverCard).join("")}<details class="transcript-box"><summary>发布与反馈${c.tracking?.status === "published" ? " · 已发布" : ""}</summary>${pipeline(c,source)}${resultSummary(c)}</details><div class="actions">${S.page==="draft"?"":button("编辑内容","edit-draft","secondary small","edit",`data-id="${c.id}"`)+button("查看本批","focus-draft","secondary small","",`data-id="${c.id}"`)}${button(issues.length && !c.ready_at ? "复制待核对稿" : "复制内容","copy","secondary small","copy",`data-id="${c.id}"`)}${button(c.saved?"已收藏":"收藏","save-creation","secondary small",c.saved?"check":"star",`data-id="${c.id}"`)}${button("封面","cover","secondary small","image",`data-id="${c.id}"`)}${pack}${button("删除","delete-creation","secondary small","trash",`data-id="${c.id}"`)}</div></article>`;
 }
 const DIRECTION_TONE = { 测评: "trust", 建立信任: "trust", 钓鱼帖: "hook", 截流: "hook" };
 function commentLines(layout) {
@@ -594,7 +598,9 @@ function editorValues() {
 }
 function editorFactChecks(quality) {
   const checks = quality?.claim_checks || [];
-  if (!checks.length) return "";
+  const warnings=(quality?.blockers || []).filter(text=>!checks.some(x=>x.reason && (x.reason===text || x.sentence && text===`「${x.sentence}」${x.reason}`)))
+    .map(text=>`<p class="wb-alert">${esc(text)}</p>`).join("");
+  if (!checks.length) return warnings;
   const pending = checks.filter(check => check.status === "review");
   const matched = checks.filter(check => check.status === "matched");
   const list = items => `<ul>${items.map(check => {
@@ -602,12 +608,15 @@ function editorFactChecks(quality) {
     const name = source?.asset_id === "temporary" ? "临时资料" : S.workspace.assets.find(asset => asset.id === source?.asset_id)?.name || "所选资料";
     const quote = source?.quote ? `<div><strong>${esc(name)}</strong> · ${esc(source.quote)}</div>` : "";
     const reason = check.reason ? `<div>${esc(check.reason)}</div>` : "";
-    const fix=canFix(check,S.editSession?.body) ? button("按原文改为 "+esc(check.suggestion),"fix-claim","secondary small","",`type="button" data-index="${checks.indexOf(check)}"`) : "";
-    return `<li><strong>${esc(check.sentence || check.value)}</strong>${reason}${quote}${fix}</li>`;
+    const session=S.editSession, attrs=`type="button" data-index="${checks.indexOf(check)}"`;
+    const fix=!session?.readonly && canFix(check,session?.body) ? button("按原文改为 "+esc(check.suggestion),"fix-claim","secondary small","",attrs) : "";
+    const jump=check.status==="review" && !session?.readonly && check.sentence && session?.body?.includes(check.sentence)
+      ? button("定位原句","locate-claim","text-btn","",attrs) : "";
+    return `<li class="${check.status==="review"?"wb-conflict":""}"><strong>${esc(check.sentence || check.value)}</strong>${reason}${quote}${fix}${jump}</li>`;
   }).join("")}</ul>`;
   const other = pending.length && matched.length ? `<details><summary>另有 ${matched.length} 项有出处</summary>${list(matched)}</details>` : "";
   const label = pending.length ? `${pending.length} 项待核对` : `${matched.length} 项有出处`;
-  return `<details id="editor-facts" class="transcript-box" ${pending.length ? "open" : ""}><summary>事实核对 · ${label}</summary>${list(pending.length ? pending : matched)}${other}<small>仅核对识别出的表述。场地、时间和适用条件仍需人工确认。</small></details>`;
+  return warnings+`<details id="editor-facts" class="transcript-box" ${pending.length ? "open" : ""}><summary>事实核对 · ${label}</summary>${list(pending.length ? pending : matched)}${other}<small>仅核对识别出的表述。场地、时间和适用条件仍需人工确认。</small></details>`;
 }
 function editorPreview(values, imageURL = "") {
   return `<div class="post-preview">${imageURL ? `<img src="${esc(safeImage(imageURL))}" alt="已保存封面，文字修改后请核对图片">` : `<div class="preview-placeholder">${icon("image")}<span>正文准备好后，可用产品照片制作封面</span></div>`}<div class="post-preview-copy"><h3>${esc(values.title)}</h3><p>${esc(values.body)}</p><div class="tags">${(values.tags || []).map(t => "#" + esc(t)).join(" ")}</div></div></div>`;
@@ -626,7 +635,80 @@ function updateEditorPreview() {
   $("#editor-save-status").textContent = session.readonly ? "已发布或已记录效果，原文只读" : session.dirty ? (saved ? "修改暂存在当前标签页，保存后同步到项目" : "浏览器无法暂存，请及时保存修改") : "当前显示已保存内容";
   $$("[data-action=restore-draft]").forEach(el => { el.disabled = session.readonly || session.dirty; });
 }
-async function openDraftEditor(id) {
+const rewriteLabels = {title:"标题",body:"正文",cover_text:"封面文字",hook:"开头",cta:"行动引导",tags:"话题",
+  comment_layout:"评论",storyboard:"分镜",shooting_list:"拍摄清单",image_suggestions:"配图建议",script:"口播",titles:"备选标题"};
+function rewritePanel(d) {
+  const scope=Object.entries(rewriteLabels)
+    .filter(([k])=>["title","body","cover_text","cta","tags"].includes(k) || (Array.isArray(d[k]) ? d[k].length : d[k]))
+    .map(([k,name])=>`<option value="${k==="comment_layout"?"comments":k}">只改${name}</option>`).join("");
+  const cost=S.boot.rules.rewrite ?? 3;
+  return `<details class="editor-rewrite"><summary>重写与审稿 · ${cost} 积分/次</summary>
+    <label class="field"><span>修改范围</span><select id="rewrite-field"><option value="">按指令判断</option>${scope}</select></label>
+    <label class="field"><span>修改要求</span><textarea id="rewrite-instruction" rows="2" maxlength="500" placeholder="例如，先回答顾客最犹豫的那件事"></textarea></label>
+    <div class="actions">${button(`预览重写 · ${cost} 积分`,"rewrite-draft","primary small","edit",'type="button"')}
+    ${button("整篇审稿并精修","redteam-draft","secondary small","spark",'type="button"')}
+    ${infoTip("重写计费","生成预览时扣分。对照改动后自行决定是否应用，应用不重复扣分。整篇精修会同时调整多个部分。")}</div>
+    <p role="status" id="rewrite-status"></p></details>`;
+}
+function showRewritePreview(task,c) {
+  const result=JSON.parse(task.result);
+  const changed=result.preview;
+  if (!changed || c.revision!==result.revision || c.tracking?.status==="published" || c.results?.recorded_at) {
+    toast("稿件已更新或已归档，请查看当前版本");
+    return;
+  }
+  function renderValue(value) {
+    if (Array.isArray(value)) return value.map(renderValue).join("\n");
+    if (value && typeof value==="object") return Object.values(value).map(renderValue).filter(Boolean).join("\n");
+    return String(value??"");
+  }
+  const diffs=Object.entries(changed).map(([field,after])=>{
+    if (field==="redteam_review") return redteamReviewBox(after,true);
+    const before=c.data[field];
+    return `<section class="wb-diff"><h3>${esc(rewriteLabels[field]||field)}</h3><div>
+      <div><b>当前稿</b><p>${esc(renderValue(before)||"未填写")}</p></div>
+      <div><b>建议稿</b><p>${esc(renderValue(after)||"清空")}</p></div></div></section>`;
+  }).join("");
+  const attrs=`data-id="${c.id}" data-task="${task.id}" data-revision="${c.revision}"`;
+  modal("对照修改 · 版本 "+c.revision,`${diffs}${redteamReviewBox(result.redteam_review,true)}
+    <div class="wb-diff-bar">${button("应用为新版本","apply-rewrite","primary","check",attrs)}
+    ${button("保留原稿","edit-draft","secondary","",attrs)}</div>`,true);
+  $(".dialog").classList.add("wb-diff-dialog");
+}
+async function requestRewrite(redteam) {
+  const session=S.editSession;
+  if (!session || session.readonly || session.rewriting || session.saving) return;
+  if (session.dirty) return toast("请先保存当前修改");
+  const instruction=($("#rewrite-instruction")?.value||"").trim();
+  const field=$("#rewrite-field")?.value || "";
+  if (redteam && field) return toast("已限定修改范围，请使用预览重写");
+  if (!redteam && instruction.length<2 || instruction.length>500) return toast("请用 2 到 500 字写清修改要求");
+  const key=workspaceKey(), status=$("#rewrite-status");
+  session.rewriting=true;
+  const buttons=$$(".editor-rewrite button");
+  buttons.forEach(b=>b.disabled=true);
+  if (status) status.textContent="正在生成预览，可从任务记录找回…";
+  try {
+    const payload={revision:session.revision, instruction, preview:true};
+    if (session.sourceDigest) payload.source_digest=session.sourceDigest;
+    if (redteam) payload.mode="redteam";
+    else if (field) payload.field=field;
+    const r=await post(`/api/creations/${session.id}/rewrite`,body(payload));
+    if (workspaceKey()!==key) return;
+    await poll(r.task_ids,async ([task])=>{
+      if (workspaceKey()!==key) return;
+      if (session!==S.editSession || session.dirty || session.saving) return toast("改稿预览已就绪，可在任务记录查看");
+      const c=await ensureCreationContext(session.id,false,true);
+      if (c && session===S.editSession && !session.dirty && !session.saving) showRewritePreview(task,c);
+    },true);
+  } finally {
+    session.rewriting=false;
+    if (status) status.textContent="";
+    buttons.forEach(b=>b.disabled=false);
+  }
+}
+
+async function openDraftEditor(id,showChecks=false) {
   const contextKey=workspaceKey(),request=workspaceRequestSequence;
   const c = await ensureCreationContext(id,true,true);
   if(contextKey!==workspaceKey() || request!==workspaceRequestSequence)return;
@@ -641,12 +723,19 @@ async function openDraftEditor(id) {
   const comments = values.comments;
   const source = [...(S.workspace.sources || []), ...(S.workspace.briefs || [])].find(s => s.id === c.source_id);
   const rewritable = !readonly && source && ["xhs", "douyin"].includes(source.platform);
-  modal("编辑与发布准备", `${local ? `<div class="notice">已找回本标签页未保存的修改。${local.revision !== (c.revision || 0) ? "服务器已有更新；请先复制备份，再打开最新稿。" : ""}</div>` : ""}${readonly ? '<div class="notice">已发布或已记录效果的稿件保留原文，可复制与查看历史。</div>' : ""}<div class="draft-editor-layout"><form id="draft-editor"><div id="editor-feedback"></div><fieldset ${readonly ? "disabled" : ""}>${input("title", "标题", 0, 300)}${input("body", "正文", 12, 30000)}<div id="editor-checks" aria-live="polite">${editorFactChecks(c.data.quality)}</div>${redteamReviewBox(c.data.redteam_review, true)}<label class="field"><span>话题（用空格分隔）</span><input id="edit-tags" data-edit-field="tags" maxlength="1220" value="${esc((values.tags || []).join(" "))}"></label><details class="editor-extra"><summary>更多编辑选项</summary>${input("cover_text", "封面文字", 2, 300)}${input("hook", "开头 / 口播钩子", 3, 2000)}${input("cta", "正文中的下一步行动", 2, 2000)}${comments ? Object.entries({atmosphere:"互动提问",knowledge:"补充说明",pinned:"置顶评论"}).map(([k,label])=>`<label class="field"><span>${label}</span><textarea id="edit-comment-${k}" data-edit-field="comment-${k}" rows="3" maxlength="4000">${esc(comments[k])}</textarea></label>`).join("") : ""}<label class="field"><span>本次手动编辑用时（分钟，可选）</span><input id="edit-minutes" type="number" min="0" max="1440" step="any"></label></details></fieldset>${rewritable ? `<details class="editor-rewrite"><summary>重写与审稿 · ${S.boot.rules.rewrite ?? 3} 积分/次</summary><label class="field"><span>修改指令或精修侧重</span><textarea id="rewrite-instruction" rows="2" maxlength="500" placeholder="按指令重写必填；红队爆款精修可留空，或写如：开头更锋利、强化对比场景"></textarea></label><div class="actions">${button("审稿并精修", "redteam-draft", "primary small", "spark")}${button("按指令重写", "rewrite-draft", "secondary small", "edit")}${infoTip("红队爆款精修说明", "按五维 10 分制审稿，任意项低于 8 分整段推翻重构为 2.0 终稿并列出改掉的致命问题。消耗与单条重写相同积分，不引入资料之外的新事实，可随时恢复旧版。")}</div></details>` : ""}<p class="hint" id="editor-save-status" aria-live="polite"></p><div class="editor-actions">${!readonly ? '<button class="btn primary" type="submit">保存修改</button>' : ""}<button class="btn secondary" type="button" data-action="copy-editor">复制当前正文</button><button class="text-btn" type="button" data-action="download-editor">下载正文 TXT</button></div><button class="text-btn editor-reload" type="button" data-action="latest-draft" ${local ? "" : "hidden"}>放弃本地修改，打开最新稿</button></form><aside class="draft-preview"><div class="preview-label"><span>正文预览</span><small id="editor-length"></small></div><div id="draft-live-preview"></div><p class="hint">预览用于检查内容与阅读顺序，实际排版以发布平台为准。${image ? "已保存封面不会随改稿自动更新。" : ""}</p>${image ? coverCard(image) : button("制作封面", "editor-cover", "secondary small", "image")}<details class="editor-history"><summary>已保存的历史版本</summary><p class="hint">恢复会新增一个版本。请先保存当前修改。</p><div id="editor-history-list">正在读取…</div></details></aside></div>`, true);
+  modal("编辑与发布准备", `${local ? `<div class="notice">已找回本标签页未保存的修改。${local.revision !== (c.revision || 0) ? "服务器已有更新；请先复制备份，再打开最新稿。" : ""}</div>` : ""}${readonly ? '<div class="notice">已发布或已记录效果的稿件保留原文，可复制与查看历史。</div>' : ""}<div class="draft-editor-layout"><form id="draft-editor"><div id="editor-feedback"></div><fieldset ${readonly ? "disabled" : ""}>${input("title", "标题", 0, 300)}${input("body", "正文", 12, 30000)}<div id="editor-checks" aria-live="polite">${editorFactChecks(c.data.quality)}</div>${redteamReviewBox(c.data.redteam_review, true)}<label class="field"><span>话题（用空格分隔）</span><input id="edit-tags" data-edit-field="tags" maxlength="1220" value="${esc((values.tags || []).join(" "))}"></label><details class="editor-extra"><summary>更多编辑选项</summary>${input("cover_text", "封面文字", 2, 300)}${input("hook", "开头 / 口播钩子", 3, 2000)}${input("cta", "正文中的下一步行动", 2, 2000)}${comments ? Object.entries({atmosphere:"互动提问",knowledge:"补充说明",pinned:"置顶评论"}).map(([k,label])=>`<label class="field"><span>${label}</span><textarea id="edit-comment-${k}" data-edit-field="comment-${k}" rows="3" maxlength="4000">${esc(comments[k])}</textarea></label>`).join("") : ""}<label class="field"><span>本次手动编辑用时（分钟，可选）</span><input id="edit-minutes" type="number" min="0" max="1440" step="any"></label></details></fieldset>${rewritable ? rewritePanel(c.data) : ""}<p class="hint" id="editor-save-status" aria-live="polite"></p><div class="editor-actions">${!readonly ? '<button class="btn primary" type="submit">保存修改</button>' : ""}<button class="btn secondary" type="button" data-action="copy-editor">复制当前正文</button><button class="text-btn" type="button" data-action="download-editor">下载正文 TXT</button></div><button class="text-btn editor-reload" type="button" data-action="latest-draft" ${local ? "" : "hidden"}>放弃本地修改，打开最新稿</button></form><aside class="draft-preview"><div class="preview-label"><span>正文预览</span><small id="editor-length"></small></div><div id="draft-live-preview"></div><p class="hint">预览用于检查内容与阅读顺序，实际排版以发布平台为准。${image ? "已保存封面不会随改稿自动更新。" : ""}</p>${image ? coverCard(image) : button("制作封面", "editor-cover", "secondary small", "image")}<details class="editor-history"><summary>已保存的历史版本</summary><p class="hint">恢复会新增一个版本。请先保存当前修改。</p><div id="editor-history-list">正在读取…</div></details></aside></div>`, true);
   $(".dialog").classList.add("draft-editor-dialog");
   rememberWork(id);
   const session = {id, key, domestic:!c.data.overseas, quality:c.data.quality, project: S.project, storageKey, revision: local?.revision ?? c.revision ?? 0, readonly, imageURL: image?.data.url || "", savedFeedback: "", baseline: CreationTools.fingerprint(CreationTools.editable(c.data)), dirty: false};
+  session.sourceDigest=c.source_digest;
   S.editSession = session;
   updateEditorPreview();
+  if (showChecks) {
+    const box=$("#editor-checks");
+    box.tabIndex=-1;
+    box.focus();
+    box.scrollIntoView({block:"center"});
+  }
   try {
     const history = await api(`/api/creations/${id}/revisions?project_id=${session.project}`);
     if (S.editSession !== session || key !== workspaceKey()) return;
@@ -692,27 +781,38 @@ async function saveDraftEdit(restoreRevision) {
 
 function resultSummary(c) {
   const r = c.results || {};
-  const metrics = [["views", "浏览"], ["leads", "有效咨询"], ["orders", "订单"]];
-  return `<div class="result-summary"><span>${metrics.map(([key, label]) => `${label} ${r[key] ?? "—"}`).join(" · ")}${Object.keys(r.windows || {}).length ? ` · 已填 ${Object.keys(r.windows).map(k => RESULT_WINDOWS[k]).join("、")}` : ""}</span><button class="text-btn" data-action="record-results" data-id="${c.id}">记录效果</button></div>`;
+  const metrics = [["views", "浏览"], ["leads", "有效咨询"], ["orders", "订单"], ["spend", "花费 ¥"]];
+  const rows = Object.entries(RESULT_WINDOWS).map(([key, label]) => {
+    const snapshot = key==="lifetime" ? r : r.windows?.[key];
+    const measured = metrics.filter(([k])=>snapshot?.[k] != null).map(([k,name])=>name+" "+snapshot[k]);
+    return measured.length ? esc(label+" · "+measured.join(" · ")) : "";
+  }).filter(Boolean);
+  return `<div class="result-summary">${rows.length?`<span>${rows.join("<br>")}</span>`:""}<button class="text-btn" data-action="record-results" data-id="${esc(c.id)}">记录效果</button></div>`;
 }
 
 const TRAFFIC_LABELS = {unknown:"未区分流量", organic:"自然流量", paid:"含付费流量"};
 function feedbackAccountPicker(prefix, selected, platform, goal) {
   const items = accounts();
   if (!items.length) return "";
-  const period=({create:S.feedbackPeriod,original:S.original.feedback_window,overseas:S.overseasForm?.feedback_window})[prefix];
-  return `<div class="wb-feedback"><label class="field"><span>参考发布效果</span><select id="${prefix}-feedback-account"><option value="">不引用</option>${items.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select><small id="${prefix}-feedback-count">${feedbackCount(selected,platform,goal)}</small></label>
-    <label class="field"><span>观察期</span><select id="${prefix}-window" ${selected?"":"disabled"}>${["7d","24h","30d"].map(p=>`<option value="${p}" ${p===period?"selected":""}>发布后 ${RESULT_WINDOWS[p]}</option>`).join("")}</select></label></div>`;
+  const saved=({create:S.feedbackPeriod,original:S.original.feedback_window,overseas:S.overseasForm?.feedback_window})[prefix];
+  const period=Object.hasOwn(WINDOW_HOURS,saved)?saved:"7d";
+  if (!items.some(a=>a.id===selected)) selected="";
+  return `<div class="wb-feedback"><label class="field"><span>参考发布效果</span><select id="${prefix}-feedback-account"><option value="">不引用</option>${items.map(a => `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>观察期</span><select id="${prefix}-window" ${selected?"":"disabled"}>${["7d","24h","30d"].map(p=>`<option value="${p}" ${p===period?"selected":""}>发布后 ${RESULT_WINDOWS[p]}</option>`).join("")}</select></label>
+    <small id="${prefix}-feedback-count" aria-live="polite" style="grid-column:1/-1">${esc(feedbackCount(selected,platform,goal,period))}</small></div>`;
 }
-function feedbackCount(selected, platform, goal) {
+function feedbackCount(selected, platform, goal, period="7d") {
   if (!selected) return "";
-  const counts = {};
-  for (const g of S.workspace.feedback_accounts?.groups || []) {
-    if (g.account_id === selected && (g.platform === platform || (platform === "overseas" && ["tiktok","instagram","youtube"].includes(g.platform))) && g.goal === goal)
-      counts[g.traffic_type] = (counts[g.traffic_type] || 0) + g.posts;
-  }
-  const labels = Object.entries(counts).map(([traffic,n]) => `${TRAFFIC_LABELS[traffic]} ${n} 篇`);
-  return labels.length ? "各期合计 · " + labels.join("，")+"。同平台、目标、流量和观察期至少两篇才引用。" : "该账号暂无相同平台和目标的效果记录";
+  const group = S.workspace.feedback_accounts?.windows?.find(g=>
+    g.account_id===selected && g.platform===platform && g.goal===goal && g.period===period);
+  const metric = {reach:"浏览",leads:"有效咨询",sales:"订单"}[goal] || "目标指标";
+  const label = `${platformLabel(platform)} · ${RESULT_WINDOWS[period]} · ${metric}`;
+  if (!group) return `${label} · 暂无匹配记录，本次不引用`;
+  const used = group.groups.reduce((n,g)=>n+g.used,0);
+  const posts = group.groups.reduce((n,g)=>n+g.posts,0);
+  const entries = group.groups.map(g=>`${platform==="overseas" ? platformLabel(g.platform)+" " : ""}${TRAFFIC_LABELS[g.traffic_type]} ${g.used}/${g.posts} 篇${g.total==null?"":`，合计 ${g.total}`}`);
+  const reason = used===posts ? "同账号、平台和流量类型分组" : "每组至少 2 篇，共取近期最多 12 篇";
+  return `${label} · 可引用 ${used}/${posts} 篇（${entries.join(" / ")}）。${reason}，仅供观察。`;
 }
 function resultImportModal() {
   const items = accounts();
@@ -790,6 +890,18 @@ function stageOf(c) {
     return "firsthour";
   return "published";
 }
+function inStage(c, stage) {
+  if (stage==="all") return true;
+  if (stage==="pending-results") return c.tracking?.status==="published" && !hasGoalResult(c);
+  const actual = stageOf(c);
+  return actual===stage || (stage==="published" && actual==="firsthour");
+}
+function hasGoalResult(c) {
+  const metric = {reach:"views",leads:"leads",sales:"orders"}[c.data?.goal];
+  const keys = metric ? [metric] : ["views","leads","orders"];
+  const snapshots = [c.results, ...Object.values(c.results?.windows || {})];
+  return snapshots.some(row=>keys.some(k=>row?.[k]!=null));
+}
 function sameDay(value) {
   const d = new Date(value);
   const now = new Date();
@@ -812,7 +924,7 @@ function directionMix(items) {
       }, {});
   const lines = Object.entries(dirs).map(([platform, mix]) =>
     `<span>${esc(platformLabel(platform) + " " + Object.entries(mix).map(([d, n]) => `${d} ${n}`).join(" · "))}</span>`);
-  if (!lines.length) return { html: '<span class="hint">生成稿件后，这里按平台显示内容方向配比。</span>', warn: false };
+  if (!lines.length) return { html: "", warn: false };
   const warn = Object.values(dirs).some((mix) => {
     const counts = Object.values(mix);
     return counts.reduce((a, b) => a + b, 0) >= 6 && counts.length === 1;
@@ -831,13 +943,14 @@ function deliveryStats(d) {
   return `<div><p>正式稿发布率</p><strong>${rate}<small> · ${d.published} / ${d.formal} 篇</small></strong></div><div><div class="board-stat-label">首篇确认耗时中位数 ${infoTip("耗时口径","从提交生成到本批首次人工确认可发布。只统计有确认记录的正式批次。")}</div><strong>${duration}<small> · ${d.confirmed_batches} 批</small></strong></div>`;
 }
 function cohortOverview(c) {
-  if (!c) return "";
+  if (!c || (!c.batches && !c.unknown_batches && !c.seven_day_posts)) return "";
   const ratio = (hits, count) => count ? `${Math.round(100 * hits / count)}%（${hits}/${count}）` : "—（0/0）";
   const m = c.model;
   const usd = micro => micro == null ? "—" : "$" + (micro / 1000000).toFixed(4);
   const summary = [
+    ...(c.first_batches!=null?[["首批 7 天内发布率",ratio(c.first_published_in_week,c.first_batches)]]:[]),
     ["至少确认一篇的批次", ratio(c.confirmed_batches, c.batches)],
-    ["至少发布一篇的批次", ratio(c.published_batches, c.batches)],
+    [c.published_in_week==null?"至少发布一篇的批次":"7 天内至少发布一篇", ratio(c.published_in_week ?? c.published_batches, c.batches)],
     ["7 天目标指标回填率", ratio(c.seven_day_filled, c.seven_day_posts)],
   ];
   const usage = [
@@ -849,7 +962,7 @@ function cohortOverview(c) {
     ["每篇已确认稿的估算模型费", `${usd(m.per_confirmed_microusd)}（确认 ${c.confirmed_drafts} 篇）`],
   ];
   const cells = rows => rows.map(([label, value]) => `<div><p>${label}</p><strong>${esc(String(value))}</strong></div>`).join("");
-  return `<div class="section-head"><h3>满 7 天的正式批次</h3>${infoTip("统计口径","批次按提交时间计算，含失败或已删稿的批次。回填率按发布时间计算，只有对应目标的 7 天记录才计入。")}</div><div class="board-stats">${cells(summary)}</div><details><summary>改稿用时与模型费用</summary><div class="board-stats">${cells(usage)}</div>${infoTip("费用口径","生成、重试和定向改稿按原批次归属。费用按调用时配置的费率和返回用量估算；用量不全时单篇费用显示 —。用时为手动保存时选填。")}</details>${c.unknown_batches ? `<small>另有 ${c.unknown_batches} 个早期批次缺少运行模式记录。</small>` : ""}`;
+  return `<div class="section-head"><h3>满 7 天的正式批次</h3>${infoTip("统计口径","同一简报或参考只取首次正式提交，缺少来源编号的旧记录只计入全部批次。发布率看提交后 7 天，含失败或已删稿的批次。回填率按发布时间计算，只有对应目标的 7 天记录才计入。")}</div><div class="board-stats">${cells(summary)}</div><details><summary>改稿用时与模型费用</summary><div class="board-stats">${cells(usage)}</div>${infoTip("费用口径","生成、重试和定向改稿按原批次归属。费用按调用时配置的费率和返回用量估算；用量不全时单篇费用显示 —。用时为手动保存时选填。")}</details>${c.unknown_batches ? `<small>另有 ${c.unknown_batches} 个早期批次缺少运行模式记录。</small>` : ""}`;
 }
 function goalWindowTable(rows, byAccount = false) {
   if (!rows?.length) return "";
@@ -862,7 +975,7 @@ function goalWindowTable(rows, byAccount = false) {
 function productionBoard(items) {
   const stats = S.workspace?.stats || {};
   if (!items.length && !stats.cohort?.batches && !stats.cohort?.unknown_batches) return "";
-  const count = (st) => items.filter((c) => stageOf(c) === st).length;
+  const count = (st) => items.filter(c=>inStage(c, st)).length;
   const published = stats.published != null ? stats.published : items.length - count("draft");
   const real = items.filter(c => !c.data.demo && c.tracking?.status === "published");
   const loadedRecorded = real.filter((c) => ["views", "leads", "orders"].some((key) => c.results?.[key] != null));
@@ -879,16 +992,43 @@ function productionBoard(items) {
   const chips = [
     ["all", "全部", items.length],
     ["draft", "待发布", count("draft")],
-    ["published", "已发布", items.length - count("draft")],
+    ["published", "已发布", count("published")],
+    ["pending-results", "待回填", count("pending-results")],
     ["firsthour", "第一小时进行中", count("firsthour")],
   ];
   const stage = S.stage || "all";
-  return `<section class="panel board"><details class="board-overview" ${S.page==="effects"?"open":""}><summary>发布与效果 · 已发布 ${published} 条 · ${recorded} 条已记录效果</summary><div class="board-stats"><div><p>今日产出</p><strong>${today}<small> 篇 · 节奏参考 6–8 篇/天</small></strong></div><div><p>已发布内容</p><strong>${published}<small> / ${stats.total != null ? stats.total : items.length}</small></strong></div><div><p>浏览次数</p><strong>${total("views")}</strong></div><div><p>有效咨询</p><strong>${total("leads")}</strong></div><div><p>订单数</p><strong>${total("orders")}</strong></div>${deliveryStats(stats.delivery)}<div><p>方向配比${mix.warn ? " · 提醒：不要整批只做一种岗位" : ""}</p><div class="mix">${mix.html}</div></div></div>${cohortOverview(stats.cohort)}${goalWindowTable(stats.account_goal_windows || stats.goal_windows, Boolean(stats.account_goal_windows))}${infoTip("看板口径","全项目统计，不受列表分页影响。浏览、咨询和订单取已发布正式稿的手动累计值，未填写显示 —。")}${accs.length ? `<div class="board-accounts"><span>账号矩阵</span>${accs.map((a) => { const mine = items.filter((c) => c.tracking?.account_id === a.id); return `<span class="acc">${esc(a.name)}<small>已发 ${stats.account_published?.[a.id] ?? mine.filter(c => c.tracking.status === "published").length}</small></span>`; }).join("")}</div>` : ""}</details><div class="stage-chips">${chips.map(([id, label, n]) => `<button class="chip ${stage === id ? "active" : ""}" data-action="stage" data-stage="${id}">${label} ${n}</button>`).join("")}</div></section>`;
+  const summary = accs.length ? `<div class="board-accounts"><span>账号矩阵</span>${accs.map(a=>{
+    const count = stats.account_published?.[a.id] ?? items.filter(c=>c.tracking?.account_id===a.id && c.tracking.status==="published").length;
+    return `<span class="acc">${esc(a.name)}<small>已发 ${count}</small></span>`;
+  }).join("")}</div>` : "";
+  const overview = S.page==="effects" && (recorded || stats.cohort?.batches) && stage==="all";
+  return `<section class="panel board">
+    <details class="board-overview" ${overview?"open":""}>
+      <summary>全项目 · 已发布 ${published} 篇 · 已记录效果 ${recorded} 篇正式稿</summary>
+      ${cohortOverview(stats.cohort)}
+      ${goalWindowTable(stats.account_goal_windows || stats.goal_windows, Boolean(stats.account_goal_windows))}
+      <div class="section-head"><h3>发布概览</h3>${infoTip("看板口径","全项目统计，不受列表分页影响。浏览、咨询和订单取已发布正式稿的累计值，未填写显示 —。")}</div>
+      <div class="board-stats">
+        <div><p>今日产出</p><strong>${today}<small> 篇</small></strong></div>
+        <div><p>已发布内容</p><strong>${published}<small> / ${stats.total ?? items.length}</small></strong></div>
+        <div><p>浏览次数</p><strong>${total("views")}</strong></div>
+        <div><p>有效咨询</p><strong>${total("leads")}</strong></div>
+        <div><p>订单数</p><strong>${total("orders")}</strong></div>
+        ${deliveryStats(stats.delivery)}
+        ${mix.html?`<div><p>方向配比${mix.warn ? " · 提醒：不要整批只做一种岗位" : ""}</p><div class="mix">${mix.html}</div></div>`:""}
+      </div>${summary}
+    </details>
+    <div class="stage-chips">${S.workspace.pagination?.more?"<small>已加载</small>":""}
+      ${chips.filter(([id,,n])=>id!=="firsthour" || n || stage===id).map(([id, label, n]) =>
+        `<button class="chip ${stage === id ? "active" : ""}" aria-pressed="${stage===id}" data-action="stage" data-stage="${id}">${label} ${n}</button>`).join("")}
+    </div></section>`;
 }
 function pipeline(c, source) {
   const t = c.tracking || { status: "draft" };
   const acc = accounts().find((a) => a.id === t.account_id);
-  const confirm = button(c.readiness_stale ? "重新确认当前资料" : "确认可发布", "confirm-ready", "secondary small", "check", `data-id="${c.id}"`);
+  const confirm = c.data.quality?.blockers?.length
+    ? button("核对冲突","edit-draft","secondary small","edit",`data-id="${c.id}" data-checks="1"`)
+    : button(c.readiness_stale ? "重新确认当前资料" : "确认可发布", "confirm-ready", "secondary small", "check", `data-id="${c.id}"`);
   if (t.status !== "published")
     return `<div class="pipeline"><div class="pipeline-head"><span class="stage-pill">${c.ready_at ? "已确认可发布" : "待发布"}</span>${c.ready_at ? "" : confirm}<button class="text-btn" data-action="publish" data-id="${c.id}">${icon("check")} 已在平台发布</button></div></div>`;
   const left = firstHourLeft(t);
@@ -899,6 +1039,43 @@ function pipeline(c, source) {
     ["atmosphere", "互动提问已回复"],
   ];
   return `<div class="pipeline"><div class="pipeline-head"><span class="stage-pill live">已发布${acc ? " · " + esc(acc.name) : ""} · ${date(t.published_at)}</span><span class="pipeline-actions">${c.readiness_stale ? confirm : ""}<button type="button" class="text-btn" data-action="publish" data-id="${esc(c.id)}">发布信息</button><button class="text-btn muted-btn" data-action="unpublish" data-id="${c.id}">撤回</button></span></div>${c.data.comment_layout ? `<div class="first-hour"><p><strong>第一小时评论</strong> ${left > 0 ? `还剩 ${left} 分钟` : "已过第一小时"}${checklistDone(t) ? " · 已完成" : ""}</p>${items.map(([key, label]) => `<label class="check-row"><input type="checkbox" data-action="check-item" data-id="${c.id}" data-key="${key}" ${k[key] ? "checked" : ""}>${label}</label>`).join("")}</div>` : ""}</div>`;
+}
+function publicationDraft(c) {
+  return `<details class="publication-copy"><summary>版本 ${c.revision ?? 0} · ${esc(c.data.title)}</summary>
+    <p>${esc(c.data.body || "")}</p></details>`;
+}
+function publicationThumbnails(session) {
+  const version = $("#publish-pack-version")?.value;
+  const group = $("#publish-pack-preview");
+  if (!group) return;
+  group.replaceChildren();
+  if (!version || ["none","unknown"].includes(version)) return;
+  const url = "/api/tracking/"+session.draft.id+"/exports?project_id="+S.project+"&version="+encodeURIComponent(version);
+  for (const [role,name] of [["cover","封面"],["detail","内页一"],["scene","内页二"]]) {
+    const img = new Image();
+    img.alt = name;
+    img.onerror = () => { img.replaceWith(document.createTextNode(name+"暂不可预览")); };
+    img.src = url+"&role="+role;
+    group.append(img);
+  }
+}
+async function publicationPacks(session) {
+  const box = $("#publish-artwork"), draft = session.draft;
+  if (!box) return;
+  box.replaceChildren();
+  const current = () => session.key===workspaceKey() && S.publishSession===session && $("#publish-artwork")===box && session.draft===draft;
+  try {
+    const {revision,versions} = await api("/api/tracking/"+draft.id+"/exports?project_id="+S.project);
+    if (!current() || revision!==(draft.revision ?? 0) || !versions.length) return;
+    const saved = draft.tracking?.published_revision===revision ? draft.tracking.pack_version : "unknown";
+    const options = versions.map((v,i)=>`<option value="${esc(v.version)}" ${v.version===saved?"selected":""}>${date(v.created_at)} 导出 · 第 ${versions.length-i} 套</option>`);
+    box.innerHTML = `<label class="field"><span>实际发布的图组</span><select id="publish-pack-version">
+      <option value="unknown">不确定</option><option value="none" ${saved==="none"?"selected":""}>没用发布包</option>${options.join("")}</select></label>
+      <div id="publish-pack-preview"></div>`;
+    publicationThumbnails(session);
+  } catch (error) {
+    if (current()) box.textContent = "未加载图组，保留原记录。"+error.message;
+  }
 }
 async function track(id, data) {
   const key = workspaceKey();
@@ -1100,7 +1277,7 @@ async function coverStudio(id, saved) {
   const plan = await post("/api/cover/plan", body({ creation_id: id }));
   if(key!==workspaceKey() || request!==workspaceRequestSequence)return;
   const selected=(saved || plan.brief).asset_id;
-  if(selected)await ensureWorkspaceItem('assets',selected);
+  if (selected && (!plan.photos || plan.photos.some(a=>a.id===selected))) await ensureWorkspaceItem("assets",selected);
   if(key!==workspaceKey() || request!==workspaceRequestSequence)return;
   S.coverId = id;
   S.coverBrief = structuredClone(saved || plan.brief);
@@ -1108,6 +1285,7 @@ async function coverStudio(id, saved) {
   const b = S.coverBrief;
   const choices = (plan.choices || []).filter(item => item.title !== b.title);
   const photos = plan.photos || S.workspace.assets.filter((a) => a.kind === "图片");
+  const needsPhotoChoice = b.asset_id ? !photos.some(a=>a.id === b.asset_id) : plan.needs_photo_choice;
   modal(
     "封面工作台",
     `<div class="cover-studio"><div>
@@ -1127,7 +1305,7 @@ async function coverStudio(id, saved) {
   <label class="field"><span>副标题 · 可选</span><textarea id="cover-subtitle" rows="2" maxlength="48">${esc(b.subtitle)}</textarea></label>
   <label class="field" id="cover-points-field" ${b.style !== "method" ? "hidden" : ""}><span>方法清单 · 可选，每行一项，最多 3 项</span><textarea id="cover-points" rows="3" placeholder="填写稿件里已经验证的方法">${esc((b.points || []).join("\n"))}</textarea></label>
   <label class="field"><span>品牌署名 · 可选</span><input id="cover-brand" maxlength="20" value="${esc(b.brand)}"></label>
-  <div class="cover-photo-fields"><label class="field"><span>项目图片</span><select id="cover-asset"><option value="">不使用图片</option>${photos.map((a) => `<option value="${a.id}" ${b.asset_id === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
+  <div class="cover-photo-fields"><label class="field"><span>项目图片</span><select id="cover-asset">${needsPhotoChoice ? '<option disabled selected value="choose">请重新选图或选择纯文字</option>' : ''}<option value="">不使用图片</option>${photos.map((a) => `<option value="${a.id}" ${b.asset_id === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
   <label class="field"><span>图片裁切</span><select id="cover-crop">${[
     ["center", "居中"],
     ["top", "保留上方"],
@@ -1150,6 +1328,7 @@ async function coverStudio(id, saved) {
   await previewCover();
 }
 async function readCoverBrief() {
+  if ($("#cover-asset").value === "choose") throw new Error("原照片已移除或不可交付，请重新选图或选择不使用图片");
   const brief = {
     ...S.coverBrief,
     title: $("#cover-title").value,
@@ -1193,28 +1372,27 @@ async function previewCover() {
     if (!current()) return;
     const p = await post(
       "/api/cover/preview",
-      body({ creation_id: creation, brief }),
+      body({ creation_id: creation, brief, text_only: !brief.asset_id }),
     );
     if (!current()) return;
     $("#cover-preview").innerHTML =
       `<img src="${esc(p.url)}" alt="封面预览：${esc(brief.title)}">`;
     $("#cover-validation").innerHTML =
       `<p class="cover-checks">${p.validation.checks.map(esc).join(" · ")}</p><p id="cover-p10" class="muted"></p>${p.validation.warnings.map((w) => `<p class="muted">${esc(w)}</p>`).join("")}${p.demo ? '<p class="notice">当前使用演示稿件，请替换为真实内容后发布。</p>' : ""}`;
-    save.disabled = !p.validation.ready;
-    if (typeof CoverPalette !== "undefined" && typeof CoverPalette.inspectSvg === "function") {
-      CoverPalette.inspectSvg(p.url).then((stat) => {
-        if (!current() || !stat) return;
-        const slot = $("#cover-p10");
-        if (!slot) return;
-        const label = stat.level === "pass"
-          ? `字区对比 P10 ${stat.p10}:1 · 可读清晰`
-          : stat.level === "warn"
-            ? `字区对比 P10 ${stat.p10}:1 · 局部偏弱，建议微调裁切或配色`
-            : `字区对比 P10 ${stat.p10}:1 · 可读性偏低，建议更换底图、配色或改图文分区`;
-        slot.className = stat.level === "pass" ? "cover-checks" : `cover-p10-${stat.level}`;
-        slot.textContent = label;
-      }).catch(() => {});
+    if (!p.validation.ready) return;
+    const stat = await CoverPalette.inspectSvg(p.url);
+    if (!current()) return;
+    const slot = $("#cover-p10");
+    if (!stat || stat.issue) {
+      slot.className = "cover-p10-fail";
+      slot.textContent = stat?.issue || "未能核对实际排版，请重新预览";
+      return;
     }
+    slot.className = stat.level === "pass" ? "cover-checks" : "cover-p10-warn";
+    slot.textContent = stat.level === "pass"
+      ? `实测字形在安全区内 · 最弱行对比 P10 ${stat.p10}:1`
+      : `最弱行对比 P10 ${stat.p10}:1 · 建议调整裁切或配色`;
+    save.disabled = false;
   } catch (e) {
     if (current()) {
       $("#cover-preview").innerHTML =
@@ -1261,7 +1439,11 @@ async function exportCover(id, format) {
   if (!item) throw new Error("封面不存在");
   let url = safeImage(item.data.url);
   if(url.startsWith("/api/media/")) {
-    const response=await fetch(url);if(!response.ok)throw new Error("封面读取失败，请重新登录或重试");
+    const response=await fetch(url);
+    if (!response.ok) {
+      const info = await response.json().catch(()=>({}));
+      throw new Error(info.error || "封面读取失败，请重新登录或重试");
+    }
     const blob=await response.blob();
     url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
   }
@@ -1270,6 +1452,10 @@ async function exportCover(id, format) {
     window.open(url, "_blank", "noopener");
     toast("已打开历史图片，请在图片页面下载");
     return;
+  }
+  if (url.startsWith("data:image/svg+xml") && item.data.brief) {
+    const stat=await CoverPalette.inspectSvg(url);
+    if (!stat || stat.issue) throw new Error((stat?.issue || "无法核对历史封面的排版") + "，请编辑新版本");
   }
   const blob = await rasterizeCover(url, format);
   const link = document.createElement("a");
@@ -1560,58 +1746,29 @@ const actions = {
       toast("稿件或核对结果已更新，请看过后再确认");
       return;
     }
+    if (latest.data.quality?.blockers?.length) return openDraftEditor(c.id,true);
     if (!c.ready_at && c.data.quality?.issues?.length && !confirm(`还有 ${c.data.quality.issues.length} 项提示。已人工核实并确认这版可发布？`)) return;
     await post(`/api/creations/${c.id}/ready`, body({revision:c.revision ?? 0,source_digest:c.source_digest}));
     if (key !== workspaceKey()) return;
     await refresh();
     if (key === workspaceKey()) { render(); toast("当前版本已确认可发布"); }
   },
-  "edit-draft": el => openDraftEditor(el.dataset.id),
-  "rewrite-draft": async () => {
-    const session = S.editSession;
-    if (!session || session.readonly) return;
-    if (session.dirty) {
-      toast("请先保存当前手动修改，再发起 AI 重写");
-      return;
-    }
-    const instruction = ($("#rewrite-instruction")?.value || "").trim();
-    if (instruction.length < 2) {
-      toast("请先用 2 到 500 字写清这次要改什么");
-      return;
-    }
-    const key = workspaceKey();
-    const r = await post(`/api/creations/${session.id}/rewrite`, body({ revision: session.revision, instruction }));
-    if (key !== workspaceKey()) return;
-    toast("正在按指令重写这一条…");
-    await poll(r.task_ids, async () => {
-      if (workspaceKey() !== key) return;
+  "edit-draft": el => openDraftEditor(el.dataset.id,!!el.dataset.checks),
+  "rewrite-draft": () => requestRewrite(false),
+  "redteam-draft": () => requestRewrite(true),
+  "apply-rewrite": async el=>{
+    const key=workspaceKey(), {id,task,revision}=el.dataset;
+    if(el.disabled)return;
+    el.disabled=true;
+    try {
+      await post(`/api/creations/${id}/apply-rewrite`,body({task_id:task,revision:Number(revision)}));
+      if(key!==workspaceKey())return;
       await refresh();
-      await openDraftEditor(session.id);
-      toast("重写完成，已保存为新版本");
-    });
-  },
-  "redteam-draft": async () => {
-    const session = S.editSession;
-    if (!session || session.readonly) return;
-    if (session.dirty) {
-      toast("请先保存当前手动修改，再发起红队爆款精修");
-      return;
-    }
-    const instruction = ($("#rewrite-instruction")?.value || "").trim();
-    if (instruction.length > 500) {
-      toast("补充侧重最多 500 字");
-      return;
-    }
-    const key = workspaceKey();
-    const r = await post(`/api/creations/${session.id}/rewrite`, body({ revision: session.revision, mode: "redteam", instruction }));
-    if (key !== workspaceKey()) return;
-    toast("正在进行五维红队审稿与 2.0 重构…");
-    await poll(r.task_ids, async () => {
-      if (workspaceKey() !== key) return;
-      await refresh();
-      await openDraftEditor(session.id);
-      toast("红队精修完成，已保存 2.0 终稿");
-    });
+      if(key!==workspaceKey())return;
+      render();
+      if(el.isConnected) await openDraftEditor(id);
+      toast("已应用为新版本，原稿可在历史版本中恢复");
+    } finally { el.disabled=false; }
   },
   "restore-draft": el => saveDraftEdit(Number(el.dataset.revision)),
   "copy-editor": async () => {
@@ -1819,15 +1976,47 @@ const actions = {
     const q = new URLSearchParams({project_id:S.project,account_id:$("#import-account").value,platform:$("#import-platform").value});
     const a = document.createElement("a"); a.href = "/api/results/template?" + q; a.download = "daolook-results.csv"; a.click();
   },
-  publish: (el) => {
-    S.trackId = el.dataset.id;
-    const t = S.workspace.creations.find(c=>c.id===S.trackId)?.tracking || {};
+  publish: async (el) => {
+    const draft = S.workspace.creations.find(c=>c.id===el.dataset.id);
+    if (!draft) return;
+    const t = draft.tracking || {};
     const stamp = t.published_at ? new Date(t.published_at) : new Date();
     const local = new Date(stamp.getTime() - stamp.getTimezoneOffset()*60000).toISOString().slice(0,16);
-    S.publishSession = {key:workspaceKey(), original:t, local};
+    const session = S.publishSession = {key:workspaceKey(), draft, original:t, local};
     const accs = accounts();
     modal(t.status === "published" ? "发布信息" : "标记为已发布",
-      `<form id="publish-form">${accs.length ? `<label class="field"><span>发布账号</span><select id="publish-account"><option value="">不指定</option>${accs.map(a=>`<option value="${esc(a.id)}" ${a.id===t.account_id?"selected":""}>${esc(a.name)}</option>`).join("")}</select></label><label class="field"><span>平台作品 ID（导入效果时使用）</span><input id="publish-post" value="${esc(t.post_id || "")}" maxlength="128" pattern="[a-zA-Z0-9_\\-]+" autocomplete="off"></label><label class="field"><span>作品流量类型</span><select id="publish-traffic">${Object.entries(TRAFFIC_LABELS).map(([k,v])=>`<option value="${k}" ${k===(t.traffic_type || "unknown")?"selected":""}>${v}</option>`).join("")}</select></label>` : '<p class="hint">如需按账号导入效果，请先在项目资料中添加账号。</p>'}<label class="field"><span>发布时间</span><input type="datetime-local" id="publish-time" value="${local}"></label><button class="btn primary full" type="submit">${t.status==="published"?"保存发布信息":"确认已发布"}</button></form>`);
+      `<form id="publish-form">
+       <div id="publish-version">${publicationDraft(draft)}</div>
+       ${accs.length ? `<label class="field"><span>发布账号</span><select id="publish-account">
+       <option value="">不指定</option>${accs.map(a=>`<option value="${esc(a.id)}" ${a.id===t.account_id?"selected":""}>${esc(a.name)}</option>`).join("")}</select></label>
+       <label class="field"><span>平台作品 ID（导入效果时使用）</span><input id="publish-post" value="${esc(t.post_id || "")}" maxlength="128" pattern="[a-zA-Z0-9_\\-]+" autocomplete="off"></label>
+       <label class="field"><span>作品流量类型</span><select id="publish-traffic">${Object.entries(TRAFFIC_LABELS).map(([k,v])=>`<option value="${k}" ${k===(t.traffic_type || "unknown")?"selected":""}>${v}</option>`).join("")}</select></label>`
+         : '<p class="hint">如需按账号导入效果，请先在项目资料中添加账号。</p>'}
+       <label class="field"><span>发布时间</span><input type="datetime-local" id="publish-time" required value="${local}"></label>
+       <div id="publish-artwork" aria-live="polite"></div>
+       <button class="btn primary full" type="submit">${t.status==="published"?"保存发布信息":"确认已发布"}</button></form>`);
+    if (!draft.data.overseas) await publicationPacks(session);
+  },
+  "review-publication": async () => {
+    const session = S.publishSession;
+    if (!session || session.key!==workspaceKey()) return;
+    const fresh = await api("/api/creations/"+session.draft.id+"?project_id="+S.project);
+    if (S.publishSession!==session || session.key!==workspaceKey() || !$("#publish-form")) return;
+    session.fresh = fresh;
+    const postChanged = fresh.tracking?.updated_at !== session.original.updated_at;
+    $("#publish-version").innerHTML = publicationDraft(session.draft)+
+      `<div class="publication-update"><strong>当前稿件</strong>${publicationDraft(fresh)}
+      ${postChanged ? '<p>发布记录也已更新，请刷新后核对账号和作品 ID。</p>' :
+      '<button type="button" data-action="use-publication-version" class="btn secondary small">已核对，改用当前稿件</button>'}</div>`;
+  },
+  "use-publication-version": async () => {
+    const session = S.publishSession;
+    if (!session?.fresh || session.key!==workspaceKey()) return;
+    session.draft = session.fresh;
+    session.fresh = null;
+    $("#publish-version").innerHTML = publicationDraft(session.draft);
+    $("#publish-form .form-error")?.remove();
+    await publicationPacks(session);
   },
   unpublish: async (el) => {
     await track(el.dataset.id, { status: "draft" });
@@ -1935,7 +2124,7 @@ const actions = {
       if (!el.isConnected || workspace !== workspaceKey() || creation !== S.coverId || seq !== coverPreviewSequence) return;
       const r = await post(
         "/api/cover",
-        body({ creation_id: creation, brief }),
+        body({ creation_id: creation, brief, text_only: !brief.asset_id }),
       );
       close();
       toast("封面生成中…");
@@ -2032,6 +2221,11 @@ const actions = {
       const key=workspaceKey();
       let source=r.brief_id;
       let ids=r.creation_ids || (r.creation_id?[r.creation_id]:[]);
+      if(t.kind==="rewrite" && r.preview && ids.length) {
+        const c=await ensureCreationContext(ids[0],false,true);
+        if(key===workspaceKey() && c) showRewritePreview(t,c);
+        return;
+      }
       if(t.kind==='cover' && r.image_id) {
         const image=await ensureWorkspaceItem('images',r.image_id);
         if(key!==workspaceKey())return;
@@ -2134,13 +2328,17 @@ document.addEventListener("submit", async (e) => {
           const value = $(`#result-${key}`).value;
           if (value !== "") results[key] = Number(value);
         }
-        await post("/api/results/" + session.id, body({results, window:session.period, expected_updated_at:session.expected, expected_published_at:session.published}));
+        const clear_note = !!session.snapshots.lifetime.note && !results.note.trim();
+        if (clear_note && !confirm("清除此稿的客户追问？已记录的指标会保留。")) break;
+        if (!clear_note && Object.keys(results).length===1 && !results.note.trim())
+          throw new Error("请填写一个指标或客户追问，实际为零时填 0。原记录未变。");
+        const response = await post("/api/results/" + session.id, body({results, clear_note, window:session.period, expected_updated_at:session.expected, expected_published_at:session.published}));
         if (session.key !== workspaceKey() || S.resultsSession !== session) break;
         S.resultsSession = null;
         close();
         await refresh();
         render();
-        toast("效果已记录");
+        toast(response.saved===false ? "记录未变" : "效果已记录");
         break;
       }
       case "platform-form": await saveModelPlatform(); break;
@@ -2197,14 +2395,20 @@ document.addEventListener("submit", async (e) => {
         const session = S.publishSession;
         if (!session || session.key !== workspaceKey()) return;
         const time = $("#publish-time").value;
-        await track(S.trackId, {
+        if (!time || new Date(time).getTime()>Date.now()) throw new Error("请填写已经发布的时间");
+        await track(session.draft.id, {
           status: "published",
           account_id: $("#publish-account")?.value || "",
           post_id: $("#publish-post")?.value.trim() || "",
           traffic_type: $("#publish-traffic")?.value || "unknown",
           expected_tracking: session.original.updated_at ?? null,
+          expected_revision: session.draft.revision ?? 0,
+          expected_source_digest: session.draft.source_digest,
+          pack_version: $("#publish-pack-version")?.value,
           published_at: session.original.published_at && time===session.local ? session.original.published_at : time ? new Date(time).toISOString() : undefined,
         });
+        if (session.key!==workspaceKey() || S.publishSession!==session || $("#publish-form")!==e.target) return;
+        S.publishSession = null;
         close();
         toast("发布信息已保存");
         break;
@@ -2212,12 +2416,18 @@ document.addEventListener("submit", async (e) => {
     }
   } catch (error) {
     if ($("#login-error")) showLoginError(error);
-    else showFormError(e.target, error.message);
+    else {
+      showFormError(e.target, error.message);
+      if (e.target.id==="publish-form" && error.status===409 && /版本|依据/.test(error.message))
+        e.target.querySelector(".form-error")?.insertAdjacentHTML("beforeend",
+          ' <button type="button" class="text-btn" data-action="review-publication">对比最新稿</button>');
+    }
   } finally {
     if (submit) submit.disabled = false;
   }
 });
 document.addEventListener("input", (e) => {
+  if (e.target.id === "rewrite-field") $('[data-action="redteam-draft"]').hidden=!!e.target.value;
   if (e.target.id === "reference") {
     S.entryText = e.target.value;
     const cost = $("#entry-cost");
@@ -2347,15 +2557,17 @@ async function uploadProjectPhotos(input) {
   }
 }
 document.addEventListener("change", async (e) => {
+  if (e.target.id==="publish-pack-version" && S.publishSession?.key===workspaceKey())
+    return publicationThumbnails(S.publishSession);
   const importForm = e.target.closest?.("#results-import-form");
   if (importForm) resetImport(importForm);
-  const feedbackField = /^(original|create|overseas)-(feedback-account|platform|goal)$/.exec(e.target.id);
+  const feedbackField = /^(original|create|overseas)-(feedback-account|platform|goal|window)$/.exec(e.target.id);
   if (feedbackField) {
     const prefix = feedbackField[1], label = $("#" + prefix + "-feedback-count");
     const period=$("#"+prefix+"-window");
     if (period) period.disabled=!$("#"+prefix+"-feedback-account").value;
     if (label) label.textContent = feedbackCount($("#" + prefix + "-feedback-account").value,
-      $("#" + prefix + "-platform")?.value || sourceOf(S.detail)?.platform, $("#" + prefix + "-goal").value);
+      $("#" + prefix + "-platform")?.value || sourceOf(S.detail)?.platform, $("#" + prefix + "-goal").value, period?.value);
   }
   try {
     if (e.target.id === "result-window") {

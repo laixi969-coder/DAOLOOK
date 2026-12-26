@@ -48,14 +48,34 @@ class PublishPackTests(unittest.TestCase):
     def get(self, extra="", project=None, revision=0):
         return self.c.req(self.route + f"/publish-pack?project_id={project or self.project}&revision={revision}" + extra)
 
+    def test_new_revision_cannot_use_an_earlier_booking_page_preview(self):
+        with D.db() as c:
+            self.content.update(body="拆开纸封。\n冲泡挂耳。\n到京东下单。", goal="sales", cta="欢迎咨询。")
+            c.execute("UPDATE creation_outputs SET data=? WHERE id=?", (D.dumps(self.content), "b"*32))
+        self.confirm_with_price()
+        path = self.route + "/publish-pack/studio"
+        old = self.post(path, {"revision": 0})[1]
+        self.assertIn("到京东下单", old["pages"][2]["text"])
+        self.assertTrue(any("京东" in m for m in old["issues"]))
+        changes = {"body":"拆开纸封。\n冲泡挂耳。\n先核对包装规格和到手价。"}
+        self.assertEqual(self.post(self.route + "/edit", {"revision":0,"changes":changes})[0], 200)
+        digest = self.c.req(self.route + "?project_id=" + self.project)[1]["source_digest"]
+        self.assertEqual(self.post(self.route + "/ready", {"revision":1,"source_digest":digest})[0], 200)
+        new = self.post(path, {"revision":1})[1]
+        args = dict(action="export", confirmed=True, revision=1, files=["a"*64]*3)
+        for preview, code in ((old,409), (new,200)):
+            result = self.post(path, dict(args, state=preview["state"], digests=[p["digest"] for p in preview["pages"]]))
+            self.assertEqual(result[0], code, result)
+
     def test_final_title_and_unpictured_body_rechecked_by_both_exports(self):
         with D.db() as c:
-            self.content.update(title="七天试用", body="拆开纸封。\n冲泡挂耳。\n到京东下单。", goal="sales",
+            self.content.update(title="七天试用", body="拆开纸封。\n冲泡挂耳。\n京东有售。", goal="sales",
                                 cta="欢迎咨询。", missing=["内部记录"], quality={"status": "checked"})
             c.execute("UPDATE creation_outputs SET data=? WHERE id=?", (D.dumps(self.content), "b"*32))
         self.confirm_with_price()
         path = self.route + "/publish-pack/studio"
         view = self.post(path, {"revision": 0})[1]
+        self.assertNotIn("京东", "".join(page["text"] for page in view["pages"]))
         self.assertTrue(any("标题" in m and "试用" in m for m in view["issues"]), view["issues"])
         self.assertTrue(any("正文" in m and "京东" in m for m in view["issues"]), view["issues"])
         self.assertEqual(set(view["copy"]), {"title", "body", "tags"})
@@ -95,7 +115,7 @@ class PublishPackTests(unittest.TestCase):
     def test_unlinked_photos_require_selection_and_deleted_media_invalidates_export(self):
         with D.db() as c:
             c.execute("UPDATE creation_outputs SET data=json_remove(data,'$.image_asset_ids') WHERE id=?", ("b"*32,))
-        self.post(self.route + "/ready", {"revision": 0})
+        self.confirm_with_price()
         self.assertEqual(self.get()[1]["pages"], [])
         self.assertEqual(self.get("&photo=" + "c"*32)[0], 409)
         status, preview = self.get("&photo=" + self.photo)
@@ -151,6 +171,19 @@ class PublishPackTests(unittest.TestCase):
                 self.assertEqual(self.get("&check=" + pack["state"])[0], 200)
                 previous = pack
 
+    def test_opener_gives_way_to_evidence_and_complete_booking_terms(self):
+        opener = "第一次来，要自己带壶吗？"
+        answer = "器具和咖啡豆由店里提供。先来试试握壶的手感，再决定买不买。"
+        close = "周六，南门店手冲体验课。每人128元，限招6人。想和朋友一起来，私信「手冲」先问余位。"
+        body = "\n\n".join((opener, answer, close))
+        self.assertEqual(publish_pack.info_pages({"body":body,"cover_text":"要先买一套器具吗？"}), [answer, close])
+        for separator in ("\n", ""):
+            body = separator.join((opener, "器具由店里提供。", "周六，南门店开课。", "体验价69元。",
+                                   "周六上午场除外。", "私信预约。"))
+            evidence, terms = publish_pack.info_pages({"body":body})
+            self.assertEqual(evidence, "器具由店里提供。")
+            self.assertEqual(terms.replace("\n",""), "周六，南门店开课。体验价69元。周六上午场除外。私信预约。")
+
     def test_single_paragraph_drafts_keep_restrictions_and_never_export_empty_pages(self):
         for body in ("挂耳咖啡199元。仅限到店会员。温水冲开即可。",
                      "挂耳咖啡199元。\n仅限到店会员。\n温水冲开即可。"):
@@ -186,6 +219,8 @@ class PublishPackTests(unittest.TestCase):
         self.c.req("/api/assets/"+aid,"PATCH",{**product,"project_id":self.project,"content":"会员价189元。"})
         self.assertEqual(confirm(original)[0],409)
         self.assertEqual(self.post(self.route+"/ready",{"revision":0})[0],409)
+        self.assertEqual(confirm(view()["source_digest"])[0],409)
+        self.c.req("/api/assets/"+aid,"PATCH",{**product,"project_id":self.project})
         original = view()["source_digest"]
         self.assertEqual(confirm(original)[0],200)
         old_pack = self.get()[1]["state"]
@@ -196,11 +231,10 @@ class PublishPackTests(unittest.TestCase):
         self.assertNotEqual(original,updated["source_digest"])
         self.assertEqual(confirm(original)[0],409)
         self.assertEqual(self.get("&check="+old_pack)[0],409)
-        self.assertEqual(confirm(updated["source_digest"])[0],200)
+        self.assertEqual(confirm(updated["source_digest"])[0],409)
         self.assertEqual(self.get("&check="+old_pack)[0],409)
-        # Confirming the draft alone cannot make 199 yuan match the new 299 yuan price.
-        mismatch = self.get()[1]["state"]
-        self.assertEqual(self.get("&check="+mismatch)[0],409)
+        self.assertTrue(updated["data"]["quality"]["blockers"])
+        self.assertEqual(self.get()[0],409)
         self.c.req("/api/assets/"+aid,"PATCH",{**product,"project_id":self.project})
         self.assertEqual(confirm(view()["source_digest"])[0],200)
         new_pack = self.get()[1]["state"]

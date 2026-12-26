@@ -160,6 +160,15 @@ def init():
             c.execute("ALTER TABLE sessions ADD COLUMN mfa_fingerprint TEXT NOT NULL DEFAULT ''")
         if "source_digest" not in {row[1] for row in c.execute("PRAGMA table_info(creation_readiness)")}:
             c.execute("ALTER TABLE creation_readiness ADD COLUMN source_digest TEXT")
+        tracking_cols = {row[1] for row in c.execute("PRAGMA table_info(creation_tracking)")}
+        if "published_revision" not in tracking_cols:
+            c.execute("ALTER TABLE creation_tracking ADD COLUMN published_revision INTEGER")
+            c.execute("""UPDATE creation_tracking SET published_revision=COALESCE(
+                (SELECT revision FROM publication_bindings WHERE creation_id=creation_tracking.creation_id),
+                (SELECT MAX(revision) FROM creation_revisions WHERE creation_id=creation_tracking.creation_id),0)
+                WHERE status='published'""")
+        if "pack_version" not in tracking_cols:
+            c.execute("ALTER TABLE creation_tracking ADD COLUMN pack_version TEXT NOT NULL DEFAULT 'unknown'")
         c.execute("INSERT OR IGNORE INTO overseas_feed_state VALUES (1,?)",(dumps({'state':'idle','added_count':0,'changed_count':0}),))
         defaults = {
             "mode": os.environ.get("DAOLOOK_MODE", "demo"),

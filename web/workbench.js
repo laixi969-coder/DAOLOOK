@@ -97,29 +97,94 @@ function ideaChoices(items,selected) {
   const requirements=briefOf(selected.source_id)?.data.requirements||"";
   const one=S.onePerson ?? /一人|单人|1\s*人|一个人/.test(requirements);
   const cards=items.map((c,i)=>{
-    const d=c.data, setup=d.shoot_setup;
+    const d=c.data, setup=d.shoot_setup, shots=overseasShots(d);
     const conflict=one && setup?.people>1;
+    const end=shots.at(-1)?.action || d.reveal;
     return `<button data-action="focus-draft" data-id="${c.id}" aria-pressed="${selected===c}" class="wb-choice">
       <small>拍法 ${i+1} · ${esc(platformLabel(d.overseas.platform))} · ${Number(d.overseas.duration)} 秒</small>
-      <strong>${esc(d.first_second || overseasShots(d)[0]?.action || d.title)}</strong>
-      <span>${esc(shootSetupText(setup)||"人数与道具待确认")}</span>
-      ${conflict?'<b>需要多人，超出一人拍摄条件</b>':""}${c.picked_at?"<em>已选用</em>":""}</button>`;
+      <strong>${esc(d.first_second || shots[0]?.action || d.title)}</strong>
+      ${end?`<span class="wb-reveal">收尾 · ${esc(end)}</span>`:""}
+      <small>${esc(shootSetupText(setup)||"人数与道具待确认")}</small>
+      ${conflict?`<b>需要多人 · ${esc(setup.simpler_take || "超出一人拍摄条件")}</b>`:""}${c.picked_at?"<em>已选用</em>":""}</button>`;
   }).join("");
-  return `<div class="wb-line"><h2>比较开场与拍摄条件</h2><button class="chip ${one?"active":""}" aria-pressed="${one}" data-action="one-person">一人拍摄</button></div><div class="wb-ideas">${cards}</div>`;
+  const d=selected.data;
+  return `<div class="wb-line"><h2>比较开场与拍摄条件</h2><button class="chip ${one?"active":""}" aria-pressed="${one}" data-action="one-person">一人拍摄</button></div><div class="wb-ideas">${cards}</div>
+    ${d.product_reveal?`<p class="wb-shot"><b>产品入镜</b> ${esc(d.product_reveal)}</p>`:""}`;
+}
+
+function coverSample(c,tone) {
+  const saved=S.workspace.images.filter(i=>i.creation_id===c.id && safeImage(i.data?.url)).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
+  if (saved) return `<img class="wb-poster" alt="已保存封面" loading="lazy" src="${esc(safeImage(saved.data.url))}">`;
+  const text=c.data.cover_text?.trim() || c.data.title;
+  const length=[...text].length;
+  const size=length<=12?"short":length<=24?"medium":"long";
+  const index=tone ?? S.workspace.creations.filter(x=>batchKey(x)===batchKey(c)).findIndex(x=>x.id===c.id);
+  return `<span class="wb-poster wb-tone-${index%3}"><span>封面草图</span><b class="${size}">${esc(text)}</b><i aria-hidden="true"></i></span>`;
+}
+function batchChoices(items,current) {
+  const rest=items.filter(c=>c.id!==current.id);
+  const picks=CreationTools.contrasts(current,rest.filter(c=>c.tracking?.status!=="published"));
+  return [...picks,...rest.filter(c=>!picks.includes(c))];
 }
 function alternatives(items,current) {
-  const ranked=CreationTools.shortlist(items,S.workspace);
-  const rest=(ranked?[ranked.main,...ranked.alternatives,...ranked.rest]:items).filter(c=>c.id!==current.id);
+  const rest=batchChoices(items,current);
   const card=c=>{
     const d=c.data, meta=[d.direction,d.angle].filter(Boolean).join(" · ")||"候选";
-    const lead=d.cover_text||d.hook||d.body||"";
-    const shot=(d.storyboard?.[0]||d.image_suggestions?.[0]||"").slice(0,48);
+    const {opening,shot}=CreationTools.decision(d);
     return `<button data-action="focus-draft" class="wb-choice" data-id="${c.id}">
-    <small>${esc(meta)}${c.picked_at?" · 已选用":""}</small><strong>${esc(d.title)}</strong>
-    <span>${esc(lead.slice(0,78))}</span>${shot?`<small>${esc(shot)}</small>`:""}</button>`;
+      <small>${esc(meta)}${c.picked_at?" · 已选用":""}${c.tracking?.status==="published"?" · 已发布":""}</small>
+      <span class="wb-mini">${coverSample(c)}<strong>${esc(d.title)}</strong></span>
+      <span class="wb-lead">${esc(opening)}</span>${shot?`<small class="wb-lead">${esc(shot)}</small>`:""}</button>`;
   };
   return `<aside class="wb-aside"><h2>本批备选 · ${rest.length}</h2>${rest.slice(0,2).map(card).join("")}
     ${rest.length>2?`<details><summary>其余 ${rest.length-2} 篇</summary>${rest.slice(2).map(card).join("")}</details>`:""}</aside>`;
+}
+
+function compareDrafts(current,blind=false) {
+  const items=S.workspace.creations.filter(c=>batchKey(c)===batchKey(current));
+  const rows=[current,...batchChoices(items,current).slice(0,2)];
+  if (blind) {
+    for(let i=rows.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [rows[i],rows[j]]=[rows[j],rows[i]];
+    }
+  }
+  const card=(c,i)=>{
+    const d=c.data, {problem,opening,shot,last}=CreationTools.decision(d);
+    const distinct=problem && ![d.title,d.cover_text,opening].includes(problem);
+    const context=blind ? "" : `${distinct?`<p>${esc(problem)}</p>`:""}${shot?`<p><b>${last?"首镜":"实拍"}</b> ${esc(shot)}</p>`:""}${last?`<p><b>末镜</b> ${esc(last)}</p>`:""}`;
+    return `<section><small>${String.fromCharCode(65+i)}${!blind && c===current?" · 当前稿":""}</small>
+      ${coverSample(c,blind?0:i)}<h3>${esc(d.title)}</h3>
+      ${opening && opening!==d.cover_text?`<p>${esc(opening)}</p>`:""}${context}
+      <details><summary>读全文</summary><p>${esc(CreationTools.publicCopy(d))}</p></details>
+      ${button("查看这篇","read-comparison","secondary small","arrow",`data-id="${c.id}"`)}</section>`;
+  };
+  modal(blind?"只看作品":"同批对照",`<div class="wb-line"><span>${esc(GOAL_LABELS[current.data.goal]||"")} · ${rows.length} 篇</span>
+    ${button(blind?"显示创作依据":"打乱顺序盲看","compare-drafts","text-btn","",`data-blind="${!blind}"`)}</div>
+    <div class="wb-compare">${rows.map(card).join("")}</div>`,true);
+  $(".dialog").classList.add("wb-compare-dialog");
+}
+function draftFeature(c,platform,pick) {
+  const d=c.data, q=d.quality, attrs=`data-id="${c.id}"`;
+  const readonly=c.tracking?.status==="published" || c.results?.recorded_at;
+  const review=q?.claim_checks?.find(x=>x.status==="review");
+  const warning=review?.reason || q?.blockers?.[0];
+  const {problem,shot,last}=CreationTools.decision(d);
+  const action=readonly?"查看原文":warning?"核对冲突":"核对并编辑";
+  const status=c.tracking?.status==="published"?"已发布":c.ready_at?"已确认可发布":c.readiness_stale?"需重新确认":q?.issues?.length?`${q.issues.length} 项待核对`:"待人工确认";
+  return `<div class="wb-feature">
+    <button class="wb-cover-link" data-action="cover" ${attrs} aria-label="打开封面工作台">${coverSample(c)}</button>
+    <div><small>${platformLabel(platform)}${d.demo?" · 演示":""}${GOAL_LABELS[d.goal]?"　/　"+GOAL_LABELS[d.goal]:""}</small>
+    <h3>${esc(d.title)}</h3>
+    ${d.topic_plan && !d.topic_basis?.review_required && problem && problem!==d.title && problem!==d.cover_text?`<p>${esc(problem)}</p>`:""}</div></div>
+    ${shot?`<p class="wb-shot"><b>${platform==="douyin"?"首镜":"实拍"}</b> ${esc(shot)}</p>`:""}
+    ${last?`<p class="wb-shot"><b>末镜</b> ${esc(last)}</p>`:""}
+    ${warning&&!readonly?`<div class="wb-alert">${review?`<strong>${esc(review.sentence)}</strong>`:""}${esc(warning)}</div>`:""}
+    <div class="wb-controls">
+      ${button(action,"edit-draft","primary small","edit",attrs+(warning?' data-checks="1"':""))}
+      ${c.picked_at?"<strong>已选用</strong>":button("选用这篇","pick","secondary small","check",attrs)}
+      <span class="wb-state">${status} ${pick?.main===c?infoTip("选稿依据",pick.reasons.join("。")):""}</span>
+    </div>`;
 }
 function focusPage() {
   const c=creationById(S.focusCreation);
@@ -130,20 +195,22 @@ function focusPage() {
   const published=c.tracking?.status==="published", issues=c.data.quality?.issues||[];
   const attrs=`data-id="${c.id}"`;
   const status=c.ready_at?"已确认可发布":issues.length?`${issues.length} 项待核对`:"待人工确认";
+  const review=button("送审","assign","secondary small","",attrs)+(c.ready_at?deliveryButton(c):"");
+  const confirm=!published&&!c.ready_at&&!c.data.quality?.blockers?.length?button("确认可发布","confirm-ready","text-btn","",attrs):"";
   return `<div class="wb-line wb-back"><button class="back" data-page="work">${icon("back")}项目进度</button>
     <span>本批 ${items.length} ${overseas?"个拍法":"篇"} · 版本 ${c.revision||0}</span>
+    ${!overseas && items.length>1?button("对比选稿","compare-drafts","secondary small","layers"):""}
     <button class="text-btn" data-page="creations">作品库</button></div>
     ${overseas?ideaChoices(items,c):""}
     <div class="wb-reading ${overseas||items.length===1?"wb-single":""}"><div>
-      <div class="wb-controls">
-      ${button(published?"查看原文":overseas?"编辑文案":"核对并编辑","edit-draft","primary small","edit",attrs)}
-      ${c.picked_at?"<strong>已选用</strong>":button(overseas?"选用拍法":"选用这篇","pick","secondary small","check",attrs)}
-      ${button("送审","assign","secondary small","",attrs)}${c.ready_at?deliveryButton(c):""}
-      ${overseas?button("下载双语拍摄单","download-overseas-plan","secondary small","download",attrs)+button("记录拍摄条件","shoot-notes","text-btn","",attrs):""}
-      </div>
-      <div class="wb-line wb-status"><span>${published?"已发布":status} ${!overseas && pick?.main===c?infoTip("选稿依据",pick.reasons.join("。")):""}</span>
-      ${!published&&!c.ready_at?button("确认可发布","confirm-ready","text-btn","",attrs):""}</div>
-      ${draftCard(c)}
+      ${overseas?`<div class="wb-controls">
+        ${button(published?"查看原文":"编辑文案","edit-draft","primary small","edit",attrs)}
+        ${c.picked_at?"<strong>已选用</strong>":button("选用拍法","pick","secondary small","check",attrs)}
+        ${review}${button("下载双语拍摄单","download-overseas-plan","secondary small","download",attrs)}
+        ${button("记录拍摄条件","shoot-notes","text-btn","",attrs)}
+        </div><div class="wb-line wb-status">${published?"已发布":status}${confirm}</div>`:""}
+      ${draftCard(c,null,false,overseas?"":draftFeature(c,source?.platform||brief?.platform,pick))}
+      ${overseas?"":`<div class="wb-controls wb-next">${review}${confirm}</div>`}
       ${reviewNotes(c)}
       <details class="wb-source"><summary>查看来源与再创作</summary>${brief?briefPanel(brief):source?sourcePanel(source):"原资料已移除"}</details>
     </div>${!overseas && items.length>1?alternatives(items,c):""}</div>`;
@@ -160,6 +227,12 @@ Object.assign(actions,{
       content:[`${d.title} · 版本 ${c.revision}`,shootSetupText(d.shoot_setup),"实际道具与场景","需返工的镜头","下次沿用的拍摄条件"].join("\n\n")});
   },
   "focus-draft":el=>focusDraft(el.dataset.id),
+  "compare-drafts":el=>compareDrafts(creationById(S.focusCreation),el.dataset.blind==="true"),
+  "read-comparison":el=>{close();return focusDraft(el.dataset.id);},
+  "jump-create":()=>{
+    $("#create-goal").focus({preventScroll:true});
+    $("#create-form").closest("section").scrollIntoView({block:"start"});
+  },
   "one-person":()=>{S.onePerson=!(S.onePerson ?? /一人|单人|1\s*人|一个人/.test(briefOf(S.creationSource)?.data.requirements||"")); render();},
   pick:el=>changeDesk({action:"pick",id:el.dataset.id,revision:creationById(el.dataset.id).revision},"已设为本批选稿"),
   "use-asset":el=>{
@@ -195,7 +268,7 @@ function deliveryButton(c) {
   return button("标记已交付","deliver","secondary small","",`type="button" data-id="${c.id}" data-kind="${isMovie(c)?"movie":"creation"}"`);
 }
 function workStatus(c) {
-  if (c.tracking?.status==="published") return c.results?.recorded_at?"已回填":"待回填";
+  if (c.tracking?.status==="published") return hasGoalResult(c) ? "已回填" : "待回填";
   const reviews=currentReviews(c);
   if(reviews.some(r=>r.decision==="changes") || Object.values(c.marks||{}).includes("changes")) return "需修改";
   if(reviews.some(r=>r.decision==="pending")) return "待审";
@@ -242,10 +315,21 @@ function projectHome() {
 }
 function effectsPage() {
   const stage=S.stage||"all";
-  const rows=S.workspace.creations.filter(c=>stage==="all"?c.tracking?.status==="published":stageOf(c)===stage||stage==="published"&&stageOf(c)==="firsthour");
-  return heading("发布与效果")+productionBoard(S.workspace.creations)+
-    `<div class="wb-list">${rows.map(c=>`<div class="wb-row"><div><small>${workStatus(c)} · ${date(c.tracking?.published_at||c.created_at)}</small><h3>${esc(c.data.title)}</h3>
-    ${c.tracking?.status==="published"?resultSummary(c):pipeline(c)}</div>${resumeButton(c,"查看稿件")}</div>`).join("")||'<p class="hint">这里会列出符合条件的稿件。</p>'}</div>`;
+  const rows=S.workspace.creations.filter(c=>inStage(c,stage));
+  const names = new Map(accounts().map(a=>[a.id,a.name]));
+  const tools = names.size ? button("导入效果","results-import","secondary small","folder") : "";
+  const listing = rows.map(c=>{
+    const t=c.tracking || {}, published=t.status==="published";
+    const platform=t.platform || c.data.target_platform || sourceOf(c.source_id)?.platform || briefOf(c.source_id)?.platform;
+    const meta=[workStatus(c),platform && platformLabel(platform),names.get(t.account_id),date(t.published_at||c.created_at)];
+    return `<div class="wb-row"><div><small>${esc(meta.filter(Boolean).join(" · "))}</small><h3>${esc(c.data.title)}</h3>
+      ${published?resultSummary(c):""}</div><div class="actions">
+      <button class="text-btn" data-action="publish" data-id="${esc(c.id)}">${published?"发布信息":"已在平台发布"}</button>
+      ${resumeButton(c,"查看稿件")}</div></div>`;
+  }).join("");
+  const empty = S.workspace.pagination?.more ? "已加载的稿件中暂无匹配项。" : "暂无符合条件的稿件。";
+  return heading("发布与效果","",tools)+productionBoard(S.workspace.creations)+
+    `<div class="wb-list effects-list">${listing||`<p class="hint">${empty}</p>`}</div>`;
 }
 async function changeDesk(data,message) {
   const key=workspaceKey();
@@ -393,6 +477,15 @@ function scheduleChecks(session,values) {
     }catch(error){if(current())show(null,"暂未核对 · "+error.message);}
   },450);
 }
+actions["locate-claim"]=el=>{
+  const session=S.editSession, input=$("#edit-body"), sentence=session?.checks?.[Number(el.dataset.index)]?.sentence;
+  if(!sentence || session.key!==workspaceKey() || session.body!==input.value)return;
+  const start=input.value.indexOf(sentence);
+  if(start<0)return;
+  input.focus();
+  input.setSelectionRange(start,start+sentence.length);
+  input.scrollIntoView({block:"center"});
+};
 actions["fix-claim"]=el=>{
   const session=S.editSession, input=$("#edit-body"), check=session?.checks?.[Number(el.dataset.index)];
   if(!check || session.readonly || session.saving || session.key!==workspaceKey() || session.body!==input.value || !canFix(check,input.value))return;

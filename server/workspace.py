@@ -38,13 +38,18 @@ def creation_view(c,row,review_facts=False,source_versions=None):
     value["picked_at"] = choice[0] if choice else None
     value['tracking']=production.row_view(c.execute('SELECT * FROM creation_tracking WHERE creation_id=?',(ident,)).fetchone(), result_imports.binding(c,ident))
     results=c.execute('SELECT data,updated_at FROM creation_results WHERE creation_id=?',(ident,)).fetchone()
-    value['results']={**json.loads(results[0]),'recorded_at':results[1]} if results else {}
+    result_data = json.loads(results[0]) if results else {}
+    value['results'] = {**result_data, 'recorded_at': results[1]} if production.has_results(result_data) else {}
     if 'windows' in value['results']:
         value['results']['windows'] = production.current_windows(value['results'],value['tracking'].get('published_at'))
-    if value['readiness_stale'] or (review_facts and value['tracking']['status'] != 'published' and not results):
+    unpublished = value['tracking']['status'] != 'published'
+    if unpublished and (value['readiness_stale'] or review_facts or ready or editing.checks_expired(value['data'])):
         platform = c.execute('SELECT platform FROM source_contents WHERE id=?', (row['source_id'],)).fetchone()
         if platform:
             value['data'] = editing.with_current_facts(c, ident, row['project_id'], value['data'], platform[0], value['revision'])
+            if ready and (value['data'].get('quality') or {}).get('blockers'):
+                value['readiness_stale'] = True
+                value['ready_at'] = None
     return value
 
 
@@ -70,7 +75,8 @@ def stats(project):
         c.execute('BEGIN')
         rows = c.execute(
             "SELECT s.platform AS platform,o.data AS data,o.created_at AS created_at,"
-            "k.status AS status,k.published_at,k.account_id,f.data AS result,o.task_id,t.created_at AS submitted_at,"
+            "CASE WHEN julianday(k.published_at)>julianday('now') THEN 'draft' ELSE k.status END AS status,"
+            "k.published_at,k.account_id,f.data AS result,o.task_id,t.created_at AS submitted_at,"
             "v.first_confirmed_at,b.traffic_type,a.name AS account_name FROM creation_outputs o "
             "JOIN source_contents s ON s.id=o.source_id "
             "LEFT JOIN creation_tracking k ON k.creation_id=o.id "

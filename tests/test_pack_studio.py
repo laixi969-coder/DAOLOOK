@@ -101,6 +101,81 @@ class Studio(TestCase):
             409,
         )
 
+    def test_cover_grants_apply_to_duplicates_saved_images_and_pending_orders(self):
+        self.allow()
+        args = {"creation_id": self.ident, "brief": {"title": "手冲课", "asset_id": self.photo}}
+        task = self.post("/api/cover", args)[1]["task_ids"][0]
+        jobs.run(task)
+        with db.db() as c:
+            image = c.execute("SELECT id FROM generated_images WHERE task_id=?", (task,)).fetchone()[0]
+        url = f"/api/media/images/{image}?project_id={self.p}"
+        self.assertEqual(self.c.req(url, raw=True)[0], 200)
+        old_balance = self.c.req("/api/bootstrap")[1]["credits"]["balance"]
+        pending = self.post("/api/cover", args)[1]["task_ids"][0]
+        duplicate = self.post("/api/assets", {"kind": "图片", "name": "更名照片",
+                              "content": next(iter(self.pack["images"].values()))})[1]["id"]
+        self.allow("revoked")
+        with self.assertRaisesRegex(ValueError, "撤销"):
+            jobs.run(pending)
+        jobs.fail(pending, "授权已撤销")
+        plan = self.post("/api/cover/plan", {"creation_id": self.ident})[1]
+        self.assertEqual(plan["brief"]["asset_id"], "")
+        self.assertFalse(plan["photos"])
+        self.assertEqual(self.post("/api/cover", {"creation_id": self.ident, "brief": plan["brief"]})[0], 409)
+        self.assertEqual(self.c.req(url, raw=True)[0], 409)
+        with db.db() as c:
+            c.execute("UPDATE generated_images SET data=json_remove(data,'$.photo_digest') WHERE id=?", (image,))
+        self.assertEqual(self.c.req(url, raw=True)[0], 409)
+        for scope in ("revoked", "reference", "generate"):
+            self.allow(scope)
+            for photo in (self.photo, duplicate):
+                args["brief"]["asset_id"] = photo
+                self.assertEqual(self.post("/api/cover/preview", args)[0], 409)
+                self.assertEqual(self.post("/api/cover", args)[0], 409)
+        self.assertEqual(self.c.req("/api/bootstrap")[1]["credits"]["balance"], old_balance)
+        self.allow()
+        self.assertEqual(self.c.req(url, raw=True)[0], 200)
+        self.assertEqual(self.post("/api/cover/preview", args)[0], 200)
+
+    def test_text_only_cover_has_distinct_positions_and_reopens_unchanged(self):
+        from xml.etree import ElementTree
+        variants = {}
+        self.pack = self.call("update", role="cover", patch={"photo": "text"})
+        for style in ("brand", "portrait", "method", "overlay"):
+            self.pack = self.call("update", role="cover", patch={"style": style})
+            svg = self.pack["pages"][0]["resolved"]["svg"]
+            self.assertEqual(svg, self.call("view")["pages"][0]["resolved"]["svg"])
+            root = ElementTree.fromstring(svg)
+            self.assertEqual("".join(root.itertext()), self.content["cover_text"])
+            variants[style] = (int(root.find(".//{*}text").get("y")), root.find("{*}rect").get("fill"))
+        self.assertLess(variants["brand"][0], variants["method"][0])
+        self.assertLess(variants["method"][0], variants["portrait"][0])
+        self.assertEqual(len(set(variants.values())), 4)
+
+    def test_price_exception_on_same_page_and_standalone_cover_guard(self):
+        body = "手冲体验课开课了。\n体验价69元。\n周六上午场除外。"
+        asset = self.post("/api/assets", {"kind": "产品信息", "name": "活动安排", "content": body})[1]["id"]
+        task = self.post("/api/original", {"topic": "手冲课", "platform": "xhs", "assets": [asset],
+                                         "skip_question": True})[1]["task_ids"][0]
+        with db.db() as c:
+            c.execute("UPDATE creation_outputs SET task_id=?,data=json_set(data,'$.body',?) WHERE id=?",
+                      (task, body, self.ident))
+        source = self.c.req(self.route + "?project_id=" + self.p)[1]["source_digest"]
+        self.assertEqual(self.post(self.route + "/ready", {"revision": 0, "source_digest": source})[0], 200)
+        self.allow()
+        self.pack = self.call("view")
+        page = self.pack["pages"][2]
+        self.assertIn("体验价69元", page["resolved"]["svg"])
+        self.assertIn("周六上午场除外", page["resolved"]["svg"])
+        self.assertTrue(self.export()["ok"])
+        brief = {"title": "体验价69元。"}
+        args = {"creation_id": self.ident, "brief": brief}
+        self.assertFalse(self.post("/api/cover/preview", args)[1]["validation"]["ready"])
+        self.assertEqual(self.post("/api/cover", args)[0], 409)
+        brief["subtitle"] = "周六上午场除外。"
+        self.assertTrue(self.post("/api/cover/preview", args)[1]["validation"]["ready"])
+        self.assertEqual(self.post("/api/cover", args)[0], 202)
+
     def test_layout_and_revalidation(self):
         self.assertEqual([p["missing"] for p in self.pack["pages"]], [True, False, True])
         self.assertTrue(self.pack["pages"][1]["locked"])
@@ -131,6 +206,8 @@ class Studio(TestCase):
         self.allow()
         order = self.call("quote", **opts)
         self.assertEqual(len(order["items"]), 2)
+        self.assertEqual(set(order["proofs"]), {"cover", "scene"})
+        self.assertIn(self.content["cover_text"], order["proofs"]["cover"])
         ids = self.call("submit", token=order["token"])["task_ids"]
         self.assertEqual(ids, self.call("submit", token=order["token"])["task_ids"])
         with patch(
@@ -146,6 +223,7 @@ class Studio(TestCase):
             self.call("update", role="cover", patch={"version": ids[0]})
         self.call("review", id=ids[0], review="approved", checked=True)
         self.pack = self.call("update", role="cover", patch={"version": ids[0]})
+        self.assertEqual(self.pack["pages"][0]["resolved"]["svg"], order["proofs"]["cover"])
         self.pack = self.call("update", role="scene", patch={"photo": self.photo})
         self.assertEqual(self.pack["pages"][0]["version"], ids[0])
         self.assertTrue(self.export()["ok"])

@@ -162,6 +162,13 @@ class TrackingApiTests(unittest.TestCase):
         self.c.req(f"/api/creations/{published}","DELETE",{"project_id":self.p})
         stats = self.ws()["stats"]["cohort"]
         self.assertEqual((stats["batches"],stats["unknown_batches"],stats["published_batches"],stats["confirmed_batches"]),(2,1,1,1))
+        self.assertEqual(stats["published_in_week"],1)
+        self.assertEqual((stats["first_batches"],stats["first_published_in_week"]),(1,1))
+        # Make the earlier failure the first formal submission of this exact brief.
+        with D.db() as c:
+            c.execute("UPDATE tasks SET payload=(SELECT payload FROM tasks WHERE id=?) WHERE id='historical_failure'",(task,))
+        retry = self.ws()["stats"]["cohort"]
+        self.assertEqual((retry["first_batches"],retry["first_published_in_week"],retry["published_in_week"]),(1,0,1))
         self.assertEqual((stats["seven_day_posts"],stats["seven_day_filled"]),(2,1))
         self.assertEqual((stats["median_edit_minutes"],stats["timed_revisions"],stats["manual_revisions"]),(3.5,1,1))
         self.assertIsNone(stats["model"]["per_confirmed_microusd"])
@@ -231,7 +238,7 @@ class TrackingApiTests(unittest.TestCase):
         self.assertEqual(excel["24小时有效咨询"],"0")
         self.assertEqual(excel["24小时订单数"],"")
         save(first,"7d",{})
-        self.assertNotIn("7d",[r["window"] for r in self.ws()["stats"]["goal_windows"]])
+        self.assertEqual(next(r for r in self.ws()["stats"]["goal_windows"] if r["window"]=="7d")["total"],4)
         self.post(f"/api/tracking/{first}",{"status":"draft"})
         self.assertEqual(self.post(path,{"window":"24h","results":{"leads":0}})[0],400)
         self.post(f"/api/tracking/{first}",{"status":"published"})
@@ -256,6 +263,12 @@ class TrackingApiTests(unittest.TestCase):
             c.execute(
                 "CREATE TABLE creation_tracking(creation_id TEXT PRIMARY KEY,project_id TEXT,status TEXT NOT NULL DEFAULT 'draft',account_id TEXT,published_at TEXT,metrics TEXT,checklist TEXT,updated_at TEXT)"
             )
+            c.execute("INSERT INTO creation_tracking(creation_id,project_id,status,published_at) VALUES(?,?,'published',?)",
+                      (self.ids[1], self.p, D.now()))
+        D.init()
+        D.init()
+        migrated = next(c for c in self.ws()['creations'] if c['id']==self.ids[1])['tracking']
+        self.assertEqual((migrated['published_revision'],migrated['pack_version']),(0,'unknown'))
         status, t = self.post(f"/api/tracking/{self.ids[0]}", {"status": "published"})
         self.assertEqual(status, 200, t)
         self.assertEqual(self.ws()["creations"][0]["tracking"]["status"] in ("draft", "published"), True)
