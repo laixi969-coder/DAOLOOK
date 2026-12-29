@@ -54,12 +54,24 @@
     const selected=[profile(main)], pool=candidates.map(profile);
     while (selected.length<3 && pool.length) {
       // Maximize the smallest difference to every draft already on screen.
-      const distances=pool.map(p=>Math.min(...selected.map(s=>difference(p,s))));
+      const seen = new Set(selected.map(p=>p.c.data.ad_idea?.key));
+      const fresh = pool.filter(p=>p.c.data.ad_idea?.key && !seen.has(p.c.data.ad_idea.key));
+      const choices = fresh.length ? fresh : pool;
+      const distances=choices.map(p=>Math.min(...selected.map(s=>difference(p,s))));
       const farthest=Math.max(...distances);
-      if (!farthest) break;
-      selected.push(...pool.splice(distances.indexOf(farthest),1));
+      if (!farthest && !fresh.length) break;
+      const next = choices[distances.indexOf(farthest)];
+      selected.push(...pool.splice(pool.indexOf(next),1));
     }
     return selected.slice(1).map(p=>p.c);
+  }
+  function reviewRank(c) {
+    return c.revision || c.tracking?.status === 'published' || c.data.quality?.blockers?.length
+      ? Infinity : c.platform_review?.rank || Infinity;
+  }
+  function priority(a, b) {
+    return Number(!!b.picked_at)-Number(!!a.picked_at) ||
+      Number(!!b.ready_at)-Number(!!a.ready_at) || reviewRank(a)-reviewRank(b) || 0;
   }
   function shortlist(items, workspace) {
     const first = items.find(c => c.tracking?.status !== 'published');
@@ -72,14 +84,20 @@
       const q = c.data.quality;
       const issues = q?.issues?.length || 0;
       const readiness = q?.blockers?.length ? -1 : c.ready_at ? 4 : q?.status === 'checked' ? 3 : q?.status === 'review' ? 2 : q ? 0 : 1;
-      return {c, hasCover, hasPhoto, issues, readiness};
+      const ideaScore = c.revision ? 0 : c.data.ad_idea?.score || 0;
+      return {c, hasCover, hasPhoto, issues, readiness, ideaScore};
     };
-    const ranked = batch.map(facts).sort((a,b) => b.readiness-a.readiness || a.issues-b.issues || Number(b.hasCover)-Number(a.hasCover) || Number(b.hasPhoto)-Number(a.hasPhoto));
+    const ranked = batch.map(facts).sort((a,b) => priority(a.c,b.c) || b.readiness-a.readiness || a.issues-b.issues ||
+      Number(b.hasCover)-Number(a.hasCover) || Number(b.hasPhoto)-Number(a.hasPhoto) || b.ideaScore-a.ideaScore);
     const best = ranked[0];
+    if (best.readiness < 0 && !best.c.picked_at) return null;
     const reasons = [best.c.data.quality?.status === 'checked' ? '已通过基础交付检查' : best.c.data.quality?.status === 'review' ? '已有手动编辑稿，事实仍需核对' : best.issues ? `这篇仍有 ${best.issues} 项待核对，是本批待补项较少的稿件` : '本批暂时没有足够的检查信息，先从这篇核对'];
     if (best.c.ready_at) reasons[0] = '这版稿件已由你确认可发布';
     if (best.hasCover) reasons.push('已保存封面，可在下方下载');
     else if (best.hasPhoto) reasons.push('关联的产品或人物照片仍可用于制作封面');
+    if (best.c.picked_at) reasons[0] = '已手动选用本篇';
+    else if (Number.isFinite(reviewRank(best.c))) reasons[0] = best.c.platform_review.reason;
+    else if (best.ideaScore) reasons.push('交付条件相同时，优先展示初稿模拟评分较高的创意');
     const picks = [best.c, ...contrasts(best.c, ranked.slice(1).map(entry=>entry.c))];
     return {main: best.c, alternatives: picks.slice(1), rest: items.filter(c => !picks.includes(c)), reasons};
   }
@@ -106,7 +124,7 @@
       clearUser(user) { try {for(let i=storage.length-1;i>=0;i--){const key=storage.key(i);if(key?.startsWith(prefix+user+':'))storage.removeItem(key);}}catch{} },
     };
   }
-  const tools = {editable, hashtags, publicCopy, fingerprint, decision, contrasts, shortlist, createEditStore};
+  const tools = {editable, hashtags, publicCopy, fingerprint, decision, contrasts, shortlist, createEditStore, priority, reviewRank};
   if (typeof module !== 'undefined') module.exports = tools;
   else root.CreationTools = tools;
 })(typeof window !== 'undefined' ? window : this);

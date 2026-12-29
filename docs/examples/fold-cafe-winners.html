@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>折页咖啡 · 五平台广告精选</title>
+<style>
+:root{--paper:#f7f5ee;--ink:#272620;--mute:#646257;--accent:#215846;--line:#e1dfd5;--soft:#edf3ec;--coffee:#934325}
+*{box-sizing:border-box}body,h1,h2,h3,h4,p,dl,dd,ol{margin:0}body{font:16px/1.78 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+header,nav,main,footer{width:min(1112px,92%);margin:auto}
+header,.head,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:34px 0 26px}.logo{font:italic 600 25px/1 Georgia,serif;color:var(--accent)}.logo span{display:inline-block;font:600 15px/1.15 system-ui;vertical-align:middle;margin-left:10px}
+h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.03em;line-height:1.35;margin:14px 0 6px}header p{text-wrap:balance}header p,footer,.head,small{font-size:14px;color:var(--mute)}header svg{width:min(22vw,205px);height:auto;flex:none}
+.bar{border-block:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:1}
+nav{display:flex;gap:clamp(12px,4.5vw,65px);justify-content:flex-start}a{color:var(--mute);font-size:16px;text-decoration:none;font-weight:600;white-space:nowrap;padding:13px 0 11px;border-bottom:3px solid transparent}
+a[aria-current],a:hover{color:var(--accent);border-color:var(--accent)}
+main{padding:24px 0}.platform{scroll-margin-top:80px}.platform:not([hidden])+.platform:not([hidden]){margin-top:44px}h2{font-size:21px;margin-bottom:12px}
+.enhanced h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}article,.entry{border:1px solid var(--line);background:#fffefa;border-radius:15px;overflow-wrap:anywhere}
+article{padding:clamp(18px,3vw,36px);padding-top:clamp(15px,2vw,22px)}.head span{color:var(--accent);font-weight:650}.head i{margin:0 6px;color:#b0aca1;font-style:normal}
+button,summary{cursor:pointer;-webkit-tap-highlight-color:transparent}button{font:600 14px/1.5 system-ui;border:1px solid #cad7ca;border-radius:8px;color:var(--accent);background:#f8fcf7;padding:8px 15px;flex:none}
+button:hover{background:var(--soft)}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #9f582a;outline-offset:2px}
+h3{text-wrap:balance;font-size:clamp(21px,2.45vw,29px);line-height:1.4;letter-spacing:-.02em;margin:8px 0 22px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.11fr);gap:clamp(24px,4.2vw,58px)}.copycol{min-width:0}
+.cover{display:flex;gap:13px;align-items:baseline;padding:12px 16px;background:var(--soft);color:var(--accent);border-radius:9px;font-weight:620;font-size:18px}.cover b,aside b{font-size:13px;flex:none}
+.body,.cue dd{white-space:pre-wrap}.body{margin:18px 0;line-height:1.92}.body[lang=en]{font-size:18px;line-height:1.62}.tags{font-size:14px;color:var(--accent);line-height:2}
+aside{margin-top:20px;border-left:2px solid #c48c64;padding-left:14px;color:#714127;font-size:14px}aside b{display:block;margin-bottom:3px}
+.plan{font-size:15px}.plan h4{font-size:16px;line-height:1.45;margin-bottom:10px}.plan h4:not(:first-child){margin-top:21px}ol{padding-left:21px}.plan li{padding-left:5px;margin-bottom:8px}.plan li::marker,.time{font-size:14px;color:var(--coffee);font-weight:650;font-variant-numeric:tabular-nums}
+#douyin .plan>ol{padding:0;list-style:none}#douyin .plan>ol li{padding:0 0 8px;border-bottom:1px solid var(--line)}
+.shot+.shot{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}.time{font-size:16px;margin-bottom:9px}.cue{display:grid;grid-template-columns:56px minmax(0,1fr);gap:3px;margin-bottom:8px}.cue dt{font-size:14px;color:var(--mute)}.cue dd[lang=en]{font-size:17px;font-weight:600;color:var(--accent)}
+summary{list-style:none;display:flex;align-items:center;gap:14px;font-weight:600;line-height:1.55}summary::-webkit-details-marker{display:none}summary::after{content:"";height:8px;width:8px;flex:none;border:solid var(--accent);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-4px 3px 0 auto}
+details[open]>summary::after{transform:rotate(225deg);margin-top:4px}summary:hover{color:var(--accent)}.extra{margin-top:18px;border-top:1px solid var(--line)}.extra summary{padding:16px 0 4px;color:var(--accent);font-size:15px}.extra[open] summary{padding-bottom:1px}
+.batch{margin:32px 0 5px}.row{margin-bottom:13px}.row h3{font-size:22px;margin:0}.row small{margin-left:6px;font-weight:500}.toggle{background:transparent}
+.entry{margin-bottom:9px;border-radius:10px}.entry>summary{padding:19px 24px}.num{color:var(--coffee);font-size:14px;font-variant-numeric:tabular-nums}.entry article{border:none;border-top:1px solid var(--line);border-radius:0;padding-top:20px}.entry article h3{display:none}.entry .head{margin-bottom:14px}.entry[open]>summary{color:var(--accent);background:#f4f7f1;border-radius:9px 9px 0 0}
+footer{padding:0 0 38px}body:not(.enhanced) button{display:none}
+@media(max-width:780px){header{padding:24px 0 19px}.grid{grid-template-columns:1fr;gap:22px}.plan{border-top:1px solid var(--line);padding-top:18px}.copycol{display:block}nav{gap:10px;justify-content:space-between}nav a{font-size:14px}.entry>summary{padding:17px 15px;gap:10px}.entry article{padding-top:14px}.extra{margin-top:13px}.batch{margin-top:25px}}
+@media(max-width:600px){header svg{display:none}header p,footer{font-size:13px}.logo{font-size:21px}.logo span{font-size:14px}nav{display:grid;grid-template-columns:repeat(6,1fr);gap:0 4px;padding:5px 0}nav a{grid-column:span 2;padding:8px 0;border:0;border-radius:6px;text-align:center;line-height:1.6}nav a:nth-last-child(-n+2){grid-column:span 3}a[aria-current]{background:var(--accent);color:white}.platform{scroll-margin-top:110px}main{padding:15px 0}.cover{font-size:17px}.body{line-height:1.8}button{padding:8px 11px}.head{font-size:13px}.cue{grid-template-columns:49px minmax(0,1fr)}h3{margin:10px 0 16px}}
+@media print{.bar,button,summary::after,header svg{display:none}.enhanced h2{position:static;clip-path:none;width:auto;height:auto}.platform[hidden]{display:block}header,main,footer{width:100%}header{padding:0 0 12px}.platform+.platform,.entry{break-before:page}.grid{gap:24px}article,.entry{border:0;padding:0}.entry>summary{padding:0 0 12px}summary{break-after:avoid}body,.plan{font-size:11pt}}
+</style>
+</head>
+<body>
+<header><div><div class="logo">Fold Café<span>折页咖啡</span></div><h1>双刻度试饮杯 · 广告精选</h1><p>五个平台，17 篇原稿。小红书、抖音分别保留首篇和整批的盲评选择。</p></div>
+<svg viewBox="0 0 230 145" fill="none" aria-hidden="true">
+<ellipse cx="117" cy="132" rx="98" ry="6" fill="#e6e0d4"/>
+<g stroke="#2b4f44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 25L43 120C44 133 101 133 102 120L113 25" fill="#fbfcf6"/><path d="M39 83Q73 91 107 83L102 120C101 133 44 133 43 120Z" fill="#76432d"/><ellipse cx="72.5" cy="83" rx="34" ry="5.4" fill="#513022"/><ellipse cx="72.5" cy="25" rx="40.5" ry="6.5" fill="#f4f7f1"/>
+<path d="M118 25L129 120C130 133 187 133 188 120L199 25" fill="#fbfcf6"/><path d="M121.5 55Q158 66 195.5 55L188 120C187 133 130 133 129 120Z" fill="#c88352"/><ellipse cx="158.5" cy="55" rx="37.1" ry="5.7" fill="#e3ac79"/><ellipse cx="158.5" cy="25" rx="40.5" ry="6.5" fill="#f4f7f1"/>
+<g id="marks"><path d="M72 45C70 50 65 54 65 58A7 7 0 0 0 79 58C79 54 74 50 72 45Z" fill="white"/><ellipse transform="rotate(32 72 87)" cx="72" cy="87" rx="7" ry="10" stroke="#f8d8ab" fill="#302219" stroke-width="1.5"/><path d="M77 79C69 82 76 91 67 95" stroke="#f8d8ab" stroke-width="1.5"/></g><use href="#marks" x="86"/>
+<path d="M40 37L44 69 M126 37L130 69" stroke="#e5e9dd" stroke-width="3"/></g></svg>
+</header><div class="bar"><nav aria-label="平台"><a href="#xhs" data-page="xhs">小红书</a><a href="#douyin" data-page="douyin">抖音</a><a href="#tiktok" data-page="tiktok">TikTok</a><a href="#instagram" data-page="instagram">Instagram Reels</a><a href="#youtube" data-page="youtube">YouTube Shorts</a></nav></div>
+<main><section id="xhs" class="platform" aria-label="小红书"><h2>小红书</h2><article data-entry="xhs-0">
+<div class="head"><div><span>首篇胜出</span><i> / </i>图文</div><button type="button" class="copy" aria-label="复制正文 · 上班族周六试喝黑咖啡，只尝一口呢">复制正文</button></div>
+<h3>上班族周六试喝黑咖啡，只尝一口呢</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>能只喝一口黑的吗</span></div>
+<p class="body" lang="zh-CN">可以，黑咖啡尝一口，剩下的就能添牛奶。
+平时上班喝拿铁，偶尔也想知道，没加奶之前这杯是什么味道？
+
+折页咖啡的透明试饮杯上有两个小图案。
+🫘 黑豆处停手，尝一口原味。
+💧 往同一杯添牛奶，到白色奶滴处停手，尝拿铁。
+
+想尝原味的那一口，留在加奶之前。
+
+周六，折页咖啡南门店可到店试喝。
+
+如果只尝一口，你愿意试试黑咖啡吗？</p><div class="tags">#折页咖啡　#黑咖啡　#双刻度试饮杯　#拿铁　#上班族喝咖啡　#周六去哪儿　#咖啡试喝</div></div>
+<div class="plan"><h4>配图建议</h4><ol><li>首图实拍：透明杯靠右，黑咖啡到下刻度，另一只手拿着牛奶悬在杯口外，左上留白写主问题。</li><li>动作特写：手握杯子提离桌面，黑豆图案朝镜头，画面上方留白写尝一口原味。</li><li>定机位连拍：杯子放回原位，手添牛奶至白滴，深色咖啡和白色奶流形成反差，右侧留白。</li><li>尾图实拍：手指沿杯壁从黑豆移向白滴，用两帧并排展示顺序，下方留白写南门店周六试喝。</li></ol><h4>拍摄清单</h4><ol><li>黑咖啡到豆形的杯身正面照</li><li>拿起杯子和放回杯子的连续画面</li><li>牛奶停在杯口外及倒至滴形的画面</li></ol><details class="extra"><summary>逐页分镜</summary><h4>分镜</h4><ol><li>第1页｜黑咖啡停在黑豆处，牛奶还没倒进去。能只喝一口黑的吗？</li><li>第2页｜手把杯子拿起，移出画面。先尝一口原味。</li><li>第3页｜杯子回到桌面，添奶到白滴。接着尝拿铁。</li><li>第4页｜两次停手画面并排。黑豆尝原味，白滴尝拿铁。南门店周六可试喝。只尝一口愿意吗？</li></ol></details></div></div></article><div class="batch"><div class="row"><h3>整批胜出 <small>6 篇</small></h3><button type="button" class="toggle" aria-expanded="false">展开全部</button></div><details class="entry"><summary><span class="num">01</span>拿铁党周六试咖啡，奶晚倒一口</summary><article data-entry="xhs-1">
+<div class="head"><div><span>整批选稿　01 / 06</span><i> / </i>图文</div><button type="button" class="copy" aria-label="复制正文 · 拿铁党周六试咖啡，奶晚倒一口">复制正文</button></div>
+<h3>拿铁党周六试咖啡，奶晚倒一口</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>奶能晚一口倒吗？</span></div>
+<p class="body" lang="zh-CN">喝惯拿铁，想知道黑咖啡什么味？把加奶的动作往后挪一口。
+
+判断的标准就一个：今天想不想尝到加奶前的咖啡？
+
+加奶时机对照表
+只想喝拿铁｜照平时的习惯加奶。
+还想尝尝原味｜黑咖啡倒到黑豆，先尝一口。再往同一杯添奶，到白奶滴就停，尝拿铁。
+
+折页咖啡的透明双刻度试饮杯，把这两个停下来的位置画在了杯壁上。南门店周六可以试喝。
+
+把这张加奶时机对照表存下来。</p><div class="tags">#折页咖啡　#双刻度试饮杯　#黑咖啡　#拿铁党　#上班族咖啡　#周六探店　#咖啡试喝　#咖啡怎么喝</div></div>
+<div class="plan"><h4>配图建议</h4><ol><li>首图实拍｜黑豆前停住的牛奶。手机平视透明杯，黑咖啡已到豆形，手握牛奶悬在杯口外，深色咖啡与浅色牛奶分居左右，上方留白。</li><li>动作对照｜固定机位拍手把牛奶移开、指尖点黑豆，再拍手指从黑豆移到白奶滴，透明杯壁正对镜头，右侧留白。</li><li>尾图实拍｜同杯添奶到白奶滴，手扶杯底，左侧留白排两种加奶时机及南门店周六试喝信息。</li></ol><h4>拍摄清单</h4><ol><li>黑咖啡到豆形时牛奶悬停的侧面照</li><li>手指依次点两处刻度的近照</li><li>添奶到白奶滴的定格照</li></ol><details class="extra"><summary>逐页分镜</summary><h4>分镜</h4><ol><li>第1页｜牛奶悬在杯口外，奶能晚一口倒吗？</li><li>第2页｜指尖点黑豆，想尝原味就先在这里停。</li><li>第3页｜同杯添奶到白奶滴，加奶后再尝拿铁。</li><li>第4页｜两种加奶时机对照表，附南门店周六试喝信息和收藏提示。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">02</span>上班族初试黑咖啡，先看哪颗？</summary><article data-entry="xhs-2">
+<div class="head"><div><span>整批选稿　02 / 06</span><i> / </i>图文</div><button type="button" class="copy" aria-label="复制正文 · 上班族初试黑咖啡，先看哪颗？">复制正文</button></div>
+<h3>上班族初试黑咖啡，先看哪颗？</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>咖啡倒到哪颗？</span></div>
+<p class="body" lang="zh-CN">第一次用双刻度试饮杯，黑咖啡倒到下面那颗黑豆就停。
+
+上面的白奶滴要等尝过一口原味才用。它标的是添奶后整杯的液面，单独倒多少牛奶，得看刚才喝掉了多少。
+
+折页咖啡的杯壁读法
+黑豆｜倒咖啡，停，尝一口。
+白奶滴｜往原杯添奶，停，再尝一口。
+
+你第一眼会把哪颗图案当成倒咖啡的终点？</p><div class="tags">#折页咖啡　#双刻度试饮杯　#黑咖啡新手　#上班族　#桌面咖啡　#拿铁　#咖啡入门　#试喝指南</div><aside><b>拍前核对</b>第一步先倒黑咖啡。首图要避免让人以为下刻度是用来量牛奶的。</aside></div>
+<div class="plan"><h4>配图建议</h4><ol><li>首图微距｜黑豆前停住的牛奶。透明空杯置于深浅交界的桌面背景前，手拿牛奶停在黑豆旁，食指指向下刻度，左上留白。</li><li>读图实拍｜手机与液面齐平，黑咖啡倒至豆形，手指从黑豆移到白奶滴，杯壁两图案完整可见，右侧留白。</li><li>尾图对照｜同机位拍尝一口后的液面和添奶后的液面，左右拼图保留透明杯底，顶部留白写整杯液面读法。</li></ol><h4>拍摄清单</h4><ol><li>空杯两处图案清晰近照</li><li>倒至黑豆的液面照</li><li>实际尝一口后与添奶后的同机位照片</li></ol><details class="extra"><summary>逐页分镜</summary><h4>分镜</h4><ol><li>第1页｜空杯两颗图案，咖啡倒到哪颗？</li><li>第2页｜黑咖啡液面碰到下方黑豆，停手。</li><li>第3页｜尝一口后再添奶，白奶滴指整杯液面。</li><li>第4页｜黑豆和白奶滴读法卡，邀请读者说第一眼的判断。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">03</span>周六试黑咖啡，拿铁党只尝一口呢</summary><article data-entry="xhs-3">
+<div class="head"><div><span>整批选稿　03 / 06</span><i> / </i>图文</div><button type="button" class="copy" aria-label="复制正文 · 周六试黑咖啡，拿铁党只尝一口呢">复制正文</button></div>
+<h3>周六试黑咖啡，拿铁党只尝一口呢</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>剩下的怎么办？</span></div>
+<p class="body" lang="zh-CN">黑咖啡只想尝一口，剩下的呢？留在原杯里，添牛奶喝拿铁。
+
+在折页咖啡，黑咖啡倒到杯壁的黑豆，端起来尝一口原味。杯子放回桌面，刚好轮到上面那颗白奶滴。
+
+一只杯子的两次端起
+第一次｜黑咖啡到黑豆，尝原味。
+第二次｜剩下的咖啡添奶到白奶滴，尝拿铁。
+
+南门店周六可以到店试喝。
+
+如果只需要先尝一口，你愿意试试原味吗？</p><div class="tags">#折页咖啡　#黑咖啡　#双刻度试饮杯　#拿铁党　#上班族周末　#南门店　#咖啡尝鲜　#周六探店</div></div>
+<div class="plan"><h4>配图建议</h4><ol><li>首图实拍｜放回原位的半途咖啡。平视桌面，手刚放下实际尝过一口的透明杯，牛奶靠在右后方，黑色液面与白奶形成反差，左上留白。</li><li>动作连拍｜固定手机，手指从黑豆移到白奶滴，另一只手把牛奶移到杯口，透明杯底始终留在画面中央，左侧留白。</li><li>尾图实拍｜同一只手从原位端起添奶后的杯子，浅色液体衬出黑豆图案，右侧留白写两次端杯顺序和试喝时间地点。</li></ol><h4>拍摄清单</h4><ol><li>实际尝一口后手放杯的瞬间</li><li>牛奶进入原杯的近照</li><li>同一位置两次端杯的照片</li></ol><details class="extra"><summary>逐页分镜</summary><h4>分镜</h4><ol><li>第1页｜尝过一口的咖啡放回桌上，剩下的怎么办？</li><li>第2页｜牛奶倒进原杯，剩下的咖啡接着用。</li><li>第3页｜液面到白奶滴，再次端起同一杯。</li><li>第4页｜两次端杯清单，附南门店周六试喝和尝鲜问题。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">04</span>上班族选咖啡，2口能比出什么</summary><article data-entry="xhs-4">
+<div class="head"><div><span>整批选稿　04 / 06</span><i> / </i>图文</div><button type="button" class="copy" aria-label="复制正文 · 上班族选咖啡，2口能比出什么">复制正文</button></div>
+<h3>上班族选咖啡，2口能比出什么</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>还能喝回第一口吗？</span></div>
+<p class="body" lang="zh-CN">一杯咖啡加了奶，还能回头再尝原味吗？这只双刻度试饮杯只能按顺序尝。
+
+选喝法，先看你想怎么比。想来回交替尝，两种饮品得分开留着。想知道手里这杯咖啡加奶前后自己偏爱哪一口，折页这只杯子就能试。
+
+两口对照单
+① 黑咖啡到黑豆，尝一口。记下还想不想再喝一口原味。
+② 同杯添奶到白奶滴，尝拿铁。再问自己同一个问题。
+
+把这份两口对照单存着，试喝时照着记。</p><div class="tags">#折页咖啡　#双刻度试饮杯　#黑咖啡和拿铁　#上班族咖啡　#周末试喝　#咖啡对比　#咖啡新手　#口味记录</div></div>
+<div class="plan"><h4>配图建议</h4><ol><li>首图对照｜放回原位的半途咖啡。同一透明杯加奶前后两次放回同一桌面位置，手机固定侧拍拼成左右两格，标明先后，上方留白。</li><li>动作特写｜手指从黑豆移到白奶滴，奶流进入深色咖啡，透明杯壁与液体交界清晰，右侧留白写只能顺序尝。</li><li>尾图实拍｜同一只手两次端杯，杯底与手势对齐，分别截取黑咖啡与添奶后画面，下方留白排两次相同的自测问题。</li></ol><h4>拍摄清单</h4><ol><li>同一机位同杯加奶前后的照片</li><li>奶流刚进入咖啡的瞬间</li><li>两次相同手势的端杯照</li></ol><details class="extra"><summary>逐页分镜</summary><h4>分镜</h4><ol><li>第1页｜同杯前后对照，还能喝回第一口吗？</li><li>第2页｜牛奶倒进咖啡，原味需要在这之前尝。</li><li>第3页｜同杯顺序尝与分开交替尝的适用条件。</li><li>第4页｜两口各问一次还想不想喝，保留可收藏对照单。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">05</span>拿铁党倒咖啡，两声之间喝哪口</summary><article data-entry="xhs-5">
+<div class="head"><div><span>整批选稿　05 / 06</span><i> / </i>图文</div><button type="button" class="copy" aria-label="复制正文 · 拿铁党倒咖啡，两声之间喝哪口">复制正文</button></div>
+<h3>拿铁党倒咖啡，两声之间喝哪口</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>第一声停了喝吗？</span></div>
+<p class="body" lang="zh-CN">倒黑咖啡的声音一停，就端杯吗？在折页的双刻度试饮杯里，先看液面有没有到黑豆。
+
+到了黑豆，先尝一口原味。牛奶等杯子放回桌面再倒，添到上面的白奶滴就停。
+
+可以记成两声水响，中间一口咖啡。
+第一声｜黑咖啡落进透明杯。
+安静这一拍｜尝原味。
+第二声｜牛奶落进刚才那杯咖啡，再尝拿铁。
+
+你的第一口，通常在倒奶前还是倒奶后？</p><div class="tags">#折页咖啡　#双刻度试饮杯　#黑咖啡　#拿铁党　#上班族日常　#桌面咖啡　#咖啡试喝　#喝咖啡的习惯</div></div>
+<div class="plan"><h4>配图建议</h4><ol><li>首图抓拍｜两道液流之间的黑豆水位。手机侧拍黑咖啡最后一滴与透明杯下刻度，手腕正在收回，背景留出上方空白，只写主问题。</li><li>停顿特写｜杯壁黑豆旁的液面横贯画面，手握杯身准备端起，牛奶静置在右后方，左侧留白写拟声词与停顿。</li><li>尾图连拍｜手指从黑豆移到白奶滴，白色奶流从上方进入深色咖啡，右侧留白排两声之间的试喝顺序。</li></ol><h4>拍摄清单</h4><ol><li>收起咖啡时最后一滴的连拍</li><li>黑豆水位与端杯手势特写</li><li>添奶至白奶滴的侧面连拍</li></ol><details class="extra"><summary>逐页分镜</summary><h4>分镜</h4><ol><li>第1页｜画面先给落下的咖啡和拟声字，第一声停了喝吗？</li><li>第2页｜露出黑豆水位，到了这里就尝原味。</li><li>第3页｜静止的杯口与手，下一声来自倒牛奶。</li><li>第4页｜白奶滴水位与两声一口的顺序卡，询问第一口的时机。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">06</span>周六试拿铁，新手看懂3次水位</summary><article data-entry="xhs-6">
+<div class="head"><div><span>整批选稿　06 / 06</span><i> / </i>图文</div><button type="button" class="copy" aria-label="复制正文 · 周六试拿铁，新手看懂3次水位">复制正文</button></div>
+<h3>周六试拿铁，新手看懂3次水位</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>两颗之间就是奶量？</span></div>
+<p class="body" lang="zh-CN">尝过一口黑咖啡，双刻度之间的距离还能当奶量吗？先看杯里剩多少，再看白奶滴在哪里。
+
+折页的透明试饮杯里，喝过一口，液面会从黑豆往下退。添奶就从这个新位置开始，到白奶滴才停。
+
+三次水位对照
+① 倒完咖啡｜液面到黑豆。
+② 尝完原味｜杯子放平，看液面退到哪里。
+③ 添完牛奶｜整杯液面到白奶滴，尝拿铁。
+
+这次加了多少奶，要看第②步到第③步增加的量。光看两个图案，读不出具体毫升数。
+
+折页咖啡南门店周六可到店试喝。
+
+存下这三张水位图，周六试喝时对照。</p><div class="tags">#折页咖啡　#双刻度试饮杯　#拿铁新手　#上班族周末　#南门店试喝　#咖啡加奶　#咖啡教程　#液面对照</div></div>
+<div class="plan"><h4>配图建议</h4><ol><li>首图微距｜两道液流之间的黑豆水位。透明杯放平，手机镜头与液面齐平，手指点黑豆下方实际回落的位置，白奶滴同时入画，顶部留白。</li><li>实物对照｜固定手机拍倒至黑豆、实际尝一口后两个水位，杯底对齐，深色液面像退潮线，手指从黑豆移到白奶滴，右侧留白。</li><li>尾图实拍｜牛奶添到白奶滴后停手，三次真实水位等比例拼排，保留透明杯壁和桌面基准，下方留白写起点、终点与南门店周六试喝。</li></ol><h4>拍摄清单</h4><ol><li>固定机位拍黑咖啡到豆形的照片</li><li>实际尝过一口后杯子放平的照片</li><li>同杯添加牛奶至滴形的照片</li><li>三个阶段杯底对齐的原始照片</li></ol><details class="extra"><summary>逐页分镜</summary><h4>分镜</h4><ol><li>第1页｜黑豆下方的液面，两颗之间就是奶量？</li><li>第2页｜倒咖啡至黑豆，记录第一次水位。</li><li>第3页｜尝一口后放平杯子，液面退到本次添奶起点。</li><li>第4页｜奶流停止，整杯到白奶滴。</li><li>第5页｜三次水位并排，标明本次增加的区间和周六试喝信息。</li></ol></details></div></div></article></details></div></section>
+<section id="douyin" class="platform" aria-label="抖音"><h2>抖音</h2><article data-entry="douyin-0">
+<div class="head"><div><span>首篇胜出</span><i> / </i>口播</div><button type="button" class="copy" aria-label="复制正文 · 喝不惯黑咖啡，只尝一口行吗？">复制正文</button></div>
+<h3>喝不惯黑咖啡，只尝一口行吗？</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>只想尝一口</span></div>
+<p class="body" lang="zh-CN">（牛奶悬在杯口，突然撤开）就想尝一口，行吗？
+（指尖停在黑豆旁）上班喝咖啡的时候。你可能也有过这念头。每天喝的都是拿铁。里面的咖啡什么味？还真有点好奇。可要喝一整杯黑咖啡。又有点打退堂鼓。
+（黑咖啡倒到黑豆处）看这颗小黑豆。咖啡倒到这里就停。上面还空着一截。先把牛奶放一边。端起来尝一口原味。
+（杯子回到原位）这一口尝完了。杯里的咖啡还在。刚才空着的那一截。现在就用得上了。
+（添奶到白奶滴）牛奶添到白滴这里。再尝一口拿铁。折页咖啡这只试饮杯。把原味留给了第一口。
+（定格两颗图案）收藏这个先尝后加的顺序。</p><div class="tags">#折页咖啡　#黑咖啡　#拿铁　#咖啡试饮　#上班族日常</div></div>
+<div class="plan"><h4>分镜</h4><ol><li>01｜近景｜牛奶从杯口撤回｜只想尝一口的顾虑｜3秒</li><li>02｜特写｜指尖点住黑豆刻度｜日常喝拿铁，好奇原味｜8秒</li><li>03｜平视特写｜黑咖啡倒至黑豆｜不想喝整杯，先停在下方｜8秒</li><li>04｜近景｜手端杯移出画面试喝｜留出上方空间，尝原味｜7秒</li><li>05｜特写｜同杯添奶至白滴｜第26秒揭示留空的用途，第二次尝拿铁｜8秒</li><li>06｜平视近景｜指尖从黑豆划到白滴后定格｜折页双刻度，收藏这个先尝后加的顺序。｜7秒</li></ol><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>封面拍牛奶停在杯口，黑豆和白滴同时清晰可见。</li><li>侧面特写黑咖啡液面抵达黑豆。</li><li>末帧保留白滴旁的液面，叠字先尝后加。</li></ol><h4>拍摄清单</h4><ol><li>机位固定在杯身正前方，镜头与黑豆齐平。</li><li>道具用透明试饮杯、黑咖啡、牛奶。</li><li>桌面留出右侧倒奶空间，刻度始终朝前。</li><li>单人双手操作，试喝时杯子移至画外，回位后续拍。</li></ol></details></div></div></article><div class="batch"><div class="row"><h3>整批胜出 <small>6 篇</small></h3><button type="button" class="toggle" aria-expanded="false">展开全部</button></div><details class="entry"><summary><span class="num">01</span>想尝黑咖啡，牛奶先停三秒</summary><article data-entry="douyin-1">
+<div class="head"><div><span>整批选稿　01 / 06</span><i> / </i>口播</div><button type="button" class="copy" aria-label="复制正文 · 想尝黑咖啡，牛奶先停三秒">复制正文</button></div>
+<h3>想尝黑咖啡，牛奶先停三秒</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>牛奶先别倒</span></div>
+<p class="body" lang="zh-CN">牛奶都到杯口了，停！（牛奶悬停，露出黑豆）午休想喝杯拿铁。可又有点好奇。这里头的黑咖啡，到底什么味儿？（指向杯身下方）看这颗黑色的小豆子。黑咖啡倒到这儿。先端起来，尝一口。原味是什么感觉？这会儿就能自己判断。（杯子放回原位）刚才那盒牛奶呢？现在轮到它了。沿着杯口往里添。看上面那颗白色的滴。液面到这儿就停。（定格两个图案）再尝一口拿铁。这就是折页咖啡的试饮杯。想尝原味，也能接着喝拿铁。收藏这两个停手的位置吧。</p><div class="tags">#折页咖啡　#黑咖啡　#拿铁　#上班族日常　#咖啡试喝</div><aside><b>拍前核对</b>标题写「停三秒」，分镜到第 33 秒才添奶。拍摄前需统一标题和动作时间。</aside></div>
+<div class="plan"><h4>分镜</h4><ol><li>01｜0–3秒｜特写｜牛奶在杯口急停，保留轻碰桌面的声音｜牛奶都到杯口了，停！</li><li>02｜3–9秒｜近景｜右手把牛奶移到杯旁｜午休想喝拿铁，又好奇原味。</li><li>03｜9–15秒｜微距｜食指点下方黑豆｜黑咖啡到底什么味儿？</li><li>04｜15–21秒｜特写｜黑咖啡倒至豆形｜黑咖啡倒到这儿。</li><li>05｜21–27秒｜近景｜端杯出画尝一口｜原味自己判断。</li><li>06｜27–33秒｜特写｜转折，杯子放回原位｜刚才那盒牛奶呢？</li><li>07｜33–39秒｜微距｜添奶至白滴｜黑豆处停咖啡，白滴处停牛奶。</li><li>08｜39–45秒｜近景｜端杯出画再尝｜同一杯接着尝拿铁。</li><li>09｜45–50秒｜定格｜并列两次液面实拍帧｜收藏这两个停手的位置吧。</li></ol><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>封面拍牛奶悬在透明杯口，黑豆清晰可见。</li><li>黑豆处停咖啡，白滴处停牛奶。</li><li>杯子放回桌面，保留原味试喝后的液面。</li><li>末帧用两张实拍截帧并列标出两次停手位置。</li></ol><h4>拍摄清单</h4><ol><li>机位固定在杯身正前方，镜头与图案等高。</li><li>道具用透明试饮杯、黑咖啡、牛奶。</li><li>桌面留出牛奶悬停的位置，避免逆光遮住白滴。</li><li>单人仅双手出镜，喝的动作移到画外，保持杯身朝向。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">02</span>杯上两个刻度，黑咖啡倒到哪</summary><article data-entry="douyin-2">
+<div class="head"><div><span>整批选稿　02 / 06</span><i> / </i>口播</div><button type="button" class="copy" aria-label="复制正文 · 杯上两个刻度，黑咖啡倒到哪">复制正文</button></div>
+<h3>杯上两个刻度，黑咖啡倒到哪</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>倒到上面吗</span></div>
+<p class="body" lang="zh-CN">黑咖啡要倒这么高？（指尖点白滴，咖啡悬在杯边）拿到这只透明杯。上面有颗白色的滴。下面还有颗黑豆。两个位置差了一截。（手指移到黑豆）要是想尝加奶前的味道，得给牛奶留个位置。看清下面这颗豆。黑咖啡在这里停。端起来尝一口。（放回杯子）再看上面的白滴。这回往杯里添牛奶。液面碰到白滴就停。再尝尝这口拿铁。（两处刻度同框）原来上面那个位置，留给第二次试喝。折页咖啡南门店，周六可以到店试喝。把最后这张刻度图存下来吧。</p><div class="tags">#折页咖啡　#咖啡入门　#双刻度试饮杯　#拿铁　#周六去哪儿</div></div>
+<div class="plan"><h4>分镜</h4><ol><li>01｜0–3秒｜微距｜指尖点白滴，轻敲杯壁收音｜黑咖啡要倒这么高？</li><li>02｜3–9秒｜特写｜空杯正面移近镜头｜上面白滴，下面黑豆。</li><li>03｜9–15秒｜微距｜指尖从白滴下移至黑豆｜给牛奶留个位置。</li><li>04｜15–21秒｜特写｜黑咖啡倒到黑豆｜黑咖啡在这里停。</li><li>05｜21–26秒｜近景｜端杯出画｜尝一口原味。</li><li>06｜26–32秒｜特写｜转折，指尖移向上方白滴｜这回轮到牛奶。</li><li>07｜32–38秒｜微距｜牛奶添至滴形｜黑豆处停咖啡，白滴处停牛奶。</li><li>08｜38–44秒｜近景｜端起拿铁出画｜上面留给第二次试喝。</li><li>09｜44–50秒｜定格｜杯身实拍图标注两处用途，角落注明南门店周六｜把最后这张刻度图存下来吧。</li></ol><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>封面用手指指着白滴，黑咖啡停在杯外。</li><li>空杯侧光拍清上下两个图案。</li><li>黑豆处停咖啡，白滴处停牛奶。</li><li>结尾用实拍杯身加两行短字幕标记顺序。</li></ol><h4>拍摄清单</h4><ol><li>机位采用杯身平视固定镜头，另拍一条图案微距。</li><li>道具用同一只透明试饮杯、黑咖啡、牛奶。</li><li>空杯先拍完整图案，倒完后用实拍帧做对照。</li><li>单人双手操作，食指从画面同一侧进入，避免挡住液面。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">03</span>黑咖啡尝一口就想推开怎么办</summary><article data-entry="douyin-3">
+<div class="head"><div><span>整批选稿　03 / 06</span><i> / </i>口播</div><button type="button" class="copy" aria-label="复制正文 · 黑咖啡尝一口就想推开怎么办">复制正文</button></div>
+<h3>黑咖啡尝一口就想推开怎么办</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>才一口就推开</span></div>
+<p class="body" lang="zh-CN">才喝一口，就推走了？（黑咖啡被推远，白滴朝镜头）上班间隙想换个口味。黑咖啡看着挺好奇。可要喝完这么一杯，心里又有点打鼓。（空杯回放）看看刚才这一口。黑咖啡倒到小黑豆。端起来，尝尝原味。到这里，已经尝过了。（手停在杯旁）要是还想喝拿铁呢？把刚才那杯拉回来。杯上还有一颗白滴。牛奶往原杯里添。到白滴这儿停下来。（端杯再尝）刚才推走的是黑咖啡。拉回来，能接着尝拿铁。折页咖啡这只试饮杯，同一杯，试两次。换成你，这杯会拉回来吗？</p><div class="tags">#折页咖啡　#上班族咖啡　#黑咖啡　#拿铁　#咖啡尝鲜</div></div>
+<div class="plan"><h4>分镜</h4><ol><li>01｜0–3秒｜近景｜手把杯子推远，收录杯底滑动声｜才喝一口，就推走了？</li><li>02｜3–9秒｜特写｜手指停在杯沿外侧｜想换口味，又怕喝不惯。</li><li>03｜9–15秒｜微距｜回放黑咖啡倒至黑豆｜看看刚才这一口。</li><li>04｜15–21秒｜近景｜端杯出画尝原味｜到这里，已经尝过了。</li><li>05｜21–27秒｜中近景｜杯子放回远端｜要是还想喝拿铁呢？</li><li>06｜27–33秒｜近景｜转折，手把同一只杯拉回｜把刚才那杯拉回来。</li><li>07｜33–39秒｜特写｜牛奶添至白滴，字幕原样呈现“推远黑豆杯，拉回添到白滴”｜牛奶往原杯里添。</li><li>08｜39–45秒｜近景｜端杯出画再尝｜拉回来，能接着尝拿铁。</li><li>09｜45–51秒｜定格｜手停在原杯旁，露出白滴和拿铁｜换成你，这杯会拉回来吗？</li></ol><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>封面用手掌把有黑咖啡的杯子推向桌面远端。</li><li>推远黑豆杯，拉回添到白滴。</li><li>特写保留添奶时杯中颜色的实际变化。</li><li>末帧用开头和结尾相同机位拍手停在杯边。</li></ol><h4>拍摄清单</h4><ol><li>机位固定在桌面斜前方，预留一段纵向推拉距离。</li><li>道具用双刻度杯、咖啡、牛奶。</li><li>先顺拍完整试喝过程，再把推杯镜头剪到开头。</li><li>仅双手出镜，轻推轻拉，保证杯身图案一直朝向镜头。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">04</span>周六试两种咖啡，第二只杯呢</summary><article data-entry="douyin-4">
+<div class="head"><div><span>整批选稿　04 / 06</span><i> / </i>口播</div><button type="button" class="copy" aria-label="复制正文 · 周六试两种咖啡，第二只杯呢">复制正文</button></div>
+<h3>周六试两种咖啡，第二只杯呢</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>第二只杯呢</span></div>
+<p class="body" lang="zh-CN">第二只杯，放哪儿？（手把透明杯推到左边）周六想试两种味道。黑咖啡想尝一口。拿铁也想尝一口。桌上先腾出个位置。（右手在空位等一下）左边这只杯先用上。黑咖啡倒到黑豆。端起来，尝一口原味。杯子照旧放回左边。（牛奶移入右边空位）右边等来的，是牛奶。把左边那杯拉回来。牛奶添到白滴。第二口拿铁就能尝了。（手指点回原杯）折页咖啡南门店，周六可以这样试喝。两种味道先后尝。没法留着原味来回比。你想先后尝，还是并排比？</p><div class="tags">#折页咖啡　#周六试喝　#咖啡日常　#拿铁　#黑咖啡</div></div>
+<div class="plan"><h4>分镜</h4><ol><li>01｜0–3秒｜俯拍｜杯子推向左前方，收录滑动声｜第二只杯，放哪儿？</li><li>02｜3–9秒｜俯拍｜右手在空位比出放杯手势｜两种味道都想尝。</li><li>03｜9–15秒｜特写｜黑咖啡倒到豆形｜左边这只杯先用上。</li><li>04｜15–21秒｜近景｜端杯出画尝原味｜尝一口原味。</li><li>05｜21–27秒｜俯拍｜把杯子推回左前方｜杯子照旧放回左边。</li><li>06｜27–32秒｜俯拍｜转折，牛奶移入右侧空位｜右边等来的，是牛奶。</li><li>07｜32–37秒｜近景｜把原杯拉回近处｜推远黑豆杯，拉回添到白滴。</li><li>08｜37–43秒｜特写｜牛奶添到白滴｜第二口拿铁就能尝了。</li><li>09｜43–49秒｜近景｜指尖点同一只杯，字幕注明南门店周六｜两种味道先后尝。</li><li>10｜49–54秒｜定格｜原杯和右侧空位同框｜你想先后尝，还是并排比？</li></ol><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>封面一只双刻度杯靠左，右手在空位做放杯动作。</li><li>俯拍右边空位换成牛奶，左边保留原杯。</li><li>推远黑豆杯，拉回添到白滴。</li><li>末帧只保留一只试饮杯，花字写“先后尝”。</li></ol><h4>拍摄清单</h4><ol><li>手机固定俯拍桌面，补拍杯身平视特写。</li><li>只用一只透明试饮杯、黑咖啡和牛奶，右侧空位无需额外道具。</li><li>单人双手出镜，左手移动杯子，右手移动牛奶。</li><li>推杯方向统一为左前方，拉回时保持图案朝前，避免剪辑造成换杯错觉。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">05</span>咖啡别一口气倒完，试试停两回</summary><article data-entry="douyin-5">
+<div class="head"><div><span>整批选稿　05 / 06</span><i> / </i>口播</div><button type="button" class="copy" aria-label="复制正文 · 咖啡别一口气倒完，试试停两回">复制正文</button></div>
+<h3>咖啡别一口气倒完，试试停两回</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>一口气还是两口</span></div>
+<p class="body" lang="zh-CN">这一口气，得断两回。（咖啡刚到黑豆就停）平时想喝拿铁，咖啡倒完，牛奶就跟上。要是今天想尝原味，这两个动作之间，得空出一口。（指尖点黑豆）看杯里的黑咖啡。液面到了小黑豆。停一下，端起来尝。记住刚才那口的感觉。（原杯回到画面）现在再往里添牛奶。看着液面往上走。碰到白滴，再停一下。端起来，尝第二口。（两次停顿画面并列）直接加奶，尝到的是加奶后的味道。中间停一口，才有前后两次试喝。这是折页咖啡的双刻度杯。把这段存着，下次跟着停两回。</p><div class="tags">#折页咖啡　#咖啡喝法　#原味咖啡　#拿铁　#试喝指南</div></div>
+<div class="plan"><h4>分镜</h4><ol><li>01｜0–3秒｜微距｜咖啡流到黑豆即断，保留断流声｜这一口气，得断两回。</li><li>02｜3–9秒｜近景｜牛奶靠近杯口｜平时咖啡倒完，牛奶就跟上。</li><li>03｜9–14秒｜特写｜牛奶退回桌面｜想尝原味，中间空出一口。</li><li>04｜14–20秒｜微距｜指尖轻点黑豆｜液面到了小黑豆。</li><li>05｜20–25秒｜近景｜端杯出画尝第一口｜记住刚才那口的感觉。</li><li>06｜25–31秒｜特写｜原杯放回原处｜现在再往里添牛奶。</li><li>07｜31–37秒｜微距｜转折，添奶到白滴断流｜黑豆停一口，白滴再一口。</li><li>08｜37–43秒｜近景｜端杯出画尝第二口｜直接加奶，尝到的是加奶后的味道。</li><li>09｜43–49秒｜特写｜并列两次端杯前的实拍帧｜中间停一口，才有前后两次试喝。</li><li>10｜49–54秒｜定格｜两处刻度分别标注第一口和第二口｜把这段存着，下次跟着停两回。</li></ol><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>封面拍咖啡液流刚断开的瞬间，黑豆位于画面中央。</li><li>黑豆停一口，白滴再一口。</li><li>相同机位截取两次端杯前的液面。</li><li>结尾并列黑豆和白滴两张实拍帧，标明第一口和第二口。</li></ol><h4>拍摄清单</h4><ol><li>手机固定平视杯身，锁定对焦和曝光。</li><li>道具为双刻度杯、黑咖啡、牛奶。</li><li>单人双手操作，先拍完整顺序，保留两段真实断流声。</li><li>两个停顿都留出干净静帧，方便静音观看和截图。</li></ol></details></div></div></article></details><details class="entry"><summary><span class="num">06</span>爱喝拿铁，黑咖啡也对你胃口吗</summary><article data-entry="douyin-6">
+<div class="head"><div><span>整批选稿　06 / 06</span><i> / </i>口播</div><button type="button" class="copy" aria-label="复制正文 · 爱喝拿铁，黑咖啡也对你胃口吗">复制正文</button></div>
+<h3>爱喝拿铁，黑咖啡也对你胃口吗</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>哪一口对胃口</span></div>
+<p class="body" lang="zh-CN">挡住白滴，你还想喝吗？（指腹遮住白滴，露出黑豆）平时点拿铁很干脆。轮到黑咖啡，就有点拿不准。光看杯里这片黑，能猜出自己喜不喜欢吗？（指尖移到黑豆）黑咖啡倒到这颗豆。先尝一口。要是现在不加奶，还想再喝一口吗？（露出白滴）记住自己的答案。再往同一杯里添奶。液面到白滴，停。尝尝这口拿铁。这回还想再喝吗？（两次液面同框）杯子能告诉你倒到哪。哪一口更对胃口，得自己尝。折页咖啡南门店，周六可以到店试喝。两口尝完，你更喜欢哪一口？</p><div class="tags">#折页咖啡　#咖啡口味　#拿铁爱好者　#黑咖啡初尝　#周六试喝</div></div>
+<div class="plan"><h4>分镜</h4><ol><li>01｜0–3秒｜微距｜指腹遮住白滴，收录指尖轻触杯壁声｜挡住白滴，你还想喝吗？</li><li>02｜3–9秒｜近景｜手握杯身停住｜点拿铁很干脆，黑咖啡拿不准。</li><li>03｜9–15秒｜特写｜杯身靠近镜头露出深色液面｜看颜色能猜出喜不喜欢吗？</li><li>04｜15–21秒｜微距｜回放黑咖啡倒至黑豆｜黑咖啡倒到这颗豆。</li><li>05｜21–27秒｜近景｜端杯出画尝原味｜不加奶，还想再喝一口吗？</li><li>06｜27–32秒｜特写｜转折，指腹移开露出白滴｜记住自己的答案。</li><li>07｜32–38秒｜微距｜牛奶添至白滴｜黑豆停一口，白滴再一口。</li><li>08｜38–44秒｜近景｜端杯出画尝拿铁｜这回还想再喝吗？</li><li>09｜44–50秒｜特写｜手指从黑豆移到白滴，字幕注明南门店周六｜哪一口对胃口，得自己尝。</li><li>10｜50–55秒｜定格｜两次试喝前的杯身实拍帧并列｜两口尝完，你更喜欢哪一口？</li></ol><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>封面用指腹遮白滴，只露出黑豆和咖啡液面。</li><li>黑豆停一口，白滴再一口。</li><li>指尖移开后，拍出上方白滴与下方黑豆的完整关系。</li><li>末帧左右并列两种液面，各标一次“还想喝吗”。</li></ol><h4>拍摄清单</h4><ol><li>正面固定机位拍杯身，近距离补拍手指遮挡白滴的动作。</li><li>道具只用透明双刻度杯、黑咖啡、牛奶。</li><li>仅一双手出镜，指腹只遮上方图案，保留下刻度。</li><li>保持两次拍摄光线一致，保留真实液体颜色，不用调色模拟口味。</li></ol></details></div></div></article></details></div></section>
+<section id="tiktok" class="platform" aria-label="TikTok"><h2>TikTok</h2><article data-entry="tiktok-0">
+<div class="head"><div><span>平台胜出</span><i> / </i>12 秒 · 无口播</div><button type="button" class="copy" aria-label="复制正文 · Watch the Coffee Bean Disappear">复制正文</button></div>
+<h3>Watch the Coffee Bean Disappear</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>Watch the bean disappear</span></div>
+<p class="body" lang="en">Curious about black coffee but usually order a latte? Try a sip at the bean, then add milk to the drop. Come taste both in one cup at a U.S. Fold Café location on Saturday.</p><div class="tags">#FoldCafe　#CoffeeTok　#BlackCoffee　#Latte　#CoffeeTasting</div><aside><b>拍前核对</b>先试拍黑咖啡到达下刻度的瞬间，确认黑豆图形能否隐入液面。</aside></div>
+<div class="plan"><section class="shot"><div class="time">0–4 秒</div><dl><div class="cue"><dt>机位</dt><dd lang="zh-CN">竖屏9:16，固定正面近景，镜头略低于黑豆中心，杯口和杯底均入画。</dd></div><div class="cue"><dt>动作</dt><dd lang="zh-CN">0至1秒，左手从左侧捏住杯底，右手由画外倒咖啡，开场英文出现。1至3.5秒，液面上升至黑豆，黑色图形与咖啡重叠。3.5至4秒停倒，开场字消失。</dd></div><div class="cue"><dt>画面字</dt><dd lang="en">Watch the bean disappear.</dd></div><div class="cue"><dt>中译</dt><dd lang="zh-CN">看，咖啡豆要消失了。</dd></div><div class="cue"><dt>声音</dt><dd lang="zh-CN">保留真实倒咖啡声，停倒时声音干净收住。</dd></div><div class="cue"><dt>实拍</dt><dd lang="zh-CN">使用桌面原有浅色背景和侧面自然光，锁定对焦与曝光；英文后期叠在杯口上方。若豆形仍明显可见，开场改用备选标题 One Cup, Two Coffee Tastes，并同步替换封面和开场字。</dd></div></dl></section><section class="shot"><div class="time">4–6.5 秒</div><dl><div class="cue"><dt>机位</dt><dd lang="zh-CN">沿用固定正面近景，杯身中心位置不变。</dd></div><div class="cue"><dt>动作</dt><dd lang="zh-CN">4秒出现第一口提示，左手握住杯身侧面向上举出画面，在画外实际尝一小口。杯子回落，6.5秒杯底触桌，提示消失。</dd></div><div class="cue"><dt>画面字</dt><dd lang="en">First sip: black coffee.</dd></div><div class="cue"><dt>中译</dt><dd lang="zh-CN">第一口，尝黑咖啡。</dd></div><div class="cue"><dt>声音</dt><dd lang="zh-CN">短暂安静后接杯底落桌的轻响。</dd></div><div class="cue"><dt>实拍</dt><dd lang="zh-CN">杯底越过画面上沿后硬切到同一只杯子从上方落回，保留真实喝过一口后的液面，图形重新朝前；文字后期叠加。</dd></div></dl></section><section class="shot"><div class="time">6.5–12 秒</div><dl><div class="cue"><dt>机位</dt><dd lang="zh-CN">固定正面近景，聚焦两个图形之间的杯壁。</dd></div><div class="cue"><dt>动作</dt><dd lang="zh-CN">6.5至9秒，从右上方添牛奶，杯中出现浅色翻涌，液面抵达白滴时停手。9至12秒，手离开杯身，结尾英文出现并保持到片尾。</dd></div><div class="cue"><dt>画面字</dt><dd lang="en">One cup. Two tastes.
+Fold Café · Saturday</dd></div><div class="cue"><dt>中译</dt><dd lang="zh-CN">同一杯，两次试喝。
+Fold Café · 周六</dd></div><div class="cue"><dt>声音</dt><dd lang="zh-CN">奶流声接停倒后的短暂安静，突出最后一滴的落水声。</dd></div><div class="cue"><dt>实拍</dt><dd lang="zh-CN">让奶流落在离图形稍远的一侧，以免挡住刻度；停倒后直接保留实拍画面，结尾文字后期叠在杯口上方，不覆盖白滴。</dd></div></dl></section><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>选取黑咖啡液面刚碰到黑豆、白滴仍清晰可见的瞬间作为封面。</li><li>保留实际杯身图形的位置与比例，避免用贴图替换刻度。</li></ol><h4>拍摄清单</h4><ol><li>杯身正对镜头，检查两枚刻度是否清晰。</li><li>实拍咖啡抵达豆形的过程并录下倒液声。</li><li>拍举杯、回杯及牛奶抵达滴形，保留结尾静止画面。</li></ol><h4>拍摄条件</h4><p>1 人 · Fold Café 门店桌面 · 透明双刻度试饮杯1只 · 黑咖啡1份 · 牛奶1份</p></details></div></div></article></section>
+<section id="instagram" class="platform" aria-label="Instagram Reels"><h2>Instagram Reels</h2><article data-entry="instagram-0">
+<div class="head"><div><span>平台胜出</span><i> / </i>12 秒 · 无口播</div><button type="button" class="copy" aria-label="复制正文 · The Only To-Do List I Want on Saturday">复制正文</button></div>
+<h3>The Only To-Do List I Want on Saturday</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>My Saturday to-do list</span></div>
+<p class="body" lang="en">My Saturday to-do list fits on one cup: a sip of black coffee, then a latte. Bring a coworker to Fold Café for a Saturday tasting at a U.S. store.</p><div class="tags">#FoldCafe　#CoffeeBreak　#SaturdayPlans　#CoffeeReels　#LatteLovers</div><aside><b>拍前核对</b>清单从下往上打勾，确保观众能看清先后顺序。</aside></div>
+<div class="plan"><section class="shot"><div class="time">0–4 秒</div><dl><div class="cue"><dt>机位</dt><dd lang="zh-CN">9:16桌面正侧固定中近景，杯子占左侧约一半画幅，图案朝镜头。</dd></div><div class="cue"><dt>动作</dt><dd lang="zh-CN">首帧黑咖啡已在豆形处，黑豆和白滴两项清单贴着杯身右边排列，上行对应白滴，下行对应黑豆。首秒左手食指轻敲黑豆，下行方框变成勾。2秒左手拿起杯子从画面上方离开，画外尝一口，清单留在原位。</dd></div><div class="cue"><dt>画面字</dt><dd lang="en">Saturday to-do list
+☐ 2. ???
+☑ 1. Sip it black</dd></div><div class="cue"><dt>中译</dt><dd lang="zh-CN">周六待办清单
+☐ 2. ？？？
+☑ 1. 尝一口黑咖啡</dd></div><div class="cue"><dt>声音</dt><dd lang="zh-CN">敲击杯壁的清脆单响，杯底随后离桌。</dd></div><div class="cue"><dt>实拍</dt><dd lang="zh-CN">标题和两行清单均为后期字，首帧下行用空框，敲击瞬间换成勾。根据图案高度排版，数字明确从下往上的顺序。杯子完全出画时硬切。</dd></div></dl></section><section class="shot"><div class="time">4–8.5 秒</div><dl><div class="cue"><dt>机位</dt><dd lang="zh-CN">与前镜同一固定位置，杯底落在原桌纹处。</dd></div><div class="cue"><dt>动作</dt><dd lang="zh-CN">4秒杯子落回，咖啡略低于黑豆。5秒左手食指敲一下白滴便移开，上行问号变成英文添奶提示。右手随即从画外倒奶，奶流在透明杯里散开，8.5秒液面刚好到白滴。</dd></div><div class="cue"><dt>画面字</dt><dd lang="en">Saturday to-do list
+☐ 2. Add milk
+☑ 1. Sip it black</dd></div><div class="cue"><dt>中译</dt><dd lang="zh-CN">周六待办清单
+☐ 2. 加牛奶
+☑ 1. 尝一口黑咖啡</dd></div><div class="cue"><dt>声音</dt><dd lang="zh-CN">第二声敲击紧接真实牛奶入杯声。</dd></div><div class="cue"><dt>实拍</dt><dd lang="zh-CN">4至5秒沿用前镜清单，敲到白滴时只替换上行问号。右手让奶流从杯口靠左处落下，保留图案前方的视线。</dd></div></dl></section><section class="shot"><div class="time">8.5–12 秒</div><dl><div class="cue"><dt>机位</dt><dd lang="zh-CN">沿用原机位，连续拍摄，不切换视角。</dd></div><div class="cue"><dt>动作</dt><dd lang="zh-CN">牛奶断流，右手退到画外。上行方框变勾，添奶提示换成拿铁，标题换成品牌和周六，两项文字与杯身图案一起静止至片尾。</dd></div><div class="cue"><dt>画面字</dt><dd lang="en">Fold Café · Saturday
+☑ 2. Latte
+☑ 1. Black coffee</dd></div><div class="cue"><dt>中译</dt><dd lang="zh-CN">折页咖啡 · 周六
+☑ 2. 拿铁
+☑ 1. 黑咖啡</dd></div><div class="cue"><dt>声音</dt><dd lang="zh-CN">断流时复用一次轻敲声作为完成提示，随后安静。</dd></div><div class="cue"><dt>实拍</dt><dd lang="zh-CN">延长上一段实拍尾帧，液面保持自然微动。后期一次替换清单，不另加品牌角标。</dd></div></dl></section><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>封面截取指尖碰到黑豆、白滴旁仍有问号的一帧，文字顺着两枚图案的实际高度排列。</li></ol><h4>拍摄清单</h4><ol><li>将咖啡倒至豆形，找出能看清两枚图案的正面角度。</li><li>分别录清敲豆形和敲滴形的声音，手指从侧面离开。</li><li>按第一次敲击、第二次敲击和牛奶停流三个节点制作文字变化。</li></ol><h4>拍摄条件</h4><p>1 人 · 店内桌面 · 透明双刻度试饮杯1只 · 黑咖啡1份 · 牛奶1份（沿用现有容器）</p></details></div></div></article></section>
+<section id="youtube" class="platform" aria-label="YouTube Shorts"><h2>YouTube Shorts</h2><article data-entry="youtube-0">
+<div class="head"><div><span>平台胜出</span><i> / </i>12 秒 · 无口播</div><button type="button" class="copy" aria-label="复制正文 · Please Don’t Finish Your Black Coffee">复制正文</button></div>
+<h3>Please Don’t Finish Your Black Coffee</h3>
+<div class="grid"><div class="copycol"><div class="cover"><b>封面</b><span>Don’t finish it.</span></div>
+<p class="body" lang="en">Want to taste black coffee without finishing a whole cup? Take one sip, then turn the rest into a latte at Fold Café’s U.S. stores on Saturday.</p><div class="tags">#FoldCafe　#CoffeeShorts　#BlackCoffee　#Latte　#CoffeeTasting</div></div>
+<div class="plan"><section class="shot"><div class="time">0–3 秒</div><dl><div class="cue"><dt>机位</dt><dd lang="zh-CN">9:16固定正侧特写，镜头接近黑豆高度，杯身垂直，左侧给手指留位置。</dd></div><div class="cue"><dt>动作</dt><dd lang="zh-CN">第一秒右手刚提杯，左手食指横到黑豆旁，右手让杯底轻碰桌面。英文提醒从第一帧出现。1.5秒左手保持高度不动，右手将杯子向上拿出画面尝一口，提醒在3秒消失。</dd></div><div class="cue"><dt>画面字</dt><dd lang="en">Please don’t finish it.</dd></div><div class="cue"><dt>中译</dt><dd lang="zh-CN">请别喝完。</dd></div><div class="cue"><dt>声音</dt><dd lang="zh-CN">杯底轻叩桌面，随后留半拍安静。</dd></div><div class="cue"><dt>实拍</dt><dd lang="zh-CN">左手从杯侧靠近，指尖只到黑豆边缘，避免挡住图案。手掌外侧靠桌稳定，杯子出画后以左手轮廓为剪点。英文后期置于画面上方。</dd></div></dl></section><section class="shot"><div class="time">3–6 秒</div><dl><div class="cue"><dt>机位</dt><dd lang="zh-CN">同机位匹配剪辑，左手指尖高度和桌纹保持连续。</dd></div><div class="cue"><dt>动作</dt><dd lang="zh-CN">3秒右手把尝过一口的杯子沿原路线落回，左手食指仍对准黑豆。4秒看清黑豆下方的一口空位，液面比指尖低，英文出现。5.5秒左手向左撤出，右手松开杯身。</dd></div><div class="cue"><dt>画面字</dt><dd lang="en">Just one sip of black coffee.</dd></div><div class="cue"><dt>中译</dt><dd lang="zh-CN">黑咖啡，先尝一口。</dd></div><div class="cue"><dt>声音</dt><dd lang="zh-CN">杯底落桌的短响，留出一秒安静看液位差。</dd></div><div class="cue"><dt>实拍</dt><dd lang="zh-CN">实际在画外喝一口，保留真实剩余量。杯底回到首镜位置后再松手，避免晃动误导液位判断。4秒在上方叠字，6秒撤掉。</dd></div></dl></section><section class="shot"><div class="time">6–12 秒</div><dl><div class="cue"><dt>机位</dt><dd lang="zh-CN">保持同一侧面构图，连续拍摄，白滴上方留出文案空间。</dd></div><div class="cue"><dt>动作</dt><dd lang="zh-CN">6秒牛奶从画外落进剩下的黑咖啡，先填过指尖刚才标出的空位，再升到白滴。9秒断流，画面出现剩下的留给拿铁及品牌周六邀请，杯子保持静止到12秒。</dd></div><div class="cue"><dt>画面字</dt><dd lang="en">Save the rest for a latte.
+Fold Café · Saturday</dd></div><div class="cue"><dt>中译</dt><dd lang="zh-CN">剩下的，留给拿铁。
+折页咖啡 · 周六</dd></div><div class="cue"><dt>声音</dt><dd lang="zh-CN">牛奶入杯的连续细响，到白滴时干净收住。</dd></div><div class="cue"><dt>实拍</dt><dd lang="zh-CN">右手从画外控制现有牛奶容器，沿杯口后侧倒入，接近白滴时减小流量。片尾只在上方叠两行字，保持杯身完整可见。</dd></div></dl></section><details class="extra"><summary>封面与拍摄清单</summary><h4>封面与关键帧</h4><ol><li>用喝过一口后指尖仍停在黑豆、实际液面已低于指尖的画面做封面。</li></ol><h4>拍摄清单</h4><ol><li>咖啡预倒至黑豆，确认从侧面看得见液面与手指。</li><li>左手小指侧靠桌稳定，右手举杯画外尝一口并放回。</li><li>拍下液面差后移开左手，右手添奶到白滴，保留结尾静止画面。</li></ol><h4>拍摄条件</h4><p>1 人 · 店内桌面 · 透明双刻度试饮杯1只 · 黑咖啡1份 · 牛奶1份（沿用现有容器）</p></details></div></div></article></section></main>
+<footer>虚构品牌样例 · AI 盲评选稿 · 未实际投放</footer>
+<script>
+const tabs=[...document.querySelectorAll("nav a")],pages=[...document.querySelectorAll(".platform")];
+function current(){
+  const p=pages.find(section=>section.id===location.hash.slice(1))||pages[0];
+  pages.forEach(section=>section.hidden=section!==p);
+  tabs.forEach(a=>a.dataset.page===p.id?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+}
+document.body.classList.add("enhanced");
+current();
+window.addEventListener("hashchange",()=>{current();window.scrollTo(0,0)});
+for(const a of tabs)a.addEventListener("click",e=>{
+  e.preventDefault();if(location.hash!==a.hash)history.pushState(null,"",a.hash);
+  current();window.scrollTo(0,0)
+});
+window.addEventListener("popstate",current);
+for(const b of document.querySelectorAll(".toggle")){
+  const entries=[...b.closest(".batch").querySelectorAll(".entry")];
+  function state(){
+    const all=entries.every(item=>item.open);
+    b.textContent=all?"收起全部":"展开全部";
+    b.setAttribute("aria-expanded",all);
+  }
+  b.addEventListener("click",()=>{const open=!entries.every(item=>item.open);entries.forEach(item=>item.open=open);state()});
+  for(const item of entries)item.addEventListener("toggle",state);
+}
+for(const button of document.querySelectorAll(".copy")) button.addEventListener("click",async()=>{
+  const body=button.closest("article").querySelector(".body"),text=body.textContent;
+  try{await navigator.clipboard.writeText(text);button.textContent="已复制"}
+  catch{
+    const range=document.createRange(),selection=getSelection();
+    range.selectNodeContents(body);selection.removeAllRanges();selection.addRange(range);
+    try{if(document.execCommand("copy")){selection.removeAllRanges();button.textContent="已复制"}else{button.textContent="已选中正文"}}catch{button.textContent="已选中正文"}
+  }
+  setTimeout(()=>button.textContent="复制正文",1800);
+});
+let closed=[];
+window.addEventListener('beforeprint',()=>{closed=[...document.querySelectorAll('details:not([open])')];closed.forEach(e=>e.open=true)});
+window.addEventListener('afterprint',()=>{closed.forEach(e=>e.open=false);closed=[]});
+</script>
+</body>
+</html>

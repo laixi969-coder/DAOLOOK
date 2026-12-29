@@ -22,6 +22,26 @@ KINDS = {
 FIELDS = ("构图", "光线", "机位", "动作", "场景", "商品关系", "留字区")
 LEVELS = ("保持", "低", "中", "高")
 
+# Transfer only photographic terms. Suggestions can contain private copy or model instructions.
+PHOTO_CUES = {
+    "构图": r"对角线|引导线|框中框|中心构图|对称构图|放射状|扇形|错位|虚实对比|明暗对比|冷暖对比",
+    "机位": r"垂直俯拍|桌面俯拍|俯拍|俯视|平拍|平视|侧拍|仰拍|斜俯",
+    "景别": r"局部特写|微距|特写|近景|中景|全景|浅景深|背景虚化",
+    "光线": r"侧逆光|逆光|侧光|顶光|自然光|窗光|柔光|硬光|漫射光",
+}
+
+
+def photo_cues(data, page):
+    idea, shots = data.get("ad_idea"), data.get("image_suggestions")
+    if not isinstance(idea, dict) or not all(isinstance(idea.get(k), str) and idea[k].strip() for k in ("idea", "anchor")):
+        return {}
+    if not isinstance(shots, list) or page >= len(shots) or not isinstance(shots[page], str):
+        return {}
+    # Use the same 200-character input limit as each of the studio's photography fields.
+    fragments = re.split(r"[，,。；;！？\n]", shots[page][:200])
+    cues = "。".join(s for s in fragments if not re.search("不|避免|禁止|别用|勿", s))
+    return {field: match[0] for field, pattern in PHOTO_CUES.items() if (match := re.search(pattern, cues))}
+
 
 def price(kind, rules):
     return 0 if setting("mode") == "demo" else rules.get(KINDS[kind])
@@ -370,6 +390,8 @@ def prepare(c, user, ctx, args):
             raise ValueError("AI 示意图只可作为拍法参考，请另选商品实拍")
         if reference and bind(reference) == base["refs"].get(product) and mode == "replace":
             raise ValueError("换品不能使用同一张图")
+        directed = any(brief.values()) or base["framing"]["focus"] or base["product_frame"]["focus"]
+        cues = {} if directed else photo_cues(ctx["data"], i)
         for number in range(variants):
             items.append(
                 {
@@ -380,6 +402,7 @@ def prepare(c, user, ctx, args):
                     "background": background,
                     "display": display,
                     "brief": brief,
+                    **({"photo_cues": cues} if cues else {}),
                     "variant": number,
                 }
             )

@@ -1,4 +1,4 @@
-import hashlib, json, queue, threading
+import hashlib, json, os, queue, threading
 from contextlib import nullcontext
 from .db import db, uid, now, dumps, setting, ledger
 from .result_imports import HAS_GOAL_METRIC, window_samples
@@ -99,6 +99,26 @@ def selected_assets(c, project, ids, *, text_only=False):
         + text_filter + " ORDER BY created_at,id", (project, dumps(ids)),
     )
     return [dict(r) for r in rows]
+
+
+def previous_outputs(c, project, source_id):
+    """Pass prior creative directions, never the scores or rejected ideas."""
+    previous = []
+    for row in c.execute(
+        "SELECT data FROM creation_outputs WHERE source_id=? AND project_id=? AND deleted_at IS NULL "
+        "ORDER BY created_at DESC LIMIT 40", (source_id, project),
+    ):
+        data = json.loads(row["data"])
+        item = {k: data.get(k, "") for k in ("direction", "angle", "title")}
+        if not data.get("overseas"):
+            item.update({k: data[k] for k in ("cover_text", "hook") if isinstance(data.get(k), str) and data[k].strip()})
+            if isinstance(data.get("brand_memory"), dict) and data["brand_memory"]:
+                item["brand_memory"] = data["brand_memory"]
+        ad = data.get("ad_idea")
+        if isinstance(ad, dict) and isinstance(ad.get("idea"), str):
+            item["ad_idea"] = ad["idea"][:15]
+        previous.append(item)
+    return previous
 
 
 def facts_source(c, project, asset_id):
@@ -623,20 +643,7 @@ def _run(ident):
             ).fetchone()
             analysis = json.loads(row["data"]).get("sections", []) if row else []
             # 同一参考再次生成时，把已有稿件的方向、切角与品牌记忆告诉模型：换切角、续识别。
-            previous = [
-                {
-                    **{k: d.get(k, "") for k in ("direction", "angle", "title")},
-                    **({k: d[k] for k in ("cover_text", "hook") if isinstance(d.get(k), str) and d[k].strip()}),
-                    **({"brand_memory": d["brand_memory"]} if isinstance(d.get("brand_memory"), dict) and d["brand_memory"] else {}),
-                }
-                for d in (
-                    json.loads(r["data"])
-                    for r in c.execute(
-                        "SELECT data FROM creation_outputs WHERE source_id=? AND project_id=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 40",
-                        (payload["source_id"], t["project_id"]),
-                    )
-                )
-            ]
+            previous = previous_outputs(c, t["project_id"], payload["source_id"])
             facts = selected_facts(c, assets)
         if payload.get("temporary"):
             assets.append({"id": "temporary", "name": "临时资料", "content": payload["temporary"]})
@@ -650,6 +657,7 @@ def _run(ident):
             prompt,
             batch,
             analysis=analysis,
+            creative_mode=payload.get("creative_mode", "auto"),
             previous=previous,
             demo=demo,
             goal=payload.get("goal", "leads"),
@@ -672,20 +680,7 @@ def _run(ident):
                 "SELECT count(DISTINCT task_id) FROM creation_outputs WHERE source_id=?",
                 (payload["source_id"],),
             ).fetchone()[0]
-            previous = [
-                {
-                    **{k: d.get(k, "") for k in ("direction", "angle", "title")},
-                    **({k: d[k] for k in ("cover_text", "hook") if not d.get("overseas") and isinstance(d.get(k), str) and d[k].strip()}),
-                    **({"brand_memory": d["brand_memory"]} if not d.get("overseas") and isinstance(d.get("brand_memory"), dict) and d["brand_memory"] else {}),
-                }
-                for d in (
-                    json.loads(r["data"])
-                    for r in c.execute(
-                        "SELECT data FROM creation_outputs WHERE source_id=? AND project_id=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 40",
-                        (payload["source_id"], t["project_id"]),
-                    )
-                )
-            ]
+            previous = previous_outputs(c, t["project_id"], payload["source_id"])
             assets = list(payload.get("asset_snapshot", []))
             facts = selected_facts(c, assets)
         if payload.get("temporary"):
@@ -771,6 +766,12 @@ def _run(ident):
         else:
             image = adapters.cover(json.loads(output["data"]), payload["direction"], demo=demo)
         model = "demo-svg" if image["demo"] else image.get("model", "image")
+    if outputs:
+        from . import platform_review
+        if not active(ident):
+            return
+        goal = (payload["brief"] if kind == "original" else payload).get("goal", "leads")
+        outputs = platform_review.rank(outputs, p, goal, demo=demo)
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         if c.execute("SELECT state FROM tasks WHERE id=?", (ident,)).fetchone()[0] in (
@@ -880,7 +881,9 @@ def _run(ident):
                 result["revision"] = save_rewrite(c, row, payload, output)
         if outputs:
             ids = []
-            for output in outputs:
+            # Workspace pages read newest first. Keep the winner on the first page of a split batch.
+            reviewed = bool(outputs[0].get("platform_review"))
+            for output in reversed(outputs) if reviewed else outputs:
                 oid = uid()
                 ids.append(oid)
                 c.execute(
@@ -897,6 +900,10 @@ def _run(ident):
                         now(),
                     ),
                 )
+            if reviewed:
+                ids.reverse()
+                result["recommended_id"] = ids[0]
+                result["review_source"] = outputs[0]["platform_review"]["source"]
             result["creation_ids"] = ids
         if image:
             if payload.get("prepared"):
@@ -1022,6 +1029,9 @@ def worker():
 
 def start():
     # Check before restart recovery: a duplicate start must never refund live work.
+    workers = int(os.environ.get('DAOLOOK_WORKERS', '2'))
+    if not 1 <= workers <= MAX_USER_ACTIVE:
+        raise ValueError('任务线程数量超出范围')
     with WORKER_LOCK:
         if any(t.is_alive() for t in WORKERS):
             raise RuntimeError('任务线程已经启动；不支持同进程重复启动')
@@ -1031,7 +1041,7 @@ def start():
             fail(ident,'服务重启，未完成任务已退回积分，可重新提交')
         WORKERS.clear()
         WORKER_ERRORS.clear()
-        for index in range(2):
+        for index in range(workers):
             thread=threading.Thread(target=worker,daemon=True,name='daolook-worker-'+str(index))
             WORKERS.append(thread)
             thread.start()

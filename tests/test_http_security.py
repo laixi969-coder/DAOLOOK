@@ -2,6 +2,12 @@
 import http.client
 import importlib
 import json
+import os
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -182,7 +188,6 @@ class SecurityPrimitiveTests(unittest.TestCase):
             self.assertEqual(cache.size, 0)
 
     def test_connections_are_bounded_and_slow_clients_released(self):
-        import socket
         import time
         from server.http_security import BoundedHTTPServer
         class FastDeadlineHandler(app.Handler):
@@ -214,6 +219,39 @@ class SecurityPrimitiveTests(unittest.TestCase):
             server.server_close()
             thread.join()
         server.handle_error.assert_not_called()
+
+    def test_partial_tls_configuration_cannot_start_plain_http(self):
+        from server.http_security import BoundedHTTPServer
+        for cert, key in [('cert.pem', ''), ('', 'key.pem')]:
+            with patch.dict(os.environ, {'DAOLOOK_TLS_CERT': cert, 'DAOLOOK_TLS_KEY': key}):
+                with self.assertRaisesRegex(ValueError, 'DAOLOOK_TLS_CERT and DAOLOOK_TLS_KEY'):
+                    BoundedHTTPServer(('127.0.0.1', 0), app.Handler)
+
+    @unittest.skipUnless(shutil.which('openssl'), 'OpenSSL required for disposable TLS fixture')
+    def test_health_probe_verifies_tls_while_another_client_stalls(self):
+        from server.http_security import BoundedHTTPServer
+        cert = str(Path(self.temp.name) / 'test.pem')
+        key = str(Path(self.temp.name) / 'test.key')
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+                        '-keyout', key, '-out', cert, '-days', '1', '-subj', '/CN=localhost',
+                        '-addext', 'subjectAltName=DNS:localhost'], check=True, capture_output=True)
+        with patch.dict(os.environ, {'DAOLOOK_TLS_CERT': cert, 'DAOLOOK_TLS_KEY': key, 'DAOLOOK_TLS_CA': cert}):
+            with BoundedHTTPServer(('127.0.0.1', 0), app.Handler, max_connections=2) as server:
+                port = str(server.server_port)
+                os.environ.update(PORT=port, DAOLOOK_PUBLIC_ORIGIN='https://localhost:' + port)
+                worker = threading.Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    with self.assertRaises(ssl.SSLCertVerificationError):
+                        with socket.create_connection(server.server_address, timeout=3) as conn:
+                            ssl.create_default_context().wrap_socket(conn, server_hostname='localhost')
+                    with socket.create_connection(server.server_address, timeout=3) as stalled:
+                        stalled.sendall(b'\x16')
+                        script = Path(__file__).resolve().parents[1] / 'scripts' / 'healthcheck.py'
+                        subprocess.run([sys.executable, script], timeout=8, check=True)
+                finally:
+                    server.shutdown()
+                    worker.join()
 
 if __name__ == '__main__':
     unittest.main()

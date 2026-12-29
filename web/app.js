@@ -17,9 +17,11 @@ const S = {
   entryText: "",
   requirements: "",
   goal: "leads",
+  creative_mode: "auto",
   temporary: "",
   original: {
     goal: "leads",
+    creative_mode: "auto",
     platform: "xhs",
     topic: "",
     keyword: "",
@@ -94,7 +96,7 @@ async function refresh() {
   const key = workspaceKey(), request = ++workspaceRequestSequence;
   S.loadingWorkspace = false;
   if (S.workspaceKey !== key) {
-    S.original = { goal: "leads", platform: "xhs", topic: "", keyword: "", assets: [], requirements: "", temporary: "", ...(drafts.read(key) || {}) };
+    S.original = { goal: "leads", creative_mode: "auto", platform: "xhs", topic: "", keyword: "", assets: [], requirements: "", temporary: "", ...(drafts.read(key) || {}) };
     S.selectedAssets = [];
     S.stage = "all"; S.onlyFavorites = false; S.entry = "original";
     S.inbox = S.reviewTarget = S.editSession = S.onePerson = null;
@@ -105,6 +107,7 @@ async function refresh() {
     S.creationSource = null;
     S.focusCreation = null;
     S.goal = "leads";
+    S.creative_mode = "auto";
     S.busy = false;
     S.watching = null;
     S.backgroundWatching = new Set();
@@ -420,7 +423,7 @@ function detail() {
   return `<button class="back" data-page="discover">${icon("back")}返回发现灵感</button>
     ${heading(esc(s.data.title),"",toolbar)}
     <div class="two-col"><section class="panel"><div class="detail-cover"><img src="${art(s)}" alt="参考主题插画"></div><div class="source-meta"><span>${esc(s.data.author || "未知作者")}</span><span>${fmt(s.data.likes)} 赞</span><span>${fmt(s.data.saves)} 收藏</span>${s.url && /^https?:/.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">查看原文 ↗</a>` : ""}</div>${s.data.demo ? '<div class="notice">演示拆解：以下内容用于体验产品流程，不是真实平台抓取或模型分析。</div>' : ""}${s.data.transcript_source ? `<div class="hint">口播与字幕依据：${esc(s.data.transcript_source)}</div>` : s.data.transcript_note ? `<div class="notice">${esc(s.data.transcript_note)}；口播、镜头、节奏相关判断仅供参考。</div>` : ""}${takeaway?`<section class="wb-takeaway"><h2>${esc(takeaway.name)}</h2><p>${esc(takeaway.text)}</p></section>`:""}
-    <details class="wb-breakdown"><summary>完整拆解 · ${sections.length} 项</summary>${sections.map((a, i) => `<div class="analysis-section"><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(a.name)}</h3><p>${esc(a.text)}</p></div></div>`).join("")}</details></section><section class="panel composer"><h2>${icon("spark")} 创作我的版本</h2>${s.url && !s.data.demo && (s.platform==="douyin" || s.data.media_url) ? button("用这条原片复刻视频","rm-reference","secondary small","video",`data-id="${s.id}"`) : ""}<form id="create-form">${goalPicker("create-goal", S.goal)}${feedbackAccountPicker("create",S.feedbackAccount,s.platform,S.goal)}<label class="field"><span>本次创作要求 <small style="display:inline;font-weight:400">可选</small></span><textarea id="requirements" rows="5" placeholder="比如：改成适合独立咖啡店的日常分享，语气轻松，面向刚接触手冲的年轻人…">${esc(S.requirements)}</textarea></label><div class="field"><span>选择项目资料 <small style="display:inline;font-weight:400">可选，不会自动使用</small></span>${S.workspace.assets.length ? S.workspace.assets.map((a) => `<label class="check-row"><input type="checkbox" name="asset" value="${esc(a.id)}" ${S.selectedAssets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("") : '<p class="muted">还没有长期资料，去「项目资料」添加品牌或产品信息。</p>'}</div><div class="inline-photo-upload"><label class="field"><span>上传产品图 / 个人 IP 形象图</span><input type="file" id="creation-photo-file" accept="image/png,image/jpeg,image/webp" multiple></label>${infoTip("图片上传说明", "一次最多 6 张，超过 2 MB 的图片会在本机等比压缩。图片保存到当前项目并自动勾选，封面默认带入一张，可重新选择。") }</div><label class="field"><span>本次临时资料 <small style="display:inline;font-weight:400">可选</small></span><textarea id="temporary" rows="3" placeholder="补充本次需要的真实信息，不会自动存入项目">${esc(S.temporary)}</textarea></label><label class="text-btn" style="cursor:pointer">${icon("plus")}上传文本资料<input type="file" id="temporary-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label>${questionIntake("create", S.observation)}<div class="hint">预计消耗 ${S.boot.rules.create} 积分，失败自动退还</div><button class="btn primary full" type="submit" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}生成 6 到 8 条我的版本 ${icon("arrow")}</button></form><div class="actions" style="margin-top:16px">${button(`查看已有稿件 (${S.workspace.creations.filter((c) => c.source_id === s.id).length})`, "source-creations", "secondary small", "edit")}</div></section></div>`;
+    <details class="wb-breakdown"><summary>完整拆解 · ${sections.length} 项</summary>${sections.map((a, i) => `<div class="analysis-section"><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(a.name)}</h3><p>${esc(a.text)}</p></div></div>`).join("")}</details></section><section class="panel composer"><h2>${icon("spark")} 创作我的版本</h2>${s.url && !s.data.demo && (s.platform==="douyin" || s.data.media_url) ? button("用这条原片复刻视频","rm-reference","secondary small","video",`data-id="${s.id}"`) : ""}<form id="create-form"><div class="original-grid creative-fields">${creativeModePicker("create", S.creative_mode, s.data.demo)}${goalPicker("create-goal", S.goal)}</div>${feedbackAccountPicker("create",S.feedbackAccount,s.platform,S.goal)}<label class="field"><span>本次创作要求 <small style="display:inline;font-weight:400">可选</small></span><textarea id="requirements" rows="5" placeholder="比如：改成适合独立咖啡店的日常分享，语气轻松，面向刚接触手冲的年轻人…">${esc(S.requirements)}</textarea></label><div class="field"><span>选择项目资料 <small style="display:inline;font-weight:400">可选，不会自动使用</small></span>${S.workspace.assets.length ? S.workspace.assets.map((a) => `<label class="check-row"><input type="checkbox" name="asset" value="${esc(a.id)}" ${S.selectedAssets.includes(a.id) ? "checked" : ""}>${a.kind === "图片" ? `<img class="asset-choice-thumb" src="${esc(safeImage(a.content))}" alt="">` : icon("folder")}${esc(a.name)}</label>`).join("") : '<p class="muted">还没有长期资料，去「项目资料」添加品牌或产品信息。</p>'}</div><div class="inline-photo-upload"><label class="field"><span>上传产品图 / 个人 IP 形象图</span><input type="file" id="creation-photo-file" accept="image/png,image/jpeg,image/webp" multiple></label>${infoTip("图片上传说明", "一次最多 6 张，超过 2 MB 的图片会在本机等比压缩。图片保存到当前项目并自动勾选，封面默认带入一张，可重新选择。") }</div><label class="field"><span>本次临时资料 <small style="display:inline;font-weight:400">可选</small></span><textarea id="temporary" rows="3" placeholder="补充本次需要的真实信息，不会自动存入项目">${esc(S.temporary)}</textarea></label><label class="text-btn" style="cursor:pointer">${icon("plus")}上传文本资料<input type="file" id="temporary-file" accept=".txt,.md,.csv,.docx,.pdf" hidden></label>${questionIntake("create", S.observation)}<div class="hint">预计消耗 ${S.boot.rules.create} 积分，失败自动退还</div><button class="btn primary full" type="submit" ${S.busy ? "disabled" : ""}>${S.busy ? '<span class="spinner"></span>' : icon("spark")}生成 6 到 8 条我的版本 ${icon("arrow")}</button></form><div class="actions" style="margin-top:16px">${button(`查看已有稿件 (${S.workspace.creations.filter((c) => c.source_id === s.id).length})`, "source-creations", "secondary small", "edit")}</div></section></div>`;
 }
 function creations() {
   let items = S.workspace.creations.filter(
@@ -446,19 +449,18 @@ function creations() {
   );
 }
 function creationSelection(items) {
-  const domestic = items.filter(c => !c.data.overseas);
-  const pick = CreationTools.shortlist(domestic, S.workspace);
-  const ranked = pick ? [pick.main, ...pick.alternatives, ...pick.rest] : domestic;
-  const numbers = new Map();
-  let nextDomestic = 0;
-  return `<div class="creation-grid">${items.map(item => {
-    if (item.data.overseas) {
-      const batch = item.task_id || item.source_id;
-      numbers.set(batch, (numbers.get(batch) || 0) + 1);
-      return overseasCard(item, numbers.get(batch));
-    }
-    const c = ranked[nextDomestic++];
-    return draftCard(c, c === pick?.main ? pick.reasons : null, pick?.alternatives.includes(c));
+  const batches = new Map();
+  for (const item of items) {
+    const key = item.task_id || (item.data.overseas ? "legacy-overseas:"+(item.source_id || "") : item.id);
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key).push(item);
+  }
+  return `<div class="creation-grid">${[...batches.values()].map(batch => {
+    batch.sort(CreationTools.priority);
+    if (batch[0].data.overseas) return batch.map((c,i)=>overseasCard(c,i+1)).join("");
+    const pick = CreationTools.shortlist(batch, S.workspace);
+    const ranked = pick && !batch.some(c=>c.platform_review||c.picked_at) ? [pick.main, ...pick.alternatives, ...pick.rest] : batch;
+    return ranked.map(c=>draftCard(c, c === pick?.main ? pick.reasons : null, pick?.alternatives.includes(c))).join("");
   }).join("")}</div>`;
 }
 const REDTEAM_LABELS = [
@@ -482,6 +484,54 @@ function redteamReviewBox(review, open = false) {
   const note = [review.edited_after ? "此后有新修改，仅供参考。" : "", review.note || ""].filter(Boolean).join(" ");
   return `<details class="transcript-box redteam-box"${open ? " open" : ""}><summary>红队爆款精修 · 2.0 终稿${review.demo ? " · 演示" : ""}</summary><div class="redteam-scores">${pills}</div>${issues}${review.summary ? `<p>${esc(review.summary)}</p>` : ""}${note ? `<p class="hint">${esc(note)}</p>` : ""}</details>`;
 }
+const AD_FOCUS = {
+  idea: {label: "突出创意", reason: "分享理由"},
+  click: {label: "吸引点击", reason: "点击理由"},
+  follow: {label: "吸引关注", reason: "关注理由"},
+  twist: {label: "剧情反转", reason: "回看理由"},
+};
+function reviewBadge(c) {
+  const review = c.platform_review;
+  if (!review || !Number.isFinite(CreationTools.reviewRank(c))) return "";
+  const label = review.rank===1 ? "本批首推" : "第 "+review.rank+" 名";
+  const method = "本地规则选稿";
+  const focus = AD_FOCUS[review.focus]?.label;
+  return `<span class="direction-badge">${esc(label)}</span> ${infoTip("选稿依据",
+    [method,focus,GOAL_LABELS[review.goal],review.reason].filter(Boolean).join(" · "))}`;
+}
+function adIdeaDetails(c) {
+  const {ad_idea: ad, ad_preview: preview, demo} = c.data;
+  const focus = AD_FOCUS[(demo ? preview?.[0] : ad)?.focus];
+  if (demo) {
+    if (!preview?.length) return "";
+    const method = preview[0].approach;
+    const prefix = focus?.label + "。";
+    const approach = method?.startsWith(prefix) ? method.slice(prefix.length) : method;
+    return `<details class="transcript-box topic-basis">
+      <summary>广告创意方向 · 演示</summary>
+      <p class="hint">以下方向来自案例检索。演示稿仍使用模板，未进行模型评分。</p>
+      ${approach ? `<p><strong>${esc(focus?.label)}</strong>　${esc(approach)}</p>` : ""}
+      ${preview.map((route, i) => `<p><strong>${i + 1}. ${esc(route.name)}</strong></p>
+        <ul>${route.questions.map(question => `<li>${esc(question)}</li>`).join("")}</ul>
+        <p><strong>跨行业灵感</strong>　${esc(route.example)}</p>`).join("")}
+    </details>`;
+  }
+  if (!ad?.idea) return "";
+  const rejected = ad.rejections?.map(item => `<li>${esc(item.idea)} · ${esc(item.reason)}</li>`).join("");
+  return `<details class="transcript-box topic-basis">
+    <summary>广告创意 · ${esc(ad.idea)}</summary>
+    <p><strong>${esc(ad.name)}</strong>${focus ? " · " + esc(focus.label) : ""} · ${ad.operators.map(esc).join(" × ")}</p>
+    <p><strong>创意转折</strong>　${esc(ad.leap)}</p>
+    <p><strong>品牌细节</strong>　${esc(ad.anchor)}</p>
+    <p><strong>${focus?.reason || "分享理由"}</strong>　${esc(ad.hook)}</p>
+    <p><strong>避开的套路</strong>　${ad.blacklist.map(esc).join("、")}</p>
+    ${rejected ? `<strong>退回原因</strong><ul>${rejected}</ul>` : ""}
+    <p><strong>初稿创意评分</strong>　${esc(ad.score)} / 100 · 本批路线第 ${esc(ad.rank)} 名</p>
+    <p>商业实效 ${esc(ad.judges[0])} · 工艺原创 ${esc(ad.judges[1])} · 大众传播 ${esc(ad.judges[2])}</p>
+    ${ad.penalties?.length ? `<p>均分扣项　${ad.penalties.map(esc).join("、")}</p>` : ""}
+    <p class="hint">${c.revision > 0 ? "稿件已修改，评分仅对应初稿。" : ""}模型模拟评审，不预测流量。</p>
+  </details>`;
+}
 function draftCard(c, reasons = null, alternative = false, feature = "") {
   const d = c.data;
   if (d.overseas) return overseasCard(c);
@@ -498,9 +548,10 @@ function draftCard(c, reasons = null, alternative = false, feature = "") {
   const issues = d.quality?.issues || [];
   const check = issues.length && !c.ready_at ? `<details class="transcript-box"><summary>发布前需核对 · ${issues.length} 项</summary><ul>${issues.map(s => `<li>${esc(s)}</li>`).join("")}</ul>${button("补充资料重新创作","improve-draft","secondary small","edit",`data-id="${c.id}"`)}</details>` : "";
   const materials = lineList("配图建议", d.image_suggestions) + lineList("拍摄清单", d.shooting_list) + commentLayout(d.comment_layout);
-  const role = reasons ? `<span class="direction-badge">${c.ready_at ? "已确认可发布" : "优先核对"}</span> ${infoTip("推荐依据", reasons.join("。"))}` : alternative ? '<span class="direction-badge">备选稿</span>' : "";
+  const role = (c.picked_at ? '<span class="direction-badge">已选用</span> ' : "") +
+    (reviewBadge(c) || (reasons ? `<span class="direction-badge">${c.ready_at ? "已确认可发布" : "优先核对"}</span> ${infoTip("推荐依据", reasons.join("。"))}` : alternative ? '<span class="direction-badge">备选稿</span>' : ""));
   const pack = source?.platform === "xhs" ? button(c.ready_at ? "图文发布包" : "查看缺图",c.ready_at ? "publish-pack" : "pack-check","secondary small","download",`data-id="${c.id}" data-revision="${c.revision || 0}"`) : "";
-  return `<article class="draft ${reasons ? "draft-featured" : ""}">${feature || `<div class="draft-top"><span>${platformLabel(source?.platform)}${d.demo?" · 演示":""}</span><span>${date(c.created_at)}</span></div>${role}<h3>${esc(d.title)}</h3>`}<section class="draft-output-section"><h4>正文与话题</h4><div class="draft-body">${esc(d.body)}</div>${d.tags?.length ? `<div class="tags">${esc(CreationTools.hashtags(d.tags))}</div>` : ""}</section>${check}<details class="transcript-box"><summary>创意、脚本与备选标题</summary>${supplementary}${topicBasis(d)}</details>${materials ? `<details class="transcript-box"><summary>拍摄与运营资料</summary>${materials}</details>` : ""}${images.map(coverCard).join("")}<details class="transcript-box"><summary>发布与反馈${c.tracking?.status === "published" ? " · 已发布" : ""}</summary>${pipeline(c,source)}${resultSummary(c)}</details><div class="actions">${S.page==="draft"?"":button("编辑内容","edit-draft","secondary small","edit",`data-id="${c.id}"`)+button("查看本批","focus-draft","secondary small","",`data-id="${c.id}"`)}${button(issues.length && !c.ready_at ? "复制待核对稿" : "复制内容","copy","secondary small","copy",`data-id="${c.id}"`)}${button(c.saved?"已收藏":"收藏","save-creation","secondary small",c.saved?"check":"star",`data-id="${c.id}"`)}${button("封面","cover","secondary small","image",`data-id="${c.id}"`)}${pack}${button("删除","delete-creation","secondary small","trash",`data-id="${c.id}"`)}</div></article>`;
+  return `<article class="draft ${reasons ? "draft-featured" : ""}">${feature || `<div class="draft-top"><span>${platformLabel(source?.platform)}${d.demo?" · 演示":""}</span><span>${date(c.created_at)}</span></div>${role}<h3>${esc(d.title)}</h3>`}<section class="draft-output-section"><h4>正文与话题</h4><div class="draft-body">${esc(d.body)}</div>${d.tags?.length ? `<div class="tags">${esc(CreationTools.hashtags(d.tags))}</div>` : ""}</section>${check}${adIdeaDetails(c)}<details class="transcript-box"><summary>创意、脚本与备选标题</summary>${supplementary}${topicBasis(d)}</details>${materials ? `<details class="transcript-box"><summary>拍摄与运营资料</summary>${materials}</details>` : ""}${images.map(coverCard).join("")}<details class="transcript-box"><summary>发布与反馈${c.tracking?.status === "published" ? " · 已发布" : ""}</summary>${pipeline(c,source)}${resultSummary(c)}</details><div class="actions">${S.page==="draft"?"":button("编辑内容","edit-draft","secondary small","edit",`data-id="${c.id}"`)+button("查看本批","focus-draft","secondary small","",`data-id="${c.id}"`)}${button(issues.length && !c.ready_at ? "复制待核对稿" : "复制内容","copy","secondary small","copy",`data-id="${c.id}"`)}${button(c.saved?"已收藏":"收藏","save-creation","secondary small",c.saved?"check":"star",`data-id="${c.id}"`)}${button("封面","cover","secondary small","image",`data-id="${c.id}"`)}${pack}${button("删除","delete-creation","secondary small","trash",`data-id="${c.id}"`)}</div></article>`;
 }
 const DIRECTION_TONE = { 测评: "trust", 建立信任: "trust", 钓鱼帖: "hook", 截流: "hook" };
 function commentLines(layout) {
@@ -530,6 +581,26 @@ function originalCost() {
 const GOAL_LABELS = { reach: "更多人看到", leads: "更多人咨询", sales: "更多人下单" };
 function goalPicker(id, value) {
   return `<label class="field"><span>创作目标</span><select id="${id}">${Object.entries(GOAL_LABELS).map(([v, label]) => `<option value="${v}" ${value === v ? "selected" : ""}>${label}</option>`).join("")}</select></label>`;
+}
+
+function creativeModePicker(prefix, value = "auto", demoReference = false) {
+  const demo = S.boot.mode === "demo" || demoReference;
+  const platforms = prefix === "overseas"
+    ? "TikTok 首秒留人，Instagram 突出创意，YouTube 侧重反转。" + (demo ? "" : "可在特别要求里分别指定。")
+    : "小红书侧重点击，抖音侧重反转。";
+  const hint = (demo ? "演示稿使用模板，仅预览广告方向，无模型评分。" : "自动识别会根据创作需求判断是否使用广告模式。")
+    + "按平台时，" + platforms;
+  const option = (key, label) => `<option value="${key}" ${value === key ? "selected" : ""}>${label}</option>`;
+  return `<div class="field creative-mode">
+    <label for="${prefix}-creative-mode">创作方式</label>${infoTip("创作方式说明", hint)}
+    <select id="${prefix}-creative-mode">
+      ${option("auto", "自动识别")}${option("standard", "常规内容")}
+      <optgroup label="${demo ? "广告方向预览" : "商业广告"}">
+        ${option("commercial", demo ? "广告预览 · 按平台" : "商业广告 · 按平台")}
+        ${Object.entries(AD_FOCUS).map(([key, focus]) => option("commercial_" + key, focus.label)).join("")}
+      </optgroup>
+    </select>
+  </div>`;
 }
 
 const QUESTION_SOURCES = {
@@ -573,7 +644,7 @@ function originalForm() {
   const o = S.original;
   const assets = S.workspace.assets.filter((a) => a.kind !== "账号");
   return `<form id="original-form" class="original-form">
-    <div class="original-grid">${goalPicker("original-goal", o.goal)}
+    <div class="original-grid creative-fields">${creativeModePicker("original", o.creative_mode)}${goalPicker("original-goal", o.goal)}
     <label class="field"><span>发布平台</span><select id="original-platform">${[["xhs", "小红书图文"], ["douyin", "抖音脚本"]].map(([v, l]) => `<option value="${v}" ${o.platform === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="field original-topic"><span>创作主题</span><input id="original-topic" maxlength="200" value="${esc(o.topic)}" placeholder="例如：店里的冷萃挂耳咖啡" autocomplete="off" required></label></div>
     <label class="field"><span>业务资料</span><textarea id="original-temporary" rows="3" maxlength="100000" placeholder="填写可公开的产品特点、价格、适用条件或预约方式">${esc(o.temporary)}</textarea></label>
@@ -1143,6 +1214,7 @@ async function startOriginal(briefId) {
   if (!again) {
     S.original = {
       goal: $("#original-goal").value,
+      creative_mode: $("#original-creative-mode").value,
       feedback_account_id: $("#original-feedback-account")?.value || "",
       feedback_window: $("#original-feedback-account")?.value ? $("#original-window").value : "off",
       platform: $("#original-platform").value,
@@ -1166,6 +1238,7 @@ async function startOriginal(briefId) {
         ? { brief_id: briefId }
         : {
             goal: S.original.goal,
+            creative_mode: S.original.creative_mode,
             feedback_account_id: S.original.feedback_account_id, feedback_window:S.original.feedback_window,
             platform: S.original.platform,
             topic: S.original.topic,
@@ -1541,11 +1614,12 @@ async function navigate(page) {
   }
   window.scrollTo({ top: 0 });
 }
-async function openSource(id) {
+async function openSource(id, mode) {
   const key=workspaceKey();
   await ensureWorkspaceItem("sources",id);
   if(key!==workspaceKey())return;
   S.detail = id;
+  S.creative_mode = mode || drafts.read(key + ":source:" + id)?.creative_mode || "auto";
   S.requirements = "";
   S.temporary = "";
   S.selectedAssets = [];
@@ -1663,6 +1737,7 @@ async function startCreate(againId) {
   if (!againId) {
     if (S.imageUploading) throw new Error("图片正在上传，请完成后再生成");
     S.observation = questionValues("create");
+    S.creative_mode = $("#create-creative-mode").value;
     S.requirements = $("#requirements").value;
     S.temporary = $("#temporary").value;
     S.selectedAssets = selectedAssetIDs("asset",S.selectedAssets);
@@ -1675,6 +1750,7 @@ async function startCreate(againId) {
         ? { source_id: againId, again: true }
         : {
             goal: S.goal,
+            creative_mode: S.creative_mode,
             feedback_account_id: S.feedbackAccount || "", feedback_window:S.feedbackAccount?S.feedbackPeriod:"off",
             source_id: sourceId,
             requirements: S.requirements,
@@ -1806,12 +1882,15 @@ const actions = {
     const c = await ensureCreationContext(el.dataset.id);
     if(!c || key!==workspaceKey())return;
     const brief = briefOf(c.source_id);
+    const ad = c.data.ad_idea || c.data.ad_preview?.[0];
+    const creative_mode = ad?.creative_mode || brief?.data.creative_mode || (ad ? "commercial" : "auto");
     if (brief) {
       if (["overseas","tiktok","instagram","youtube"].includes(brief.platform)) {
-        S.overseasForm={...overseasDefaults(),...brief.data,topic:brief.data.topic,platform:brief.platform,assets:[...(brief.data.assets||[])],temporary:"",reference_id:""};
+        S.overseasForm={...overseasDefaults(),...brief.data,creative_mode,topic:brief.data.topic,platform:brief.platform,assets:[...(brief.data.assets||[])],temporary:"",reference_id:""};
         await navigate("overseas");$("#overseas-temporary")?.focus();return;
       }
       S.original = { goal: c.data.goal || "leads", platform: brief.platform,
+        creative_mode,
         topic: brief.data.topic, keyword: brief.data.keyword || "",
         assets: [...(brief.data.assets || [])],
         requirements: brief.data.requirements || "", temporary: "" };
@@ -1819,7 +1898,7 @@ const actions = {
       await navigate("discover");
       $("#original-temporary")?.focus();
     } else {
-      await openSource(c.source_id);
+      await openSource(c.source_id, creative_mode);
       S.goal = c.data.goal || "leads";
       render();
       $("#temporary")?.focus();
@@ -2441,10 +2520,15 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "create-window") S.feedbackPeriod=e.target.value;
   if (e.target.id === "create-feedback-account") S.feedbackAccount = e.target.value;
   if (e.target.id === "create-goal") S.goal = e.target.value;
+  if (e.target.id === "create-creative-mode") {
+    S.creative_mode = e.target.value;
+    drafts.save(workspaceKey() + ":source:" + S.detail, {creative_mode: S.creative_mode});
+  }
   if (e.target.id === "requirements") S.requirements = e.target.value;
   if (e.target.id === "temporary") S.temporary = e.target.value;
   const originalField = {
     "original-goal": "goal",
+    "original-creative-mode": "creative_mode",
     "original-feedback-account": "feedback_account_id",
     "original-window": "feedback_window",
     "original-platform": "platform",
@@ -2709,7 +2793,7 @@ window.addEventListener("hashchange", () => {
   } else if (hash === "remakes" && S.page === "remakes" && remakeState().target) {
     openRemake("");
   } else if (hash.startsWith("detail/")) {
-    openSource(hash.slice(7)).catch(error=>toast(error.message));
+    if (S.page !== "detail" || S.detail !== hash.slice(7)) openSource(hash.slice(7)).catch(error=>toast(error.message));
   } else if (Object.hasOwn(pageNames,hash) && !["detail","draft"].includes(hash) && S.page !== hash) navigate(hash);
 });
 document.addEventListener("DOMContentLoaded", async () => {

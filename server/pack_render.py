@@ -159,8 +159,11 @@ def generate(model, p, images):
             "拍摄要求": p["brief"],
             "构图方案": VARIANTS[p["variant"]],
             "配色": p["palette"],
+            **({"本页摄影参考": p["photo_cues"]} if p.get("photo_cues") else {}),
         }
     )
+    if p.get("photo_cues"):
+        prompt += "仅在符合实拍商品或纯场景限制、无字无人、指定背景与展示方式、拍摄要求和留字区时参考本页摄影建议，禁止增加商品或改变实物。"
     prompt += composition(p)
     payload = {"model": name, "prompt": prompt, "size": "%dx%d" % STILL_SIZE, "response_format": "url", "watermark": True}
     if images:

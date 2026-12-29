@@ -44,8 +44,8 @@ async function enterWorkspace() {
 // The URL identifies the draft being read. Only an explicit pick changes the team's selection.
 const batchKey = c => c.task_id || c.id;
 function preferred(items) {
-  return items.find(c=>c.picked_at) || items.find(c=>c.ready_at) ||
-    (!items[0]?.data.overseas && CreationTools.shortlist(items,S.workspace)?.main) || items[0];
+  return (!items[0]?.data.overseas && !items.some(c=>c.picked_at) && CreationTools.shortlist(items,S.workspace)?.main)
+    || [...items].sort(CreationTools.priority)[0];
 }
 async function loadBatch(id) {
   const key=workspaceKey(), request=workspaceRequestSequence;
@@ -96,12 +96,12 @@ async function showBatch(task,source,finished) {
 function ideaChoices(items,selected) {
   const requirements=briefOf(selected.source_id)?.data.requirements||"";
   const one=S.onePerson ?? /一人|单人|1\s*人|一个人/.test(requirements);
-  const cards=items.map((c,i)=>{
+  const cards=[...items].sort(CreationTools.priority).map((c,i)=>{
     const d=c.data, setup=d.shoot_setup, shots=overseasShots(d);
     const conflict=one && setup?.people>1;
     const end=shots.at(-1)?.action || d.reveal;
     return `<button data-action="focus-draft" data-id="${c.id}" aria-pressed="${selected===c}" class="wb-choice">
-      <small>拍法 ${i+1} · ${esc(platformLabel(d.overseas.platform))} · ${Number(d.overseas.duration)} 秒</small>
+      <small>${CreationTools.reviewRank(c)===1?"本批首推":"拍法 "+(i+1)} · ${esc(platformLabel(d.overseas.platform))} · ${Number(d.overseas.duration)} 秒</small>
       <strong>${esc(d.first_second || shots[0]?.action || d.title)}</strong>
       ${end?`<span class="wb-reveal">收尾 · ${esc(end)}</span>`:""}
       <small>${esc(shootSetupText(setup)||"人数与道具待确认")}</small>
@@ -129,7 +129,7 @@ function batchChoices(items,current) {
 function alternatives(items,current) {
   const rest=batchChoices(items,current);
   const card=c=>{
-    const d=c.data, meta=[d.direction,d.angle].filter(Boolean).join(" · ")||"候选";
+    const d=c.data, meta=[d.direction,d.ad_idea?.idea || d.angle].filter(Boolean).join(" · ")||"候选";
     const {opening,shot}=CreationTools.decision(d);
     return `<button data-action="focus-draft" class="wb-choice" data-id="${c.id}">
       <small>${esc(meta)}${c.picked_at?" · 已选用":""}${c.tracking?.status==="published"?" · 已发布":""}</small>
@@ -150,10 +150,11 @@ function compareDrafts(current,blind=false) {
     }
   }
   const card=(c,i)=>{
-    const d=c.data, {problem,opening,shot,last}=CreationTools.decision(d);
+    const d=c.data, letter=String.fromCharCode(65+i), {problem,opening,shot,last}=CreationTools.decision(d);
     const distinct=problem && ![d.title,d.cover_text,opening].includes(problem);
     const context=blind ? "" : `${distinct?`<p>${esc(problem)}</p>`:""}${shot?`<p><b>${last?"首镜":"实拍"}</b> ${esc(shot)}</p>`:""}${last?`<p><b>末镜</b> ${esc(last)}</p>`:""}`;
-    return `<section><small>${String.fromCharCode(65+i)}${!blind && c===current?" · 当前稿":""}</small>
+    const meta=blind ? [] : [c===current?"当前稿":"",d.ad_idea?.idea].filter(Boolean);
+    return `<section><small>${esc([letter,...meta].join(" · "))}</small>
       ${coverSample(c,blind?0:i)}<h3>${esc(d.title)}</h3>
       ${opening && opening!==d.cover_text?`<p>${esc(opening)}</p>`:""}${context}
       <details><summary>读全文</summary><p>${esc(CreationTools.publicCopy(d))}</p></details>
@@ -183,7 +184,7 @@ function draftFeature(c,platform,pick) {
     <div class="wb-controls">
       ${button(action,"edit-draft","primary small","edit",attrs+(warning?' data-checks="1"':""))}
       ${c.picked_at?"<strong>已选用</strong>":button("选用这篇","pick","secondary small","check",attrs)}
-      <span class="wb-state">${status} ${pick?.main===c?infoTip("选稿依据",pick.reasons.join("。")):""}</span>
+      <span class="wb-state">${status} ${reviewBadge(c) || (pick?.main===c?infoTip("选稿依据",pick.reasons.join("。")):"")}</span>
     </div>`;
 }
 function focusPage() {
@@ -245,8 +246,8 @@ Object.assign(actions,{
     const abroad=el.dataset.to==="overseas";
     const [from,to]=abroad?[S.original,S.overseasForm]:[S.overseasForm,S.original];
     if(!(from.topic || from.temporary || from.assets.length))return toast("请先填写主题或选择资料");
-    if ((to.topic||to.temporary||to.assets.length) && !confirm("替换目标草稿的主题、业务资料和已选素材？其他设置会保留。")) return;
-    Object.assign(to,{topic:from.topic,temporary:from.temporary,assets:[...from.assets]});
+    if ((to.topic||to.temporary||to.assets.length) && !confirm("替换目标草稿的创作方式、主题、业务资料和已选素材？其他设置会保留。")) return;
+    Object.assign(to,{creative_mode:from.creative_mode,topic:from.topic,temporary:from.temporary,assets:[...from.assets]});
     if (abroad) drafts.save(workspaceKey()+":overseas",to);
     else {S.entry="original";saveDraft();}
     navigate(el.dataset.to); toast("已带入同项目资料，请核对当地价格与适用条件");
@@ -276,7 +277,7 @@ function workStatus(c) {
   if(c.ready_at || c.stage==="complete") return "可交付";
   if (reviews.length) return "审阅通过";
   if (isMovie(c)) return remakeStageNames[c.stage];
-  return c.picked_at?"已选":"候选";
+  return c.picked_at?"已选":CreationTools.reviewRank(c)===1?"本批首推":"候选";
 }
 function rememberWork(id) {
   try {localStorage.setItem("daolook-last:"+workspaceKey(),id);} catch {}

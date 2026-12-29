@@ -3,6 +3,7 @@ import hashlib
 import ipaddress
 import math
 import os
+import ssl
 import threading
 import time
 from collections import OrderedDict
@@ -116,10 +117,21 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         if not 1 <= limit <= 1024:
             raise ValueError('DAOLOOK_HTTP_CONNECTIONS must be between 1 and 1024')
         self.slots = threading.BoundedSemaphore(limit)
+        cert, key = os.environ.get('DAOLOOK_TLS_CERT'), os.environ.get('DAOLOOK_TLS_KEY')
+        self.tls_context = None
+        if cert or key:
+            if not (cert and key):
+                raise ValueError('DAOLOOK_TLS_CERT and DAOLOOK_TLS_KEY must be set together')
+            self.tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            self.tls_context.load_cert_chain(cert, key)
         super().__init__(*args, **kwargs)
 
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):
+            if self.tls_context:
+                # Never attempt a TLS handshake on the accept loop or reply in cleartext.
+                self.shutdown_request(request)
+                return
             try:
                 request.settimeout(0.1)
                 request.sendall(b'HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n')
@@ -135,6 +147,13 @@ class BoundedHTTPServer(ThreadingHTTPServer):
 
     def process_request_thread(self, request, client_address):
         try:
+            if self.tls_context:
+                try:
+                    request.settimeout(getattr(self.RequestHandlerClass, 'request_read_timeout', 15))
+                    request = self.tls_context.wrap_socket(request, server_side=True)
+                except OSError:
+                    request.close()
+                    return
             super().process_request_thread(request, client_address)
         finally:
             self.slots.release()

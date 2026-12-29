@@ -20,6 +20,7 @@ assert.equal(new Set([picked.main,...picked.alternatives,...picked.rest].map(c=>
 assert.equal(picked.reasons.includes('已保存封面，可在下方下载'),true);
 assert.equal(tools.shortlist([items.at(-1)],workspace),null);
 assert.equal(tools.shortlist([],workspace),null);
+assert.equal(tools.shortlist([make("待补",{blockers:["需要核实"]},"待补")],workspace),null);
 assert.equal(tools.shortlist([make('legacy',undefined,'')],workspace).main.id,'legacy');
 const onlyOneAngle = tools.shortlist([make('a',checked,'同一角度'),make('b',checked,'同一角度')],workspace);
 assert.equal(onlyOneAngle.alternatives.length,0);
@@ -31,6 +32,19 @@ const budget = make("预算",checked,"两人总价",{topic_plan:{problem:"两个
 const travel = make("到店",checked,"到店前确认",{topic_plan:{problem:"坐得下吗？",answer:"先问余位。"}});
 assert.deepEqual(new Set(tools.contrasts(newCustomer,[rephrased,budget,travel])),new Set([budget,travel]));
 assert.equal(tools.contrasts(newCustomer,[rephrased]).length,0);
+const ad = (entry, key) => ({...entry, data:{...entry.data, ad_idea:{key}}});
+const compared = tools.contrasts(ad(newCustomer,"A"), [ad(budget,"A"),ad(travel,"B"),ad(rephrased,"D")]);
+assert.deepEqual(new Set(compared.map(c=>c.data.ad_idea.key)),new Set(["B","D"]));
+const scored = (key, score) => make(key,checked,key,{ad_idea:{key,score}});
+const ads = [scored("A",84),scored("B",90),scored("C",89)];
+const [lead, second] = ads.slice(0,2).map((c,i)=>({...c,platform_review:{rank:i+1,reason:"成稿依据"}}));
+assert.equal(tools.shortlist([second,lead],workspace).main.id,"A");
+assert.equal(tools.shortlist([{...lead,revision:1},second],workspace).main.id,"B");
+assert.equal(tools.shortlist([lead,{...second,picked_at:"today"}],workspace).main.id,"B");
+assert.equal(tools.shortlist([{...lead,data:{...lead.data,quality:{blockers:["冲突"]}}},second],workspace).main.id,"B");
+assert.equal(tools.shortlist(ads,workspace).main.id,"B");
+ads[1].data.quality={...checked, blockers:["待核对"]};
+assert.equal(tools.shortlist(ads,workspace).main.id,"C");
 assert.equal(tools.decision({body:"【演示稿】要带壶吗？\n店里已备好。",cover_text:"要带壶吗？"}).opening,"店里已备好。");
 assert.equal(tools.shortlist([make("冲突",{...checked,blockers:["有冲突"]},"有封面"),newCustomer],workspace).main,newCustomer);
 assert.equal(tools.publicCopy({title:'标题',body:'正文',tags:['咖啡'],hook:'内部镜头',quality:{note:'内部检查'}}),'标题\n\n正文\n\n#咖啡');

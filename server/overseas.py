@@ -1,7 +1,7 @@
 """Viral creative production using existing model routing, queue and credits."""
 import copy
 import re
-from . import adapters, content_quality, questions
+from . import adapters, ad_ideas, content_quality, questions
 from .overseas_library import PLATFORMS as SOCIAL_PLATFORMS
 from .overseas_prompt import (PRODUCT_DIRECTION, VISUAL_ACTION_EDITION, VISUAL_NAME, VISUAL_PROMPT,
                               VISUAL_ACTION_PROMPT, VISUAL_BAOKUAN_PROMPT)
@@ -344,6 +344,7 @@ def create(brief,bench,assets,requirements,prompt,batch,previous=None,demo=False
     if demo:
         outputs=demo_outputs(brief,assets,batch,requirements);model='demo-visual-shorts'
         validate({'outputs':outputs},brief,assets,previous,require_setup=True)
+        ad_ideas.preview(outputs,brief,requirements,assets,batch)
     else:
         action_edition = VISUAL_ACTION_EDITION in prompt
         objective = content_quality.objective(brief['goal'])
@@ -375,7 +376,7 @@ def create(brief,bench,assets,requirements,prompt,batch,previous=None,demo=False
         instructions=questions.INSTRUCTION + "\n海外创作的客户问题仅作场景线索，展示、邀请和故事均可，不强制答疑。内部选题依据用中文。不同市场与平台的需求不能默认相同。history_results 保留实际 platform，只有与当前方案 target_platform 相同的效果可作比较。"
         if prompt in (VISUAL_PROMPT, VISUAL_ACTION_PROMPT, VISUAL_BAOKUAN_PROMPT):
             instructions += PRODUCT_DIRECTION
-        result,model=adapters.model_json(payload,schema,prompt+'\n'+instructions,kind='create',validator=validator)
+        result,model=adapters.create_batch(payload,schema,prompt+'\n'+instructions,validator,brief.get("creative_mode", "auto"))
         outputs=result['outputs']
         for output in outputs:
             output.pop('demo',None)

@@ -1,0 +1,3078 @@
+{
+  "$schema_meta": {
+    "version": "2.1.0",
+    "purpose": "创意生产 Skill / 产品底层结构化案例与过程语料库（基于 2023-2026 全球与本土主流广告奖获奖案例、代理商幕后专访与终审评委评语实测采集）",
+    "record_fields": {
+      "id": "唯一编号",
+      "title": "项目名称",
+      "brand": "品牌方",
+      "agency": "创意代理商",
+      "year": "获奖/核心发布年份",
+      "industry": "所属行业",
+      "primary_medium": "主媒介类型（video | copy | visual | integrated）",
+      "awards": "所获权威奖项列表",
+      "raw_brief": "原始商业课题",
+      "dead_constraints": "真实死约束（预算、政策、非赞助商、品类敏感、舆情危机等）",
+      "rejected_cliches": "创作过程中实际毙掉或主动绕开的第一反应平庸解（负样本）",
+      "creative_leap": "真正的顿悟转弯瞬间（从平庸解跳到金奖解的核心操作）",
+      "operator_ids": "对应的创意算子编号（见 02-创意算子库-Creative-Operators.md）",
+      "medium_execution": "按媒介拆解的关键可执行细节（节拍/原文/视觉结构/机制闭环）",
+      "verbatim_quotes": "核心文案原句或主创方法论原话",
+      "jury_praise": "评委/行业核心赞誉点",
+      "jury_critique": "评委真实挑刺或扣分风险（红队语料）",
+      "verified_result": "可验证的商业或传播结果",
+      "source_urls": "公开案例溯源链接",
+      "region": "地域来源（domestic | international）",
+      "tone_tags": "情绪与创意调性标签数组（防同质化检索核心字段）"
+    },
+    "total_cases": 66,
+    "total_valid_operators": 47,
+    "operator_coverage": "47/47 (100%)"
+  },
+  "cases": [
+    {
+      "id": "CASE-2026-001",
+      "title": "想赢的番茄在亨氏里",
+      "brand": "Heinz 亨氏",
+      "agency": "Heaven&Hell",
+      "year": 2026,
+      "industry": "食品饮料",
+      "primary_medium": "visual",
+      "awards": [
+        "2026 国内年度创意大奖 全场大奖（85/206票）+ 户外/内容/媒介/美术4金 + 文案银",
+        "2026 金投赏 品牌组全场大奖",
+        "2026 4A创意奖 全场大奖",
+        "2026 大中华区艾菲奖 金奖",
+        "2026 龍璽 双金奖"
+      ],
+      "raw_brief": "在体育大年借势强化「亨氏让番茄更有番茄味」的严选原料心智。",
+      "dead_constraints": [
+        "非第十五届全运会官方赞助商，不能使用官方赛事标识",
+        "XS 码小预算，仅投放广州体育西路地铁站 3 块屏幕",
+        "项目临时从 8 月成都世运会改档至 11 月广州全运会"
+      ],
+      "rejected_cliches": [
+        "与黄天鹅再次联名在鸡蛋上印运动项目做「番茄炒蛋运动会」",
+        "客户内部原计划仅做 3 张平面海报草草收工"
+      ],
+      "creative_leap": "00 后美术发现番茄顶部 5 片绿蒂天然酷似人体四肢与头部，不借助球拍/跑道等任何外部道具，单靠番茄梗 3D 扭动精准还原 34 个全运会项目，并配双关句「想赢的番茄在亨氏里」同时焊死竞技精神与原料严选。",
+      "operator_ids": [
+        "OP-V01",
+        "OP-C02"
+      ],
+      "medium_execution": {
+        "visual": "联手泰国 Illusion CGI 打造绒毛可见的 34 颗运动番茄 3D 群像（参考《七龙珠》魔人布欧发型攻克头部叶片朝向）；最终大屏精简为 19 颗保证留白，并向品牌辨识度妥协采用白底。",
+        "outdoor_ugc": "重兵布局广州地铁体育西路站，形成路人打卡寻宝效应。"
+      },
+      "verbatim_quotes": [
+        "想赢的番茄在亨氏里",
+        "如果砸很多钱火了，跟几乎没花什么钱靠创意火了，骄傲程度完全不同。（亨氏 CGO 马明毅）"
+      ],
+      "jury_praise": [
+        "AI 过剩时代「无法被生成的例外」",
+        "回归广告初心、难得一见的 4A 式古典视觉神作",
+        "在非赞助商与极小预算死约束下完成四两拨千斤破局"
+      ],
+      "jury_critique": [
+        "最终大屏为了商业识别度从深色妥协为白底，并从 34 颗精简为 19 颗（执行中的商业权衡样本）"
+      ],
+      "verified_result": "99% 社媒传播内容为路人自发 UGC，带动核心区域市场份额暴涨 368 BPS。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "古典视觉双关",
+        "小预算逆袭",
+        "3D极致工艺"
+      ]
+    },
+    {
+      "id": "CASE-2025-001",
+      "title": "过年好搭子",
+      "brand": "伊利",
+      "agency": "LxU 以乘",
+      "year": 2025,
+      "industry": "食品饮料",
+      "primary_medium": "integrated",
+      "awards": [
+        "2025 国内年度创意大奖 全场大奖（76/261票）+ 短视频/娱乐/事件/整合4金",
+        "2025 中国广告长城奖 金奖"
+      ],
+      "raw_brief": "渗透率已超 90% 的国民乳企在春节送礼红海实现品效合一增长。",
+      "dead_constraints": [
+        "国民品牌渗透见顶，缺乏新鲜感",
+        "牛奶在春节送礼真实心智中并非唯一主礼（弱于烟酒与高档礼盒）"
+      ],
+      "rejected_cliches": [
+        "常规温情团圆大片 + 硬抢「春节送礼唯一首选」零和博弈",
+        "初稿强行玩打工人苦情梗（「我是纯牛奶，又不是纯牛马」，最终被删）"
+      ],
+      "creative_leap": "策略主动降维「不做红花甘当绿叶」，将伊利定义为春节送礼「过年百搭款/好搭子」（买什么都能顺手搭箱伊利）；执行上让百搭喜剧演员贾冰直接钻进牛奶箱化身「奶箱贾冰」，与代言人李现形成「贾冰代言奶、李现代言人」双星喜剧反差。",
+      "operator_ids": [
+        "OP-S01",
+        "OP-N02"
+      ],
+      "medium_execution": {
+        "video": "导演张大鹏操刀，将奶箱升级为外纸箱二段视觉演变，让贾冰以奶箱身份穿梭春运、三轮车、串门、商超购物车上演贺岁小品。",
+        "offline_conversion": "商超与公交站台投放高网感对话物料，联动京东免单机制打通购买闭环。"
+      },
+      "verbatim_quotes": [
+        "瞅什么瞅，购物车里没我难道很光彩吗？",
+        "过年提我，好使！",
+        "看似很飞、很抽象，背后其实是非常正统的策略推导。（LxU 主创）"
+      ],
+      "jury_praise": [
+        "策略勇敢，主动做绿叶、不做零和博弈",
+        "广告本应如此，让人笑着去买"
+      ],
+      "jury_critique": [
+        "终审以 76 票险胜《家庭药品置顶行动》70 票，反映纯商业娱乐与公共社会价值间的评判权衡"
+      ],
+      "verified_result": "带动伊利春节周期销售同比暴增 60%，被评为当年商业、创意、流量三丰收标杆。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "喜剧降维",
+        "网感造梗",
+        "品效闭环"
+      ]
+    },
+    {
+      "id": "CASE-2023-001",
+      "title": "老杜（我一直都在呢）",
+      "brand": "小度",
+      "agency": "GOODZILLA 意类广告",
+      "year": 2023,
+      "industry": "数码电器",
+      "primary_medium": "video",
+      "awards": [
+        "2023 国内年度创意大奖 短片/媒介/美术/视频制作 4项金奖",
+        "2023 龍璽 全场大奖",
+        "2023 金投赏 视频创意全场大奖",
+        "2023 长城奖 金奖"
+      ],
+      "raw_brief": "推广面向老年客群与送礼场景的小度智能屏 X10 新品。",
+      "dead_constraints": [
+        "15 秒竖屏带货主导期，市场普遍质疑 12 分钟长微电影无人观看",
+        "老年陪伴与生死题材极易拍成苦情说教或生硬功能演示"
+      ],
+      "rejected_cliches": [
+        "纯功能演示型送礼 TVC",
+        "拍宏大情感微电影但把智能音箱当硬植入背景板配角"
+      ],
+      "creative_leap": "由语音唤醒「小度小度」谐音拟人出「老杜」，锁死「在呢」为终极情感阀门；用布莱希特「陌生化」童话（天堂有限公司、小主任、情敌王德发）消解生死沉重感，并让小度智能屏充当「新生活代表」与代表「旧人」的老杜产生戏剧冲突，最终在人机齐声「在呢」中达成和解。",
+      "operator_ids": [
+        "OP-N02",
+        "OP-N06"
+      ],
+      "medium_execution": {
+        "video": "12-14分钟微电影，牛犇主演，厦门/泉州/杭州明媚老电影影调，B站首发埋「三块桂花糕一键三连」彩蛋 + 官方首评狗头保命预警槽点。"
+      },
+      "verbatim_quotes": [
+        "在呢，一直都在。",
+        "当故事的原点、线索、终点都以品牌为核心，它一定是对的内容。（意类 孙杰）",
+        "让产品露出融于故事冲突之中，大家就不会那么抵触。（导演 丁雨晨）"
+      ],
+      "jury_praise": [
+        "产品本身成为加速冲突与引爆情感的核心戏剧角色而非硬植入",
+        "证明真诚高质量长视频依然具备强大破圈力"
+      ],
+      "jury_critique": [
+        "高制作与长周期（历时两年打磨）对常规快节奏商业投放复刻门槛较高"
+      ],
+      "verified_result": "首发冲上 B 站全站热门第 2，单平台播放量破 770 万。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "奇幻陌生化",
+        "催泪反转",
+        "产品入戏"
+      ]
+    },
+    {
+      "id": "CASE-2026-002",
+      "title": "我认得你",
+      "brand": "PROYA 珀莱雅",
+      "agency": "中好 上海",
+      "year": 2026,
+      "industry": "美妆个护",
+      "primary_medium": "copy",
+      "awards": [
+        "2026 国内年度创意大奖 技艺-文案类金奖 + 创意-短片类金奖 + 营销-内容营销类金奖"
+      ],
+      "raw_brief": "连续 5 年做「性别不是边界线」之后，如何在三八妇女节回应更复杂的当下女性议题。",
+      "dead_constraints": [
+        "社交媒体中女性内部立场割裂与相互审视加剧",
+        "传统「女孩帮助女孩」正能量口号已严重脱敏甚至引发反感"
+      ],
+      "rejected_cliches": [
+        "初稿提报「女孩们是同一条船上的人」，被客户反问「我为什么要上船？」而推翻",
+        "结尾初稿「我们始终在一起，我们只能在一起」因宿命被动感被毙",
+        "砍掉易混淆为体型/职场权力问题的歧义场景（挤商务车后排、会议室调空调）"
+      ],
+      "creative_leap": "放弃道德倡导，转向「不可撤回的看见——认得」，并敢于「先承认恨（嫉妒、排斥、想打败你），再抵达爱」，揭示女性因共享同一套生活剧本而被迫习得的共情本能。",
+      "operator_ids": [
+        "OP-I01"
+      ],
+      "medium_execution": {
+        "copy_and_video": "以水波倒影切入，串联青春期体毛羞耻、独走夜路、生理期服避孕药、职场妈妈车内崩溃、跨代照护等隐秘切片，中段猛然刺向「想打败你/不想变成你这样」，结尾直视镜头给出克制出口。"
+      },
+      "verbatim_quotes": [
+        "我不一定支持你，就像我不会无条件支持我自己……但我一定『认得你』，因为我们共享同一双看世界的眼睛。",
+        "我认得你，是最珍贵的事，也是一切的开始。",
+        "别陷入创作者自恋，让人哭过却不给出口是不负责任的。（主创 应之）"
+      ],
+      "jury_praise": [
+        "将女性团结从道德选择转化为生命本能",
+        "敢于撕开体面说真话的顶级文本厚度"
+      ],
+      "jury_critique": [
+        "片子拍得好，但不知道珀莱雅在哪（多位评委指出品牌与产品关联度偏弱）"
+      ],
+      "verified_result": "横扫 2026 国内年度创意大奖文案、短片、内容营销三项金奖，引发全网深度二创讨论。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "反正确真话",
+        "克制锋利",
+        "深度女性洞察"
+      ]
+    },
+    {
+      "id": "CASE-2026-003",
+      "title": "落足料，点会冇料到（下了功夫，哪会不长本事）",
+      "brand": "NIKE 耐克",
+      "agency": "W+K 上海",
+      "year": 2026,
+      "industry": "运动",
+      "primary_medium": "video",
+      "awards": [
+        "2026 国内年度创意大奖 创意-广告片类金奖 + 互动体验类银奖"
+      ],
+      "raw_brief": "全运会粤港澳节点 + 苏炳添家乡退役谢幕战，延续全球「不试试看，哪来胜算」精神。",
+      "dead_constraints": [
+        "Z 世代因高压内卷普遍怀疑努力的意义，极度反感体育鸡汤",
+        "深度粤语本土化面临「外地观众可能看不懂」的内部顾虑"
+      ],
+      "rejected_cliches": [
+        "常规好胜心宣言或苏炳添高光战绩回顾大片",
+        "为了讨好全国观众只浅擦一点广东元素做成四不像"
+      ],
+      "creative_leap": "果断缩小对话半径死磕大湾区共鸣，发现「广东老火靓汤」与「21 年田径苦练」的内在同构（落足料、耐火候），让苏炳添穿拖鞋逛菜场买盐/苦瓜/橘子/鸡腿/21 年陈皮隐喻汗水、伤病、改起跑脚与 9 秒 83，结尾递出胡萝卜（接力棒）喊出粤语版 Just Do It「试下先啦」。",
+      "operator_ids": [
+        "OP-S03",
+        "OP-N05",
+        "OP-C02"
+      ],
+      "medium_execution": {
+        "video": "怀旧粤语电台开场，菜市场实拍 + 9:33 跳 9.83 时钟彩蛋，双关台词「够晒喉啦」谢幕。",
+        "offline": "广州二沙岛「跑步换汤」快闪店（3KM/9.83KM 只收公里数不收钱），附赠定制 Swoosh 汤匙制造拍照社交钩子。"
+      },
+      "verbatim_quotes": [
+        "落足料，点会冇料到。",
+        "什么都行，试下先啦！",
+        "如果铺垫很多背景才能 get，说明太复杂了。（W+K 试读测试法则）"
+      ],
+      "jury_praise": [
+        "极高浓度的本土文化转译，零说教完成国际品牌精神落地",
+        "线下跑步换汤与 Swoosh 汤匙形成极强互动闭环"
+      ],
+      "jury_critique": [
+        "部分非粤语区受众需依赖字幕或本地网友科普方能体会全部谐音双关"
+      ],
+      "verified_result": "大湾区斩获 10 亿+ 曝光，本地网友自发化身科普官向外地扩散。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "方言文化同构",
+        "烟火气励志",
+        "去鸡汤"
+      ]
+    },
+    {
+      "id": "CASE-2024-001",
+      "title": "开幕（蒙牛 × 张艺谋巴黎奥运片）",
+      "brand": "蒙牛",
+      "agency": "KARMA 颉摩广告 上海",
+      "year": 2024,
+      "industry": "食品饮料",
+      "primary_medium": "video",
+      "awards": [
+        "2024 国内年度创意大奖 广告片金奖 + 视频制作金奖",
+        "2025 CLIO Music 银奖",
+        "2024 龍璽 影视广播金奖 + 视效金奖"
+      ],
+      "raw_brief": "蒙牛首次成为奥运全球合作伙伴，携手双奥总导演张艺谋在巴黎开幕日抢占心智。",
+      "dead_constraints": [
+        "预算有限，无法支撑超大阵仗人海实拍",
+        "张艺谋已导过两次奥运开幕，绝不能重复其既往视觉符号"
+      ],
+      "rejected_cliches": [
+        "黄河人体烟花秀、「Bonjour/甭输」谐音梗、东西方歌舞、塞纳河击鼓等 5 个首轮方案被张艺谋全数团灭",
+        "否决德国导演初版「旅游观光片式」剪辑及生硬 2D 白布贴图"
+      ],
+      "creative_leap": "回归乳品「白、流动、包容托举」本质，放弃一切明星露脸，以一块从内蒙古草原飞往巴黎塞纳河的流动白色巨幕同时隐喻牛奶与大舞台，用真实物理光影投射托举万千普通人的要强剪影，配蒙古呼麦与长调。",
+      "operator_ids": [
+        "OP-V05"
+      ],
+      "medium_execution": {
+        "video": "60秒史诗短片，强调白幕吹动路人帽子与水面的真实物理交互，采用实时透射投影质感而非贴图，蒙古古老呼麦+长调贯穿全片。"
+      },
+      "verbatim_quotes": [
+        "没有渺小的生命，没有生来的英雄……要强的梦不会熄。",
+        "让世界看见中国人的要强。",
+        "极致纯粹才能出效果；左迁就一下右迁就一下，只会出来个四不像。（KARMA）"
+      ],
+      "jury_praise": [
+        "以极简单一巨物意象拍出不输人海战术的史诗高级感",
+        "配乐与视听工艺达到国际一流水准（获 Clio Music 银奖）"
+      ],
+      "jury_critique": [
+        "偏品牌高度形象大片，在电商直接转化端依赖其他整合动作协同"
+      ],
+      "verified_result": "成为 2024 巴黎奥运期间国民度与专业度双高标杆大片，斩获国内外多项影视与音乐大奖。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "东方史诗美学",
+        "单一巨物隐喻",
+        "声画震撼"
+      ]
+    },
+    {
+      "id": "CASE-2026-004",
+      "title": "马背长大，马年回家",
+      "brand": "Taobao 淘宝",
+      "agency": "Heaven&Hell",
+      "year": 2026,
+      "industry": "电商零售",
+      "primary_medium": "integrated",
+      "awards": [
+        "2026 国内年度创意大奖 短视频/内容营销/事件营销 3金 + 户外银 + 全场大奖决选提名",
+        "2026 龍璽 影视类别大奖 + 金奖"
+      ],
+      "raw_brief": "马年春节营销大战中建立情感好感，并自然带出淘宝「买机票/火车票」新业务心智。",
+      "dead_constraints": [
+        "马年春节满屏谐音梗与生肖视觉，受众高度审美疲劳",
+        "平台主营认知为买实物商品，切入春运购票心智难度高"
+      ],
+      "rejected_cliches": [
+        "马上有钱/马上发财谐音梗、常规生肖骏马插画、马姓明星代言"
+      ],
+      "creative_leap": "反问「马年一定要做马吗？」——打捞每个中国人童年共享但从未被广告命名的身体记忆：骑在父母肩背上的「骑大马」，用极简对仗「马背长大，马年回家」连通童年与春运归途，并自然呼应淘宝资产「宝贝」。",
+      "operator_ids": [
+        "OP-I02",
+        "OP-C02"
+      ],
+      "medium_execution": {
+        "video_and_outdoor": "短片 + 收集真实素人童年骑大马老照片极简户外海报，撬动全网晒童年骑大马 vs 如今背孩子的 UGC 接力。"
+      },
+      "verbatim_quotes": [
+        "马背长大，马年回家。",
+        "你人生的第一匹大马，等你呢。"
+      ],
+      "jury_praise": [
+        "好得不像广告，打捞了最简单却最普世的身体记忆",
+        "极简对仗完成时空、情感与票务心智的三重闭环"
+      ],
+      "jury_critique": [
+        "终审角逐中票数略逊于视觉颠覆性与小预算爆发力极强的亨氏《想赢的番茄》"
+      ],
+      "verified_result": "全网话题阅读破 3.1 亿+，引爆跨代际晒童年老照片热潮。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "童年身体记忆",
+        "极简对仗",
+        "国民温情"
+      ]
+    },
+    {
+      "id": "CASE-2026-005",
+      "title": "进城办事（机翻危机 48 小时逆转造节）",
+      "brand": "adidas 阿迪达斯",
+      "agency": "赞意",
+      "year": 2026,
+      "industry": "运动",
+      "primary_medium": "integrated",
+      "awards": [
+        "2026 国内年度创意大奖 事件营销金奖 + 全场大奖决选提名",
+        "2026 龍璽 实时响应金奖"
+      ],
+      "raw_brief": "突发舆情应对：电商详情页英文机翻「穿阿迪在城里办事」遭全网截图群嘲。",
+      "dead_constraints": [
+        "国际大牌通常流程冗长，极难在 48 小时内审批自黑物料与实体商品",
+        "放任不管会演变为品牌低级失误笑柄，强硬删帖会激发逆反"
+      ],
+      "rejected_cliches": [
+        "悄悄修改详情页、连夜删帖公关灭火、发严肃致歉声明"
+      ],
+      "creative_leap": "24 小时内官方在小红书松弛接梗「我去反馈一下，当个事办」，同步拆字玩梗「adi 办的都是 das」；48 小时火速打通供应链上线「进城办事」实体限定印花 T 恤，并在 5 城门店落地「进城办事处」，引爆各行业蓝 V 串门狂欢。",
+      "operator_ids": [
+        "OP-S04"
+      ],
+      "medium_execution": {
+        "social_and_retail": "24h 社媒神回复 → 48h 实体周边发售 → 5 城线下门店挂牌「进城办事处」→ 承接全网蓝 V 拼图二创。"
+      },
+      "verbatim_quotes": [
+        "我去反馈一下，当个事办。",
+        "adi 办的都是 das。",
+        "戒掉创作者自恋，让楼下水果店老板、82 号搓澡师傅都能看懂点赞。（赞意 王元一）"
+      ],
+      "jury_praise": [
+        "代表 Social First 时代 48 小时组织敏捷决策的最高水位",
+        "敢于放下大牌身段承担风险，直接把梗转化为真实货品销量"
+      ],
+      "jury_critique": [
+        "高度依赖偶发热点事件与客户内部极端敏捷授权，属于机会型实时战役"
+      ],
+      "verified_result": "将潜在公关失误逆转为全民自发参与的社交造节，带动限定单品售罄与高好感讨论。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "危机自黑造节",
+        "48小时敏捷",
+        "松弛玩梗"
+      ]
+    },
+    {
+      "id": "CASE-2025-002",
+      "title": "家庭药品置顶行动",
+      "brand": "美团买药",
+      "agency": "凡人广告",
+      "year": 2025,
+      "industry": "健康",
+      "primary_medium": "visual",
+      "awards": [
+        "2025 国内年度创意大奖 平面户外金奖 + 全场大奖决选亚军（70/261票）"
+      ],
+      "raw_brief": "配合历时两年研发的 ISO 8317 防儿童误开启安全药箱，呼吁预防儿童误服药中毒。",
+      "dead_constraints": [
+        "公益营销最怕被用户看出「借公益卖货」的算计感",
+        "「把药放高处」属于老生常谈，极易被家长扫过忽略"
+      ],
+      "rejected_cliches": [
+        "站在道德高位说教保护儿童",
+        "大篇幅硬夸安全药箱工艺参数搞种草卖货"
+      ],
+      "creative_leap": "以「我们才是弱势群体」退后一步把科普放第一；从安全文献括号里挖出不起眼数字「1.5 米以上」，带着卷尺去地铁站实测，提出「对标准广告牌的非标使用」：1.5 米以上只留药箱、1.5 米以下放标题，让小孩路过就能现场比身高。",
+      "operator_ids": [
+        "OP-S06",
+        "OP-M02"
+      ],
+      "medium_execution": {
+        "outdoor": "带卷尺实地测量每个地铁/公交点位，定制输出 30 多个非标物理高度适配版本，把广告牌直接变成 1.5 米安全标尺。"
+      },
+      "verbatim_quotes": [
+        "对于普通用户，理解成本不能太高。善意是不需要包装的。（美团买药 付海龙）"
+      ],
+      "jury_praise": [
+        "「简单」「轻巧」在 2025 终审评语中高达 21 次",
+        "直接介入现实物理场景，零理解成本的极致公益媒介创意"
+      ],
+      "jury_critique": [
+        "在 2025 全场大奖终审中以 6 票微弱差距惜败给强商业销售爆发力的《过年好搭子》"
+      ],
+      "verified_result": "以 70 票斩获 2025 国内年度创意大奖全场大奖第二高票，成为当年最具口碑的公益媒介标杆。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "轻巧公益",
+        "非标物理标尺",
+        "零说教"
+      ]
+    },
+    {
+      "id": "CASE-2026-006",
+      "title": "麻烦这次真死了（再见麻烦）",
+      "brand": "美团（问小团 AI）",
+      "agency": "PAWPAW 木瓜创意 北京",
+      "year": 2026,
+      "industry": "互联网",
+      "primary_medium": "video",
+      "awards": [
+        "2026 国内年度创意大奖 短视频金奖 + 创意技术金奖",
+        "2026 龍璽 影视类金奖"
+      ],
+      "raw_brief": "愚人节推出美团生活 AI「问小团」，抢占解决日常生活纠结难题的心智入口。",
+      "dead_constraints": [
+        "要求全 AI 生成制作，当时 AI 亚洲人脸普遍油腻塑料感重",
+        "同期全 AI 广告泛滥，观众对纯炫技科幻奇观已审美疲劳"
+      ],
+      "rejected_cliches": [
+        "堆砌无剧情的 AI 赛博奇观秀",
+        "硬用当时尚未成熟的 AI 亚洲面孔"
+      ],
+      "creative_leap": "将人类口头禅「麻烦死了」字面化（Literalization），在愚人节为「MaFan」举办严肃荒诞的全球葬礼与审判庭，主动扬长避短采用欧美面孔+英文对白放大荒诞喜剧感，死磕数十稿定下「鞠躬致歉墓碑」。",
+      "operator_ids": [
+        "OP-N04"
+      ],
+      "medium_execution": {
+        "ai_video": "按传统导演 PPM 喜剧节奏严格控制镜头与包袱，用吃辣/旅游分歧具象化生活麻烦，最后揭晓「真凶」为美团 AI 小团。"
+      },
+      "verbatim_quotes": [
+        "美团 AI，让麻烦真的死了。",
+        "麻烦的一生没少给大家添麻烦，鞠躬致歉。"
+      ],
+      "jury_praise": [
+        "打破 AI 广告只炫技不讲故事的魔咒，正视并转化了技术边界"
+      ],
+      "jury_critique": [
+        "视频本身偏行业自嗨，一般消费者没看过（评委原话）",
+        "小团具体如何杀死麻烦表达不够清楚，落点略显生硬牵强",
+        "麻烦死了这个文字梗本身有小题大做的贫乏感"
+      ],
+      "verified_result": "自然登上 B 站全站热榜，成为 2026 年度最具代表性的叙事型全 AI 商业短片。",
+      "source_urls": [],
+      "region": "domestic",
+      "tone_tags": [
+        "荒诞黑色幽默",
+        "全AI叙事",
+        "字面化脑洞"
+      ]
+    },
+    {
+      "id": "CASE-2026-007",
+      "title": "Three Words（三个字改变家庭保单）",
+      "brand": "AXA 安盛保险",
+      "agency": "Publicis Conseil",
+      "year": 2026,
+      "industry": "金融",
+      "primary_medium": "integrated",
+      "awards": [
+        "2026 戛纳国际创意节 实效公益全场大奖",
+        "2026 The One Show Best of Show（全场大奖）",
+        "2026 D&AD 白铅笔 + 2黄铅笔",
+        "2026 LIA 4金 + CLIO 金奖"
+      ],
+      "raw_brief": "法国保险品牌如何在社会议题中提供不可替代的真实保护并提升商业偏好。",
+      "dead_constraints": [
+        "法国 89% 女性谋杀案发生在家中，40% 家暴求助者因庇护所满员无法及时逃离",
+        "常规公益呼吁海报无法解决受害者「今晚住哪」的生死难题"
+      ],
+      "rejected_cliches": [
+        "花重金拍呼吁反家暴的催泪公益广告片或建临时热线"
+      ],
+      "creative_leap": "利用法国法律强制每户必买「家庭保险」（原本已含火灾/洪水紧急酒店安置条款）的制度底座，直接在全法 250 万份现有保单合同中免费加上三个词「and domestic violence（以及家庭暴力）」，保费不变，24 小时提供保密酒店与法律心理援助。",
+      "operator_ids": [
+        "OP-S02"
+      ],
+      "medium_execution": {
+        "policy_and_service": "零花哨广告堆砌，直接修改商业合同条款本身，并打通 24 小时专属保密安置服务体系。"
+      },
+      "verbatim_quotes": [
+        "...and domestic violence."
+      ],
+      "jury_praise": [
+        "将创意直接写进商业条款的制度级巅峰，横扫 2026 全球三大顶级创意奖最高荣誉"
+      ],
+      "jury_critique": [
+        "需要品牌最高决策层与法务/精算体系深度共创，非纯外部代理商可单点完成"
+      ],
+      "verified_result": "上线 10 个月真实救助 1292 人，官网流量暴涨 3 倍、新保单增长 9%，品牌好感度登顶行业第一。",
+      "source_urls": [],
+      "region": "international",
+      "tone_tags": [
+        "制度级改造",
+        "零花哨实效公益",
+        "条款创新"
+      ]
+    },
+    {
+      "id": "CASE-2025-003",
+      "title": "Spreadbeats（会跳舞的 Excel 单元格）",
+      "brand": "Spotify",
+      "agency": "FCB New York",
+      "year": 2025,
+      "industry": "互联网",
+      "primary_medium": "visual",
+      "awards": [
+        "2025 D&AD 黑铅笔（Black Pencil）+ 3黄铅笔",
+        "2025 The One Show Best of Show（全场大奖）",
+        "2025 CLIO 金奖"
+      ],
+      "raw_brief": "向全球广告主与媒介代理商推广 Spotify 新推出的视频广告位。",
+      "dead_constraints": [
+        "B2B 媒介采购决策者根深蒂固认为「Spotify 只是音频平台」",
+        "决策者极度忙碌，常规视频宣传片和 PDF 方案打开率极低"
+      ],
+      "rejected_cliches": [
+        "发送常规产品功能介绍 PPT 或投放 B2B 行业媒体横幅广告"
+      ],
+      "creative_leap": "直接劫持媒介策划人每天必开的枯燥工作工具——向其邮箱发送一份 10MB 的「媒体投放报价 Excel 表」，纯用内置函数、ASCII、Unicode 与条件格式把整支电子乐 MV 直接编码进 Excel 单元格，打开瞬间冰冷行列化身热舞动画画布。",
+      "operator_ids": [
+        "OP-M01",
+        "OP-C03"
+      ],
+      "medium_execution": {
+        "b2b_medium_hijack": "10MB 原生 Excel 文件内置完整音乐 MV（选用转行前曾是会计师的 DJ John Summit 曲目《Shiver》），用媒介本身当场证明 Spotify 的视觉爆发力。"
+      },
+      "verbatim_quotes": [
+        "Even a spreadsheet can become a music video on Spotify."
+      ],
+      "jury_praise": [
+        "B2B 创意史上极致的媒介劫持与工艺奇迹（斩获极罕见的 D&AD 黑铅笔）"
+      ],
+      "jury_critique": [
+        "属于极高技术工艺定制的定向 B2B 破圈战役，面向大众 C 端需配合二次传播"
+      ],
+      "verified_result": "横扫 D&AD 黑铅笔与 One Show 全场大奖，极大扭转全球媒介买方对 Spotify 视频广告位的认知。",
+      "source_urls": [],
+      "region": "international",
+      "tone_tags": [
+        "B2B媒介劫持",
+        "硬核技术美学",
+        "形式自证"
+      ]
+    },
+    {
+      "id": "CASE-INTL-001",
+      "title": "Can I Get a Six Pack Quickly?（4条真人广告阴阳OpenAI）",
+      "brand": "Anthropic Claude",
+      "agency": "Mother",
+      "year": 2026,
+      "region": "international",
+      "industry": "AI与互联网",
+      "primary_medium": "video",
+      "tone_tags": [
+        "刻薄讽刺",
+        "竞品贴脸挑衅",
+        "极简喜剧"
+      ],
+      "awards": [
+        "2026 Cannes Lions Film Grand Prix（全场大奖）",
+        "Film Market Disruption 银狮",
+        "D&AD Craft"
+      ],
+      "raw_brief": "借助超级碗舞台明确建立「Claude 永不植入广告」的差异化认知并截流 ChatGPT 用户。",
+      "dead_constraints": [
+        "OpenAI 刚宣布在 ChatGPT 答案尾部植入广告",
+        "需极简精准呈现对话插广告的违和感而不显枯燥说教"
+      ],
+      "rejected_cliches": [
+        "平铺直叙对比参数表格",
+        "严肃技术白皮书式宣讲隐私与无广告承诺"
+      ],
+      "creative_leap": "把 AI 对话框真人化：顾问先微笑给 1234 点建议，突然画风突变强行插入精准窥探用户隐私的荒诞广告（向母子沟通困惑者推销熟女约会网、向健身焦虑者推销增高鞋垫），把对话插广告的信任背叛拍成爆笑社死现场。",
+      "operator_ids": [
+        "OP-S07"
+      ],
+      "medium_execution": {
+        "video": "4 支极简真人对话短片，零特效、精准拿捏 2-3 秒停顿后强插硬广的喜剧错位节奏。"
+      },
+      "verbatim_quotes": [
+        "Ads are coming to AI. But not to Claude."
+      ],
+      "jury_praise": [
+        "以极低制作复杂度直击行业核心矛盾，逼出竞品 CEO 连夜公开回应"
+      ],
+      "jury_critique": [
+        "强依赖特定时间窗口的竞品争议事件，需趁热打出节奏"
+      ],
+      "verified_result": "逼出 OpenAI CEO Sam Altman 公开回应并引爆全球科技圈自发二创，斩获 2026 戛纳 Film 全场大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-002",
+      "title": "The Periodic Fable（护肤伪科学元素周期寓言）",
+      "brand": "The Ordinary",
+      "agency": "SMUGGLER",
+      "year": 2026,
+      "region": "international",
+      "industry": "美妆个护",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "冷峻揭黑",
+        "反伪科学挑衅",
+        "极客科普"
+      ],
+      "awards": [
+        "2026 Cannes Lions Health & Wellness Grand Prix（全场大奖）",
+        "4项戛纳入围"
+      ],
+      "raw_brief": "撕破护肤品行业「无毛孔、医用级、不含化学成分」伪科学焦虑营销，强化品牌透明成分资产。",
+      "dead_constraints": [
+        "护肤科普天然枯燥",
+        "消费者已被华丽伪科学术语长期洗脑"
+      ],
+      "rejected_cliches": [
+        "常规实验室白大褂成分党背书大片"
+      ],
+      "creative_leap": "劫持科学界最权威图腾「化学元素周期表」，制作含 49 个护肤伪科学黑话的「元素寓言表」并配毒舌拆解注解，叠加反乌托邦教室催眠短片与实时在线查伪工具页。",
+      "operator_ids": [
+        "OP-S07",
+        "OP-M01"
+      ],
+      "medium_execution": {
+        "visual_and_digital": "49 项伪科学黑话周期表海报 + 反乌托邦短片 + 在线实时查伪检索网页。"
+      },
+      "verbatim_quotes": [
+        "不含化学成分：连空瓶子里的空气都不是无化学物质的。",
+        "天然的：有时意味着蝎子和水母。"
+      ],
+      "jury_praise": [
+        "以反行业叙事在传统健康医疗赛道突围夺得全场大奖"
+      ],
+      "jury_critique": [
+        "强批判立场极度依赖品牌自身极致的平价透明产品底气，否则易遭反噬"
+      ],
+      "verified_result": "斩获 2026 戛纳健康狮全场大奖，成为成分透明品牌资产教科书。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-003",
+      "title": "冬奥“查无此片”AI 红眼恶魔悬案",
+      "brand": "Liquid Death",
+      "agency": "Liquid Death In-House",
+      "year": 2026,
+      "region": "international",
+      "industry": "食品饮料",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "黑色幽默",
+        "反串惊悚",
+        "悬疑反营销"
+      ],
+      "awards": [
+        "2026 现象级反营销病毒事件"
+      ],
+      "raw_brief": "在冬奥会巨额广告战中用单点电视露脸制造全网级讨论，传递天然无添加主张。",
+      "dead_constraints": [
+        "无法与巨头比拼全渠道冬奥投流预算",
+        "冬奥满屏正能量合家欢广告极度疲劳"
+      ],
+      "rejected_cliches": [
+        "花钱买断全网社媒信息流同步推正片",
+        "常规运动员喝水正能量赞歌"
+      ],
+      "creative_leap": "电视突袭播出一支 AI 花滑运动员扭曲变红眼恶魔喊「拒绝虚假人工添加剂」的荒诞反讽片；随后全网下架装死零回应，逼出观众怀疑电视被黑而全网人肉搜片。",
+      "operator_ids": [
+        "OP-S10",
+        "OP-N04"
+      ],
+      "medium_execution": {
+        "media_stunt": "单次电视突袭播出 + 刻意保持 YouTube/IG 零上传、官方零回应制造都市传说悬念。"
+      },
+      "verbatim_quotes": [
+        "我们只是觉得让人们找不到出处很酷。（品牌发言人）"
+      ],
+      "jury_praise": [
+        "反流量铺量常识，把「找不到广告」本身变成最强传播钩子"
+      ],
+      "jury_critique": [
+        "高风险叛逆策略仅适配自带邪典基因的挑战者品牌"
+      ],
+      "verified_result": "零官方社媒投流下引发跨平台大规模自发检索与全网热议。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-004",
+      "title": "Ticket vs. Flight（被球票割韭菜，不如买张机票）",
+      "brand": "Air Transat 越洋航空",
+      "agency": "Courage Montréal",
+      "year": 2026,
+      "region": "international",
+      "industry": "航旅",
+      "primary_medium": "visual",
+      "tone_tags": [
+        "犀利碰瓷",
+        "反消费主义吐槽",
+        "数据极简"
+      ],
+      "awards": [
+        "2026 LIA Direct OOH / Creative Strategy / Creative Use of Data 3项铜奖"
+      ],
+      "raw_brief": "不花天价买世界杯官方赞助权，借势加拿大本土高票价抢占球迷出境游心智。",
+      "dead_constraints": [
+        "非世界杯官方赞助商",
+        "预算有限需小成本户外突围"
+      ],
+      "rejected_cliches": [
+        "常规低价机票促销海报或擦边足球热血大片"
+      ],
+      "creative_leap": "用实时数据户外海报直接把本土天价球票（如 $3,870）与飞往该球队母国的机票价赤裸并置，视觉上把球场白线无缝衔接成飞机尾迹。",
+      "operator_ids": [
+        "OP-S07",
+        "OP-V02"
+      ],
+      "medium_execution": {
+        "visual": "左绿茵右蓝天极简对比构图，球场边线延续为飞机航迹，动态更新实时票价差。"
+      },
+      "verbatim_quotes": [
+        "花一张本土球票的钱，够你直接飞去那个国家现场喝啤酒看球。"
+      ],
+      "jury_praise": [
+        "精准借势球迷对天价票的愤怒，视觉构图极简有力"
+      ],
+      "jury_critique": [
+        "部分从业者指出对比未计入往返机票及海外住宿成本，存在策略逻辑边界争议"
+      ],
+      "verified_result": "小预算实时户外斩获 2026 LIA 3 项铜奖，引爆加拿大球迷社交讨论。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-005",
+      "title": "Expedition Impossible（向地平说信徒下战书送公司）",
+      "brand": "Columbia Sportswear 哥伦比亚",
+      "agency": "adam&eveDDB + Smuggler",
+      "year": 2026,
+      "region": "international",
+      "industry": "运动",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "硬核荒诞",
+        "挑衅立信任",
+        "高概念赌局"
+      ],
+      "awards": [
+        "2026 Cannes Lions Brand Experience & Activation Grand Prix（全场大奖）",
+        "2026 The One Show Best of The Indies"
+      ],
+      "raw_brief": "黑五期间跳出户外品牌同质化雪山硬核测评，引爆全球关注与极致防寒信任。",
+      "dead_constraints": [
+        "黑五促销季所有户外品牌都在严肃拍极限雪山测试，观众极度审美疲劳"
+      ],
+      "rejected_cliches": [
+        "传统极地攀登大片 + 黑五满减促销弹窗"
+      ],
+      "creative_leap": "CEO 亲自登报向「地平说」信徒下战书：谁能找到地球边缘拍照就把整个公司送给他！团队潜入地平说论坛贴脸鼓励他们穿哥伦比亚防寒服去探险，用注定没人能赢的荒诞赌局反向印证产品极致性能。",
+      "operator_ids": [
+        "OP-S10",
+        "OP-N04"
+      ],
+      "medium_execution": {
+        "integrated": "CEO 纸媒战书 + 员工社媒盘点公司家当 + 深入地平说社区互动挑衅。"
+      },
+      "verbatim_quotes": [
+        "只要你能找到地球的边缘并拍下照片，我就把整个哥伦比亚公司送给你！"
+      ],
+      "jury_praise": [
+        "极具胆识与幽默感的品牌体验事件，把性能信任玩成全球新闻"
+      ],
+      "jury_critique": [
+        "需要品牌 CEO 亲自背书承担公共调侃风险"
+      ],
+      "verified_result": "获《华尔街日报》等全球主流媒体报道，横扫戛纳品牌体验全场大奖与 One Show 大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-006",
+      "title": "Copycats Welcome（欢迎山寨游戏玩家一键导进度转正）",
+      "brand": "Clash Royale 皇室战争",
+      "agency": "DAVID",
+      "year": 2026,
+      "region": "international",
+      "industry": "文娱游戏",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "反向收编",
+        "游戏机制黑客",
+        "元宇宙自嘲"
+      ],
+      "awards": [
+        "2026 Cannes Lions Entertainment Lions for Gaming Grand Prix（全场大奖）"
+      ],
+      "raw_brief": "应对大量低质山寨仿冒手游分流潜在玩家，低成本高效拉新回流正版。",
+      "dead_constraints": [
+        "传统跨国法务维权周期长、成本高，且封停山寨服只会激怒已投入时间的玩家"
+      ],
+      "rejected_cliches": [
+        "发严肃维权律师函声明",
+        "买常规游戏信息流拉新广告"
+      ],
+      "creative_leap": "宣布欢迎模仿者，直接开发跨游戏资产迁移工具允许山寨玩家一键导入进度兑换正版战利品；同步拍短片让正版角色杀进粗制滥造山寨宇宙把玩家连人带装备「拐回」官服。",
+      "operator_ids": [
+        "OP-S08",
+        "OP-M05"
+      ],
+      "medium_execution": {
+        "product_and_video": "山寨进度一键导入兑换工具 + 元宇宙反讽动画短片。"
+      },
+      "verbatim_quotes": [
+        "Copycats Welcome."
+      ],
+      "jury_praise": [
+        "把侵权敌人重新定义为沉没资产用户，比法务更赚钱的创意解法"
+      ],
+      "jury_critique": [
+        "需精细设计兑换防刷风控机制"
+      ],
+      "verified_result": "上线仅 5 天吸引超 230 万名山寨玩家转入正版官服，夺得戛纳游戏娱乐狮全场大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-007",
+      "title": "Call of Discounts（躲猫猫游戏追杀内马尔商品换实时折扣）",
+      "brand": "Mercado Livre 自由市场",
+      "agency": "Mercado Livre 合作代理商",
+      "year": 2025,
+      "region": "international",
+      "industry": "电商零售",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "游戏机制黑客",
+        "直播竞技",
+        "即时转化"
+      ],
+      "awards": [
+        "2025 Cannes Lions Entertainment Lions for Gaming Grand Prix（全场大奖）"
+      ],
+      "raw_brief": "打破传统电商海量 SKU 展示在 Z 世代中跳过率高的困境，打造沉浸式促销转化。",
+      "dead_constraints": [
+        "年轻玩家极度排斥游戏直播间的生硬电商口播贴片"
+      ],
+      "rejected_cliches": [
+        "请内马尔拍常规电商大促口播视频",
+        "直播间挂小黄车念折扣"
+      ],
+      "creative_leap": "黑入热门躲猫猫枪战游戏机制，将内马尔伪装成 420 件与真实商品 1:1 对应的游戏道具藏在 16 张地图里；Twitch 主播实时追猎，击倒越快对应现实商品折扣越大。",
+      "operator_ids": [
+        "OP-M05"
+      ],
+      "medium_execution": {
+        "gaming_commerce": "420 件真实 SKU 映射游戏道具 + 16 张定制地图 + Twitch 实时追猎动态改价。"
+      },
+      "verbatim_quotes": [
+        "击倒伪装成商品的内马尔越快，现实折扣越大。"
+      ],
+      "jury_praise": [
+        "真正将电商促销逻辑缝进游戏核心玩法，品效双爆"
+      ],
+      "jury_critique": [
+        "依赖顶级球星与热门游戏生态深度定制配合"
+      ],
+      "verified_result": "Twitch 吸引 18 万+ 观众围观，即时核销 1.6 万张优惠券，直接促成 130 万美元销售额。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-008",
+      "title": "Gulf of Mexico (Bar)（海上实体酒吧注册 Google 地图硬刚改名）",
+      "brand": "Tecate 啤酒",
+      "agency": "LePub Mexico + Tecate In-House",
+      "year": 2026,
+      "region": "international",
+      "industry": "酒水饮料",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "规则黑客",
+        "文化硬刚",
+        "行为艺术"
+      ],
+      "awards": [
+        "2026 The One Show Best of Brand-Side / In-House（全场大奖）"
+      ],
+      "raw_brief": "面对地图平台跟进将「墨西哥湾」更名为「美洲湾」引发的国民愤怒，品牌如何做出不流于口号的文化声援。",
+      "dead_constraints": [
+        "无法左右跨国科技平台与政治决策",
+        "单纯发抗议海报无力且易被迅速遗忘"
+      ],
+      "rejected_cliches": [
+        "发一张带有墨西哥国旗配色的情怀抗议海报"
+      ],
+      "creative_leap": "利用地图平台「真实商业实体可注册保留地标」的规则漏洞，把一艘船爆改造成海上实体酒吧驶入距海岸 120 公里海域中心，在 Google 地图合法注册名为「Gulf of Mexico」的商户坐标，被下架就移动航线重新打点。",
+      "operator_ids": [
+        "OP-M04"
+      ],
+      "medium_execution": {
+        "hack": "实体改装酒吧船航行公海 + 持续在 Google Maps 注册商户地标维持名称存在。"
+      },
+      "verbatim_quotes": [
+        "只要这艘酒吧船还在海上，墨西哥湾就会永远留在地图上。"
+      ],
+      "jury_praise": [
+        "用极客式平台规则漏洞完成最具力量感的全民文化发声"
+      ],
+      "jury_critique": [
+        "强地缘情绪项目，商业转化以品牌好感与国民认同为主"
+      ],
+      "verified_result": "引爆拉美与国际媒体狂潮，斩获 2026 The One Show 最佳品牌方全场大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-009",
+      "title": "SOS POS（街头普通刷卡 POS 机逆向改造成被盗手机一键冻卡终端）",
+      "brand": "BCP 秘鲁银行",
+      "agency": "Circus Grey",
+      "year": 2026,
+      "region": "international",
+      "industry": "金融",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "基础设施黑客",
+        "硬核实用主义",
+        "科技向善"
+      ],
+      "awards": [
+        "2026 Cannes Lions Creative Data Grand Prix（全场大奖）"
+      ],
+      "raw_brief": "解决秘鲁每天超 4,000 起手机盗窃案导致受害者无法登录 App 挂失、资金遭秒刷的致命痛点。",
+      "dead_constraints": [
+        "手机被盗瞬间受害者既无手机也无网络，无法使用任何 App 内安全功能"
+      ],
+      "rejected_cliches": [
+        "继续优化银行 App 内的生物识别或拍防盗安全宣传片"
+      ],
+      "creative_leap": "逆向改造街头小店随处可见的普通收款 POS 机底层数据接口，受害者丢手机后冲进任意街边小店，无需手机网络即可在 POS 机验证身份一键跨系统冻结全部银行账户。",
+      "operator_ids": [
+        "OP-M04",
+        "OP-S02"
+      ],
+      "medium_execution": {
+        "system_hack": "改造 1.75 万台现有街边商业 POS 终端固件与银联数据接口，零新增硬件成本织就全国安全网。"
+      },
+      "verbatim_quotes": [
+        "把全城收款终端变成紧急金融安全防线。"
+      ],
+      "jury_praise": [
+        "真正跳出屏幕、用现有线下基础设施解决生死金融痛点的数据创意巅峰"
+      ],
+      "jury_critique": [
+        "跨机构接口协同门槛高，需要银行主导底层系统打通"
+      ],
+      "verified_result": "已落地 1.75 万个街边 POS 终端（计划扩至 12 万个），摘得 2026 戛纳创意数据狮全场大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-010",
+      "title": "UVA UVA BOMBÓN（AI 实时监听超级碗中场秀歌词触发全站 1 美元）",
+      "brand": "UVA App",
+      "agency": "De La Cruz Ogilvy",
+      "year": 2026,
+      "region": "international",
+      "industry": "本地生活",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "零预算杠杆",
+        "实时技术黑客",
+        "全民煽动"
+      ],
+      "awards": [
+        "2026 Cannes Lions Direct Grand Prix（全场大奖）"
+      ],
+      "raw_brief": "波多黎各本地小型外卖 App 在零超级碗赞助预算下对抗 Uber Eats 和 DoorDash。",
+      "dead_constraints": [
+        "无力承担千万美元级超级碗广告位",
+        "竞争对手资本与声量绝对碾压"
+      ],
+      "rejected_cliches": [
+        "借势发静态图文优惠券海报"
+      ],
+      "creative_leap": "抓住本土巨星 Bad Bunny 登台超级碗中场秀、其金曲中恰含品牌同名歌词「Uva Uva Bombón」的巧合，开发 AI 直播语音监控触发器：向全岛宣称只要他现场唱出这句，全站精选秒变 1 美元，同时发动粉丝全网催唱。",
+      "operator_ids": [
+        "OP-M06"
+      ],
+      "medium_execution": {
+        "tech_trigger": "AI 实时直播流语音识别 + 毫秒级全站动态定价系统 + 粉丝社媒催唱造势。"
+      },
+      "verbatim_quotes": [
+        "只要 Bad Bunny 在超级碗唱出那句歌词，全站秒变 1 美元。"
+      ],
+      "jury_praise": [
+        "零赞助费四两拨千斤撬动超级碗全局红利的直效教科书"
+      ],
+      "jury_critique": [
+        "高度依赖特定文化巧合与赌中歌单的胆识"
+      ],
+      "verified_result": "开场第 1 分钟触发改价，15 分钟全部售罄，活跃用户暴涨 173%，品类社媒讨论份额达 92.7%。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-011",
+      "title": "Price Packs（把巨型底价直接印死在包装本体上）",
+      "brand": "PENNY 德国超市",
+      "agency": "Serviceplan Germany",
+      "year": 2025,
+      "region": "international",
+      "industry": "电商零售",
+      "primary_medium": "visual",
+      "tone_tags": [
+        "极简反常规",
+        "信任可视化",
+        "包装即承诺"
+      ],
+      "awards": [
+        "2025 Cannes Lions Print & Publishing Grand Prix（全场大奖）",
+        "Direct 金狮",
+        "Outdoor 金狮",
+        "D&AD 双黄铅笔"
+      ],
+      "raw_brief": "通胀期消费者普遍怀疑商超货架小标签频繁暗中涨价，低成本建立平价超市绝对低价信任。",
+      "dead_constraints": [
+        "常规「绝不涨价」口号海报已彻底失去公众信任"
+      ],
+      "rejected_cliches": [
+        "货架挂爆炸贴标语",
+        "拍店长宣誓低价广告片"
+      ],
+      "creative_leap": "打破百年零售惯例，直接把巨型高饱和底价数字作为燕麦、吐司、薯片等核心自有商品包装的唯一主视觉——因为包装改版印刷周期长达数月，把价格印死在包装本体上本身就是最硬核的「不涨价物理承诺」。",
+      "operator_ids": [
+        "OP-V08"
+      ],
+      "medium_execution": {
+        "packaging": "5 款核心民生自有商品直接以巨型价格数字占满整面包装，零冗余修饰。"
+      },
+      "verbatim_quotes": [
+        "把随时可换的价签，印死在几个月都改不了的包装上。"
+      ],
+      "jury_praise": [
+        "利用供应链常识制造压倒性信任感，货架即最强媒体"
+      ],
+      "jury_critique": [
+        "要求品牌对原材料通胀波动有极强供应链成本锁价能力"
+      ],
+      "verified_result": "横扫 2025 戛纳印刷全场大奖、双金狮与 D&AD 双黄铅笔，在货架形成绝对视觉区隔。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-012",
+      "title": "The KitKat Heist（12吨巧克力失窃案变成全网批次码侦探游戏）",
+      "brand": "KitKat 雀巢",
+      "agency": "VML + Burson（博雅伦敦）",
+      "year": 2026,
+      "region": "international",
+      "industry": "食品饮料",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "灾难游戏化",
+        "透明反讽",
+        "全民破案"
+      ],
+      "awards": [
+        "2026 Cannes Lions PR（Crisis Management）Grand Prix（全场大奖）+ 4金3银",
+        "LIA Grand LIA"
+      ],
+      "raw_brief": "复活节核心档期前一周，41.3 万条 F1 联名巧克力在跨国公路遭劫持，化解断货与公关灾难。",
+      "dead_constraints": [
+        "真实刑事案件随时有变数",
+        "复活节为全年最核心销售档期容错率极低"
+      ],
+      "rejected_cliches": [
+        "发冷冰冰的供应链致歉公告",
+        "低调压新闻冷处理"
+      ],
+      "creative_leap": "把失窃灾难运营成全民参与的连载侦探真人秀，火速上线「被劫 KitKat 追踪器」，让全球消费者输入手里巧克力的包装批次码验证「自己吃的是不是黑市赃物」，把普通生产批号改造成破案线索。",
+      "operator_ids": [
+        "OP-S04",
+        "OP-M06"
+      ],
+      "medium_execution": {
+        "pr_and_digital": "三幕剧公关连载 + 包装批次码在线查赃工具 + 联动 115 个品牌自发玩梗。"
+      },
+      "verbatim_quotes": [
+        "查查你手里的 KitKat，是不是那批失踪的 12 吨黑市赃物。"
+      ],
+      "jury_praise": [
+        "公关危机游戏化巅峰，甚至真的帮警方搜集到破案线索"
+      ],
+      "jury_critique": [
+        "需与法务及警方保持极高同步度，确保不干扰办案"
+      ],
+      "verified_result": "催生 6,000+ 篇媒体报道、8 亿+ 自然曝光、追踪器互动超 220 万次，稳住复活节旺季。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-013",
+      "title": "HEINZ Dipper（内置蘸酱格薯条盒）",
+      "brand": "Heinz 亨氏",
+      "agency": "Rethink",
+      "year": 2026,
+      "region": "international",
+      "industry": "食品饮料",
+      "primary_medium": "visual",
+      "tone_tags": [
+        "痛点产品化",
+        "工业结构巧思",
+        "场景刚需"
+      ],
+      "awards": [
+        "2026 The One Show Experiential Physical Products 金铅笔",
+        "CLIO 金奖",
+        "D&AD 石墨铅笔"
+      ],
+      "raw_brief": "强化街头/外带吃薯条场景与亨氏番茄酱的绝对绑定。",
+      "dead_constraints": [
+        "街头单手拿薯条蘸酱一直缺少顺手载体，挤纸上脏、淋上面粘手"
+      ],
+      "rejected_cliches": [
+        "拍街头吃薯条沾满番茄酱的欢快广告片"
+      ],
+      "creative_leap": "不拍片直接改造全世界通用的红白外卖薯条盒本体——在纸盒一角设计可翻折打开的独立内置密封蘸酱隔层，单手即开即蘸，让包装结构直接消灭场景摩擦。",
+      "operator_ids": [
+        "OP-V08"
+      ],
+      "medium_execution": {
+        "packaging": "工业结构改造经典薯条纸盒，内置翻折式独立蘸酱格并强绑定亨氏视觉。"
+      },
+      "verbatim_quotes": [
+        "终于腾出另一只手吃薯条了。"
+      ],
+      "jury_praise": [
+        "用最小工业设计改动解决全人类共享的真实使用摩擦"
+      ],
+      "jury_critique": [
+        "大规模铺开依赖线下餐饮渠道包装供应链协同"
+      ],
+      "verified_result": "在全球 11 个国家合作餐厅限量落地，横扫 One Show 金铅笔、Clio 金奖及 D&AD 铅笔。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-014",
+      "title": "Lucky Yatra（逃票不如中大奖：5卢比火车票变每日彩票）",
+      "brand": "Indian Railways 印度铁路局",
+      "agency": "FCB India",
+      "year": 2025,
+      "region": "international",
+      "industry": "公共出行",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "人性洞察",
+        "激励替代惩罚",
+        "商业规则重塑"
+      ],
+      "awards": [
+        "2025 Cannes Lions PR Grand Prix（全场大奖）",
+        "Creative Business Transformation 金狮"
+      ],
+      "raw_brief": "降低孟买铁路每天高达 20% 的逃票率，止损数十亿卢比。",
+      "dead_constraints": [
+        "常规增派检票员与重罚成本极高，且极易在拥挤车站引发肢体冲突"
+      ],
+      "rejected_cliches": [
+        "车站贴满「逃票可耻/重罚警示」道德恐吓海报"
+      ],
+      "creative_leap": "洞察逃票省几块钱与狂买 300 亿美元彩票赌暴富的竟是同一批人——直接把每一张 5 卢比官方纸质火车票编号改造成每日/每周现金抽奖彩票，只有买真票才能兑奖，用人性渴望消解逃票动机。",
+      "operator_ids": [
+        "OP-I07",
+        "OP-S02"
+      ],
+      "medium_execution": {
+        "mechanism": "零额外印刷成本直接复用现有纸票编号系统，连续 8 周设置每日 1 万/每周 5 万卢比开奖。"
+      },
+      "verbatim_quotes": [
+        "一张 5 卢比的真火车票，就是你改变命运的彩票。"
+      ],
+      "jury_praise": [
+        "深刻顺应人性而非对抗人性的商业规则重构典范"
+      ],
+      "jury_critique": [
+        "长期维持需确保奖金池远小于追回的逃票票款增量"
+      ],
+      "verified_result": "低成本大幅压降孟买干线逃票率与执法冲突，斩获 2025 戛纳 PR 全场大奖与商业转型金狮。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-015",
+      "title": "Holiday Detox（5→0酒精度递减+数字从醉酒模糊变清晰）",
+      "brand": "Lake of Bays Brewing",
+      "agency": "Leo Design",
+      "year": 2026,
+      "region": "international",
+      "industry": "酒水饮料",
+      "primary_medium": "visual",
+      "tone_tags": [
+        "反常识减法",
+        "极简字体概念",
+        "身体体验隐喻"
+      ],
+      "awards": [
+        "2026 D&AD Awards Graphic Design & Art Direction 双木铅笔（行业评分 9.8 分）"
+      ],
+      "raw_brief": "精酿啤酒品牌在年底酒局季送出倡导健康节制、但毫不说教的节日礼盒。",
+      "dead_constraints": [
+        "酒企劝人少喝极易显得虚伪或无趣"
+      ],
+      "rejected_cliches": [
+        "印满圣诞老人插画并写一句理性饮酒小字提示"
+      ],
+      "creative_leap": "打造 6 罐装按 5→4→3→2→1→0 排列、酒精度逐罐递减至零的套装；定制字体让前几罐数字呈醉酒重影模糊态，随酒精度降低数字边缘逐罐变得锐利清晰，最后一罐彻底清明。",
+      "operator_ids": [
+        "OP-V08"
+      ],
+      "medium_execution": {
+        "packaging_and_type": "零插图零冗余文案，仅用 Dinamo 定制变体字体清晰度变化物理模拟从微醺回归清醒。"
+      },
+      "verbatim_quotes": [
+        "喝着喝着，世界反而更清醒了。"
+      ],
+      "jury_praise": [
+        "极高概念纯度与字体工艺，包装本身即完整体验"
+      ],
+      "jury_critique": [
+        "属于小众精品礼赠级设计，需配合渠道解释玩法"
+      ],
+      "verified_result": "行业平台获得 9.8 罕见高分并斩获 2026 D&AD 双木铅笔。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-016",
+      "title": "Your Way Out（全实拍像素布料西装打工人觉醒）",
+      "brand": "Coinbase",
+      "agency": "Isle of Any",
+      "year": 2026,
+      "region": "international",
+      "industry": "金融科技",
+      "primary_medium": "video",
+      "tone_tags": [
+        "赛博荒诞",
+        "反叛叙事",
+        "实拍工艺奇观"
+      ],
+      "awards": [
+        "2026 Cannes Lions Film Craft（Direction）Grand Prix（全场大奖）",
+        "Film Market Disruption 金狮",
+        "D&AD 3黄铅笔+2石墨铅笔"
+      ],
+      "raw_brief": "在奥斯卡典礼舞台向厌倦传统银行体制但又对虚拟币存疑的大众传达财务自主主张。",
+      "dead_constraints": [
+        "加密货币大众信任门槛高，极易被视为投机噱头"
+      ],
+      "rejected_cliches": [
+        "名人站台喊口号或纯 CG 赛博未来炫技特效"
+      ],
+      "creative_leap": "拍成一款低分辨率复古像素游戏：西装男混在佝偻行走的打工人 NPC 里突然觉醒砸碎系统切回高清现实。最大工艺颠覆是几乎 100% 实景实拍——真人演员穿特制像素印花布料西装与像素面具训练出僵硬游戏步态。",
+      "operator_ids": [
+        "OP-N06",
+        "OP-V03"
+      ],
+      "medium_execution": {
+        "video_craft": "实景实拍像素纹理服装道具 + 演员游戏僵硬步态编排 + 经典曲目《I've Gotta Be Me》情绪反转。"
+      },
+      "verbatim_quotes": [
+        "Your way out of their system."
+      ],
+      "jury_praise": [
+        "反 CGI 泛滥时代的顶级实拍工艺奇观，把制度困局视觉化到极致"
+      ],
+      "jury_critique": [
+        "制作精度与美术成本极高"
+      ],
+      "verified_result": "奥斯卡典礼首播惊艳业界，横扫 2026 戛纳导演工艺全场大奖与 D&AD 三座黄铅笔。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-017",
+      "title": "How do you sleep at night?（专访社会讨人嫌：晚上怎么睡着的？）",
+      "brand": "Mattress Firm 床垫",
+      "agency": "Fallon",
+      "year": 2025,
+      "region": "international",
+      "industry": "居家",
+      "primary_medium": "video",
+      "tone_tags": [
+        "黑色幽默",
+        "缺德反衬",
+        "30秒短平快"
+      ],
+      "awards": [
+        "2025 CLIO Awards Film（30s and Under）金奖"
+      ],
+      "raw_brief": "打破床垫广告清一色静音弹簧与一家三口安睡的审美疲劳，30 秒植入极致好睡心智。",
+      "dead_constraints": [
+        "仅 30 秒短时长，正面夸舒适度毫无记忆点"
+      ],
+      "rejected_cliches": [
+        "羽毛飘落床垫慢镜头 + 甜美家庭睡眠画面"
+      ],
+      "creative_leap": "将英文骂人俗语「How do you sleep at night?（你做这种缺德事晚上睡得着吗？）」字面化，专访派对二次蘸酱者、网恋照骗老奶奶、飞机脱袜晾脚男，被怒骂时他们全都一脸坦然炫耀「睡在 Mattress Firm 上可香了」。",
+      "operator_ids": [
+        "OP-I06",
+        "OP-N04"
+      ],
+      "medium_execution": {
+        "video": "30 秒高密度黑色幽默系列片，直击全人类公认讨厌的微小缺德行为。"
+      },
+      "verbatim_quotes": [
+        "How do you sleep at night? — On a Mattress Firm, like a baby."
+      ],
+      "jury_praise": [
+        "以令人又恨又笑的负向反衬机制彻底杀出同质化品类"
+      ],
+      "jury_critique": [
+        "尺度和选材需拿捏在「无伤大雅的讨人嫌」而非触及严重伦理红线"
+      ],
+      "verified_result": "以极高记忆度斩获 2025 CLIO 30秒以内影片金奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-018",
+      "title": "The Dentist & The Cable Guy（人都下班了，就换个脑子吧）",
+      "brand": "Coca-Cola 泰国可口可乐",
+      "agency": "Coca-Cola 泰国合作团队",
+      "year": 2026,
+      "region": "international",
+      "industry": "食品饮料",
+      "primary_medium": "video",
+      "tone_tags": [
+        "超现实幻觉",
+        "泰式荒诞喜剧",
+        "丝滑转场"
+      ],
+      "awards": [
+        "2026 LIA Production & Post Grand LIA（全场大奖）",
+        "Direction 金奖",
+        "ONE Asia 银奖"
+      ],
+      "raw_brief": "切中都市过劳人群「下了班脑子还卡在工作里」的状态，让可口可乐成为抽离工作的开关。",
+      "dead_constraints": [
+        "最忌讳爹味说教「工作之余要注意休息」"
+      ],
+      "rejected_cliches": [
+        "打工人加班疲惫后喝一口可乐瞬间精神焕发的常规套路"
+      ],
+      "creative_leap": "用极致丝滑的「工作幻觉错位」制造爆笑反转：牙医补牙时镊子突然变火锅汤勺、病人嘴里冒出火锅咕噜声，一惊醒原来面对的是全家热火锅；电缆工在电线杆上看见老妈爬上杆顶倒可乐，喝一口才惊觉自己在湖边野餐。",
+      "operator_ids": [
+        "OP-N07"
+      ],
+      "medium_execution": {
+        "video": "顶级无缝剪辑与声音转场，零说教完成从紧绷工作态到松弛聚餐态的荒诞切换。"
+      },
+      "verbatim_quotes": [
+        "The World Will Wait."
+      ],
+      "jury_praise": [
+        "视听错位喜剧天花板，毫无说教感却让人笑出声"
+      ],
+      "jury_critique": [
+        "高度依赖导演喜剧节奏与后期声画无缝衔接功力"
+      ],
+      "verified_result": "斩获 2026 LIA 制作与后期全场大奖及导演金奖，行业评分 9.4。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-019",
+      "title": "If You Can Take It, It's Yours（如果你能从墙上扯下来，就归你了）",
+      "brand": "Selleys 犀利牌免钉胶",
+      "agency": "Howatson+Company",
+      "year": 2026,
+      "region": "international",
+      "industry": "居家建材",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "暴力物理实证",
+        "荒诞街头群像",
+        "零特效真实"
+      ],
+      "awards": [
+        "2026 LIA Direct 金奖",
+        "The One Show 银铅笔",
+        "D&AD 双木铅笔",
+        "Spikes Asia 双银",
+        "戛纳双入围"
+      ],
+      "raw_brief": "让低关注度免钉胶品类的「超强承重粘力」彻底击穿麻木的消费者心智。",
+      "dead_constraints": [
+        "实验室拉力数字毫无体感，没人愿意看建材硬广"
+      ],
+      "rejected_cliches": [
+        "实验室吊重物测试数据图表 + 家装大师口播"
+      ],
+      "creative_leap": "在澳洲烈日街头竖起实心墙，用自家免钉胶直接粘上游戏机、皮划艇等高价值奖品，只立一条规则「谁能扯下来免费拿走」。肌肉猛男与路人轮番吼叫撬棍齐上全败下阵来，零特效演成一场人类与胶水的公开肉搏喜剧。",
+      "operator_ids": [
+        "OP-V06",
+        "OP-N09"
+      ],
+      "medium_execution": {
+        "experiential": "街头实体挑战墙 + 全程纪实抓拍路人崩溃瞬间剪辑传播。"
+      },
+      "verbatim_quotes": [
+        "If you can take it, it's yours."
+      ],
+      "jury_praise": [
+        "零台词剧本、零特效，用最原始的物理搏斗做出最硬核的产品力证明"
+      ],
+      "jury_critique": [
+        "需严控现场安全防护避免路人用力过猛受伤"
+      ],
+      "verified_result": "横扫戛纳、D&AD、One Show、LIA、Spikes Asia 五大国际奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-020",
+      "title": "The Swedish Prescription（医生开具的瑞典医疗处方）",
+      "brand": "Visit Sweden 瑞典旅游局",
+      "agency": "Visit Sweden 合作团队",
+      "year": 2026,
+      "region": "international",
+      "industry": "航旅文旅",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "一本正经胡说八道",
+        "冷面科学幽默",
+        "跨品类重新定义"
+      ],
+      "awards": [
+        "2026 Cannes Lions PR 银狮 & Health 铜狮",
+        "CLIO 4银",
+        "LIA 双铜",
+        "One Show 双Merit"
+      ],
+      "raw_brief": "在非极光淡季让全球游客把「去瑞典旅游」从可有可无变成心理刚需。",
+      "dead_constraints": [
+        "传统北欧风光大片高度同质化，缺乏即刻出发理由"
+      ],
+      "rejected_cliches": [
+        "航拍峡湾森林极光 + 诗意旁白欢迎来瑞典"
+      ],
+      "creative_leap": "结合调查发现近 2/3 人若获医生建议会去接触自然，一本正经地把「整个瑞典」包装成世界首个可由医生开具的「医疗处方」；白大褂女医生半身泡在冰湖里颤抖科普冰浴与极昼光疗，用冷面科学幽默将旅游升维为处方疗愈。",
+      "operator_ids": [
+        "OP-I04",
+        "OP-N04"
+      ],
+      "medium_execution": {
+        "video_and_pr": "冷面伪科普医生短片 + 真实临床自然疗愈文献支撑 + 可下载转交医生的处方单。"
+      },
+      "verbatim_quotes": [
+        "The first country in the world that doctors can prescribe."
+      ],
+      "jury_praise": [
+        "跨旅游与医疗健康双赛道的绝妙概念重构"
+      ],
+      "jury_critique": [
+        "属于典型公关话题拉升，需配合航司酒店落地转化"
+      ],
+      "verified_result": "跨旅游与健康赛道在戛纳、Clio、LIA、One Show 全面获奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-021",
+      "title": "Coquí Alarmed（现代汽车锁车提示音改波多黎各科基树蛙叫声）",
+      "brand": "Hyundai Puerto Rico 现代汽车",
+      "agency": "BBDO",
+      "year": 2026,
+      "region": "international",
+      "industry": "汽车",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "文化冲突逆转",
+        "听觉符号微创新",
+        "极低成本"
+      ],
+      "awards": [
+        "2026 Cannes Lions Audio & Radio Grand Prix（全场大奖）"
+      ],
+      "raw_brief": "借游客发帖想杀死本地国宝科基树蛙引发的全民文化愤怒，建立外资车企与波多黎各民众的深度认同。",
+      "dead_constraints": [
+        "外资车企发环保海报极易流于表面作秀"
+      ],
+      "rejected_cliches": [
+        "发一张「保护树蛙」公益海报或捐款通稿"
+      ],
+      "creative_leap": "联手本地大型租车行，将现代汽车冰冷的锁车/解锁电子嘀嘀声全部替换为真实科基树蛙鸣叫采样——让游客每天开关车门听见百次这片土地的生态之声，把被嫌弃的噪音变成岛屿文化骄傲。",
+      "operator_ids": [
+        "OP-A02"
+      ],
+      "medium_execution": {
+        "hardware_audio": "修改租车行车队锁车提示音频 + 租车环节文化科普卡片。"
+      },
+      "verbatim_quotes": [
+        "把被嫌弃的夜晚噪音，变成每次锁车的岛屿文化骄傲。"
+      ],
+      "jury_praise": [
+        "极低成本改造汽车每天触发百次的日常听觉接口，精准化解文化冲突"
+      ],
+      "jury_critique": [
+        "依赖热点时机与本地租车渠道快速配合"
+      ],
+      "verified_result": "斩获 2026 戛纳音频与广播狮全场大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-022",
+      "title": "One Second Ads（只有一秒钟的经典金曲前奏广告）",
+      "brand": "Budweiser 百威",
+      "agency": "Africa Creative DDB",
+      "year": 2025,
+      "region": "international",
+      "industry": "酒水饮料",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "极简极限",
+        "听觉肌肉记忆",
+        "铁粉暗号"
+      ],
+      "awards": [
+        "2025 Cannes Lions Audio & Radio Grand Prix（全场大奖）"
+      ],
+      "raw_brief": "突破广播音频广告极易被跳过的困局，用超高性价比巩固百威音乐文化赞助者身份。",
+      "dead_constraints": [
+        "30 秒常规音频广告听众免疫且媒介费用高昂"
+      ],
+      "rejected_cliches": [
+        "30 秒口播音乐节赠票信息 + 欢快背景乐"
+      ],
+      "creative_leap": "把广告极限压缩到仅仅 1 秒钟——只截取碧昂丝、披头士、泰勒·斯威夫特等传奇金曲开头的第一个和弦或鼓点，非乐迷一头雾水，真乐迷 1 秒 DNA 觉醒并涌入社交平台猜歌狂欢。",
+      "operator_ids": [
+        "OP-A01",
+        "OP-S03"
+      ],
+      "medium_execution": {
+        "audio": "1 秒极短广播与流媒体音频投放 + 社媒听歌识曲挑战互动。"
+      },
+      "verbatim_quotes": [
+        "1 秒前奏，只给真正的乐迷。"
+      ],
+      "jury_praise": [
+        "把极短媒介时长限制反手做成最硬核的乐迷身份试金石"
+      ],
+      "jury_critique": [
+        "需要拿到多首顶级版权金曲的 1 秒片段合规授权"
+      ],
+      "verified_result": "以 1 秒极低媒介成本撬动海啸级猜歌互动，摘得 2025 戛纳音频与广播全场大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-023",
+      "title": "The Misheard Version（找原唱故意把神曲唱错做全国隐蔽听力测试）",
+      "brand": "Specsavers",
+      "agency": "Golin London",
+      "year": 2024,
+      "region": "international",
+      "industry": "健康医疗",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "社交整蛊",
+        "听觉错觉",
+        "去病耻感"
+      ],
+      "awards": [
+        "2024 Cannes Lions Audio & Radio Grand Prix & PR Grand Prix（双料全场大奖）"
+      ],
+      "raw_brief": "打破英国大众因「怕显老/病耻感」长达 10 年拒绝做听力检查的心理高墙。",
+      "dead_constraints": [
+        "严肃的听力科普音频打开率极低，目标人群本能逃避检测"
+      ],
+      "rejected_cliches": [
+        "拍老人听不清孙子说话的催泪医疗科普广告"
+      ],
+      "creative_leap": "请 80 年代全网洗脑神曲《Never Gonna Give You Up》原唱 Rick Astley 亲自重录并毫无预告发行，故意把几句著名歌词唱成「误听错词版」。全网听完怀疑自己幻听疯狂争吵时，品牌揭晓这是伪装成金曲的全国听力自测。",
+      "operator_ids": [
+        "OP-A01",
+        "OP-N01"
+      ],
+      "medium_execution": {
+        "audio_pr": "原唱秘密重录错词版发行流媒体 → 引发全网争吵 → 揭晓谜底导流免费听力检查。"
+      },
+      "verbatim_quotes": [
+        "每个人都会听错歌词，但最好还是去查一下耳朵。"
+      ],
+      "jury_praise": [
+        "将沉重医学筛查包装成全民娱乐社交事件的天才整蛊"
+      ],
+      "jury_critique": [
+        "前期悬念保密与原唱配合度要求极高"
+      ],
+      "verified_result": "一举斩获 2024 戛纳音频与公关双料全场大奖，大幅拉动免费听力检查预约。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-024",
+      "title": "Could Have Been A Heineken（发超过3分钟长语音自动换线下酒吧啤酒券）",
+      "brand": "Heineken 喜力啤酒",
+      "agency": "LePub",
+      "year": 2026,
+      "region": "international",
+      "industry": "酒水饮料",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "声音行为吐槽",
+        "技术反讽",
+        "线上拉回线下"
+      ],
+      "awards": [
+        "2026 Cannes Lions Social & Creator Grand Prix（全场大奖）",
+        "4座金狮 + 1银1铜"
+      ],
+      "raw_brief": "在人们习惯发几分钟超长语音条代替见面的当下，把消费者从手机聊天框拽回线下酒吧。",
+      "dead_constraints": [
+        "单纯劝人「放下手机出来聚」已被讲烂毫无行动力"
+      ],
+      "rejected_cliches": [
+        "拍一群年轻人放下手机举杯畅饮的温情聚会片"
+      ],
+      "creative_leap": "挪用职场黑话造句「这长语音本来直接约一杯喜力就够了」，在 WhatsApp 上线自动识别系统：只要向喜力账号转发或发送超 3 分钟长语音，立刻自动回复免费喜力券及附近酒吧定位。",
+      "operator_ids": [
+        "OP-A02",
+        "OP-C02"
+      ],
+      "medium_execution": {
+        "social_tech": "吐槽长语音痛点短片 + WhatsApp 语音时长自动检测发券机器人 + 线下酒吧导流。"
+      },
+      "verbatim_quotes": [
+        "This voice note could have been a Heineken."
+      ],
+      "jury_praise": [
+        "把当代社交最大声音公害直接转化为线下碰杯消费闭环"
+      ],
+      "jury_critique": [
+        "需防羊毛党故意录 3 分钟空白语音撸券"
+      ],
+      "verified_result": "横扫 2026 戛纳社交与创作者全场大奖及 4 座金狮，由巴西推向全球市场。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-025",
+      "title": "Original Forever（绿洲乐队世纪重组30年亚文化溯源）",
+      "brand": "adidas 阿迪达斯",
+      "agency": "Johannes Leonardo",
+      "year": 2026,
+      "region": "international",
+      "industry": "运动服饰",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "亚文化溯源",
+        "跨越30年情怀",
+        "纪录美学"
+      ],
+      "awards": [
+        "2026 Cannes Lions Entertainment Grand Prix & Entertainment for Music Grand Prix（双料全场大奖）"
+      ],
+      "raw_brief": "借绿洲乐队（Oasis）解散 15 年后世纪重组巡演，重新确立三条纹在 Z 世代心中的街头文化正统地位。",
+      "dead_constraints": [
+        "传统音乐巡演赞助常沦为场边广告牌贴标与敷衍印 Logo 周边"
+      ],
+      "rejected_cliches": [
+        "让乐队成员穿当季新款球鞋拍硬广摆拍"
+      ],
+      "creative_leap": "深挖兄弟俩自 1991 年起真实穿了 30 年 adidas 的历史档案，不硬塞新款，以《Live Forever》串联曼彻斯特工人阶级青年文化与品牌 30 年共生记忆，同步复刻推出 26 款纯正 90 年代经典单品。",
+      "operator_ids": [
+        "OP-N09"
+      ],
+      "medium_execution": {
+        "culture_and_product": "历史档案级纪录短片 + 26 款 90 年代复古复刻系列同步发售。"
+      },
+      "verbatim_quotes": [
+        "Original Forever."
+      ],
+      "jury_praise": [
+        "只有真正在文化里沉淀过 30 年的品牌才拍得出的正统史诗"
+      ],
+      "jury_critique": [
+        "强依赖品牌自身真实的历史文化资产，新品牌不可生搬硬套"
+      ],
+      "verified_result": "引爆 90 年代 Britpop 复古潮与联名售罄，包揽 2026 戛纳娱乐狮与音乐娱乐狮双料全场大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-026",
+      "title": "The Faroe Islands Space Program（海底潮汐能命名“法罗群岛太空计划”）",
+      "brand": "SKF 斯凯孚工业",
+      "agency": "Nord",
+      "year": 2026,
+      "region": "international",
+      "industry": "重工业B2B",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "宏大叙事降维",
+        "工业诗意",
+        "B2B破圈"
+      ],
+      "awards": [
+        "2026 Cannes Lions Creative B2B Grand Prix（全场大奖）"
+      ],
+      "raw_brief": "让枯燥远离公众的重工业海底涡轮轴承合作项目赢得政府、能源客户与全球媒体高度关注。",
+      "dead_constraints": [
+        "轴承与密封件极其技术枯燥，常规工业白皮书零媒体兴趣"
+      ],
+      "rejected_cliches": [
+        "发布一份充满扭矩、抗腐蚀数据参数的 B2B 工程案例 PPT"
+      ],
+      "creative_leap": "抓住「海底潮汐能本质上由月球引力驱动」的物理事实，把深埋海底、从未离开地球的工业工程重新命名为「法罗群岛太空计划」——我们不必耗巨资飞向月球，月球每天正用潮汐把免费能源送到家门口。",
+      "operator_ids": [
+        "OP-N08"
+      ],
+      "medium_execution": {
+        "b2b_narrative": "以太空探索概念包装深海清洁能源合作项目，联动政府与全球科技媒体传播。"
+      },
+      "verbatim_quotes": [
+        "一个从未离开地球表面的太空计划。"
+      ],
+      "jury_praise": [
+        "四两拨千斤打破重工业 B2B 传播枯燥天花板"
+      ],
+      "jury_critique": [
+        "核心依赖精准的概念重命名，需确保背后工程合作真实扎实"
+      ],
+      "verified_result": "斩获 2026 戛纳 Creative B2B 全场大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-027",
+      "title": "Warmer Together（帕西诺×德尼罗50年挚友温暖与共）",
+      "brand": "Moncler 盟可睐",
+      "agency": "WeSayHi",
+      "year": 2026,
+      "region": "international",
+      "industry": "奢侈品服饰",
+      "primary_medium": "video",
+      "tone_tags": [
+        "克制高级感",
+        "精神奢侈",
+        "黑白人物对谈"
+      ],
+      "awards": [
+        "2026 Cannes Lions Luxury 360 Campaign Grand Prix（全场大奖）",
+        "CLIO Fashion & Beauty 金奖",
+        "D&AD 石墨铅笔"
+      ],
+      "raw_brief": "拔高顶级羽绒服奢侈品情感溢价，跳出充绒量与抗寒零下多少度的功能价格战。",
+      "dead_constraints": [
+        "羽绒服品类极易滑向功能户外参数竞争，难以支撑奢侈品高溢价"
+      ],
+      "rejected_cliches": [
+        "极地风雪模特走秀 + 强调鹅绒蓬松度参数"
+      ],
+      "creative_leap": "提出「比羽绒更暖的是半个世纪的陪伴」，促成相识 50 年的两位传奇影帝阿尔·帕西诺与罗伯特·德尼罗首度广告同框，零炫技剧情，只用黑白镜头记录老友并肩的眼神、微笑与玩笑。",
+      "operator_ids": [
+        "OP-N09"
+      ],
+      "medium_execution": {
+        "video_and_print": "克制黑白人物对谈短片 + 纽约等核心城市黑白户外人物海报。"
+      },
+      "verbatim_quotes": [
+        "Warmer Together."
+      ],
+      "jury_praise": [
+        "用极度克制的真实人生厚度完成奢侈品情感溢价升维"
+      ],
+      "jury_critique": [
+        "极度依赖顶级不可替代人物卡司的真实关系积淀"
+      ],
+      "verified_result": "获 2026 戛纳奢侈品 360 全场大奖及 Clio 时尚美妆金奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-INTL-028",
+      "title": "Meet Okto the Octopus（全片无车：跳华尔兹的章鱼隐喻中央域控大脑）",
+      "brand": "BMW 宝马",
+      "agency": "Jung von Matt Hamburg",
+      "year": 2026,
+      "region": "international",
+      "industry": "汽车",
+      "primary_medium": "video",
+      "tone_tags": [
+        "全片无车",
+        "生物科技类比",
+        "视觉奇观"
+      ],
+      "awards": [
+        "2026 CLIO Awards Film Craft（Animation）金奖",
+        "Cannes Lions VFX Shortlist"
+      ],
+      "raw_brief": "让消费者看懂宝马新世代车型极其抽象的「Heart of Joy」集中式中央控制大脑架构。",
+      "dead_constraints": [
+        "电子电气架构与域控算力极度晦涩，传统赛道漂移镜头已无法区隔技术代差"
+      ],
+      "rejected_cliches": [
+        "3D 透视车架流光芯片动画 + 机械男声念算力参数"
+      ],
+      "creative_leap": "前半程连车影都不露，借用生物冷知识：传统汽车各系统像章鱼触手里各自为政的神经，而宝马中央大脑就像让章鱼进化出一颗超级中枢，在深海跳起极致优雅的水下华尔兹。",
+      "operator_ids": [
+        "OP-N08"
+      ],
+      "medium_execution": {
+        "animation": "电影级 CGI 深海章鱼华尔兹动画隐喻电子电气域控协同。"
+      },
+      "verbatim_quotes": [
+        "Meet Heart of Joy."
+      ],
+      "jury_praise": [
+        "用顶级动画奇观优雅解构晦涩汽车底层域控技术"
+      ],
+      "jury_critique": [
+        "行业评论区存在两极争议：部分受众认为极客隐喻过于抽象、不如直接看驾驶爽感"
+      ],
+      "verified_result": "斩获 2026 CLIO 影片工艺动画金奖与戛纳视效入围。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-001",
+      "title": "重新介绍 MINI Coop儿(er)",
+      "brand": "MINI",
+      "agency": "TBWA\\China 腾迈中国 / TBWA\\Bolt 上海",
+      "year": 2024,
+      "region": "domestic",
+      "industry": "汽车",
+      "primary_medium": "video",
+      "tone_tags": [
+        "京味儿相声",
+        "反油腻顽童幽默",
+        "方言本土化"
+      ],
+      "awards": [
+        "2024 国内年度创意大奖 技艺-文案类金奖 + 创意-短视频类金奖",
+        "2025 金投赏 影视制作服务银奖"
+      ],
+      "raw_brief": "2024 全新电动 MINI COOPER 上市，在新能源狂卷大空间冰箱彩电的红海里重新唤起年轻人玩心与试驾。",
+      "dead_constraints": [
+        "中国新能源车市一味比拼家庭大空间参数，小车天然处于实用参数劣势",
+        "品牌久无大动作，年轻受众陌生"
+      ],
+      "rejected_cliches": [
+        "硬讲纯电续航、充电速度或跟风对比家庭大空间"
+      ],
+      "creative_leap": "借普通话儿化音把 MINI COOPER 重构为「MINI COOP 儿」，请爱玩儿的相声名家于谦用京味嘴皮子把「带儿字更小巧更好玩」与不油腻纯电、拨杆儿、OLED 圆盘儿强绑定。",
+      "operator_ids": [
+        "OP-C02",
+        "OP-S03"
+      ],
+      "medium_execution": {
+        "video_and_print": "于谦相声式嘴皮子短片 + 联手《时尚芭莎》拍 1959 至今历代经典复古烫头梗海报。"
+      },
+      "verbatim_quotes": [
+        "别看它个儿小，地儿可真不小；关键还不油腻，纯电；不是拨杆，是拨杆儿（开飞机呢）。"
+      ],
+      "jury_praise": [
+        "京味儿十足的本土化对撞与极其老道的文案节奏"
+      ],
+      "jury_critique": [
+        "强京味儿人设与语言梗对非北方方言区受众亲近度存在轻微区隔"
+      ],
+      "verified_result": "全网曝光 10 亿+、互动 600 万+，车型登微博汽车热榜第 1，到店试驾人数翻倍。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-002",
+      "title": "让空间，放你的心（台湾福特 × 林依晨）",
+      "brand": "Ford 福特",
+      "agency": "Wunderman Thompson 伟门智威 台湾",
+      "year": 2023,
+      "region": "domestic",
+      "industry": "汽车",
+      "primary_medium": "copy",
+      "tone_tags": [
+        "人文散文诗",
+        "职场逃离治愈",
+        "汉字拆解"
+      ],
+      "awards": [
+        "2023 国内年度创意大奖 技艺-文案类金奖 + 创意-短视频类银奖",
+        "台湾 4A 最佳影片广告文案银奖"
+      ],
+      "raw_brief": "上市 20 余年的 FOCUS 新增 WAGON 旅行车版本，突破竞品疯狂加赠配置的价格战。",
+      "dead_constraints": [
+        "竞品普遍打赠送配置促销战",
+        "旅行车细分品类在大众眼中容易只被当成多装行李的工具"
+      ],
+      "rejected_cliches": [
+        "后备箱能装下多少个登机箱的硬核参数演示"
+      ],
+      "creative_leap": "洞察台湾工时居全球第 4，职场人最缺的不是汽车配置而是短暂逃离工作的「空间」。把繁体「間」添两笔变成「閒」（空间变空闲），林依晨环岛用台湾地名双关写出温柔散文诗。",
+      "operator_ids": [
+        "OP-I04",
+        "OP-C02"
+      ],
+      "medium_execution": {
+        "video_and_copy": "职场女主管压抑释放开场 → 汉字間变閒 → 环岛双关诗意独白落点旅行车大空间。"
+      },
+      "verbatim_quotes": [
+        "留一点时间，留一点空间，安放你的心；心装不下的，还有我的 FOCUS WAGON。"
+      ],
+      "jury_praise": [
+        "讲人话又有质感的汽车广告，松弛舒服本身具备巨大感染力"
+      ],
+      "jury_critique": [
+        "评委犀利提醒地域差异：熟悉的台湾文艺味道，但在内地高度内卷新能源技术的语境下不讲技术容易被暴捶"
+      ],
+      "verified_result": "触达 703 万人，上市 2 周接单破 1,800 张，上市 1 个月夺台湾中型车销量冠军。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-003",
+      "title": "爱的回声（把家人的声音装进导航）",
+      "brand": "高德地图",
+      "agency": "此刻有风",
+      "year": 2026,
+      "region": "domestic",
+      "industry": "AI与出行",
+      "primary_medium": "video",
+      "tone_tags": [
+        "真实留言改编",
+        "硬技术软着陆",
+        "深情克制"
+      ],
+      "awards": [
+        "2026 上海国际广告奖 制作类中长视频金奖",
+        "2026 国内年度创意大奖 短片铜奖 + 内容营销铜奖"
+      ],
+      "raw_brief": "将高德 2025 重大 AI 真人/熟人语音包更新柔性输出，避免冷冰冰的工具说明书感。",
+      "dead_constraints": [
+        "地图导航偏强理性效率工具，AI 语音克隆易让用户无感或产生伦理顾虑"
+      ],
+      "rejected_cliches": [
+        "演示「录 10 句话 3 分钟生成 AI 语音包」的功能教程片"
+      ],
+      "creative_leap": "从真实推送文章评论区里一条用户留言长出故事——把远方或已故家人的声音装进导航，让思念在每次出行都有回声，AI 语音功能成为全片不可替代的情感支点。",
+      "operator_ids": [
+        "OP-N02",
+        "OP-M03"
+      ],
+      "medium_execution": {
+        "video": "由真实留言切入，用导航播报串联亲人陪伴，技术功能直接承担剧情核心。"
+      },
+      "verbatim_quotes": [
+        "科技可能填不平思念的沟壑，却能搭一座桥，让没有着落的思念都有回声。"
+      ],
+      "jury_praise": [
+        "从真实用户留言生长出来，把理性效率工具写出了温度"
+      ],
+      "jury_critique": [
+        "评委三连锐评：开车听已故亲人声音是否分心？悲情牌包裹性偏窄、共情不等于下载使用驱动力、功能转化最后仅剩一行字"
+      ],
+      "verified_result": "斩获 2026 上海国际广告奖制作类金奖及国内年度创意大奖双铜，其评委反馈极具红队校准价值。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-004",
+      "title": "UP主手搓一架捡垃圾的飞机（荣威发动机“上天”）",
+      "brand": "上汽荣威 × bilibili",
+      "agency": "bilibili 哔哩哔哩",
+      "year": 2026,
+      "region": "domestic",
+      "industry": "汽车",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "极客硬核浪漫",
+        "去广告味共创",
+        "物理实证"
+      ],
+      "awards": [
+        "2026 国内年度创意大奖 营销-内容营销类银奖",
+        "2026 金投赏 视频整合营销提名"
+      ],
+      "raw_brief": "6 万级国民车荣威 i6 在参数同质化车市突围，向 Z 世代证明发动机耐用省油动力足。",
+      "dead_constraints": [
+        "6 万级入门车型极难靠传统试驾评测吸引年轻人注意",
+        "B 站年轻用户对硬植入车评极度反感"
+      ],
+      "rejected_cliches": [
+        "找传统车评人念百公里油耗与发动机热效率参数"
+      ],
+      "creative_leap": "品牌耗时半年陪 00 后硬核手工 UP 主神奇阿宇干成一件疯狂真事：为帮内蒙古山顶大姐把漫山垃圾运下山，嫌航空发动机太贵，直接把荣威 i6 车载发动机拆改装上闲置单翼飞机，经 12 小时连续高转速测试后真在高原飞上天清运垃圾。",
+      "operator_ids": [
+        "OP-N09",
+        "OP-V06"
+      ],
+      "medium_execution": {
+        "creator_co_creation": "零剧本耗时半年真实工程制造与高原试飞全记录，弹幕自发刷屏致敬品牌。"
+      },
+      "verbatim_quotes": [
+        "把 6 万级国民车发动机拆下来装进飞机，真飞上高原捡垃圾。"
+      ],
+      "jury_praise": [
+        "极客硬核浪漫彻底去广告味，以真实改造证明发动机可靠耐用"
+      ],
+      "jury_critique": [
+        "传统汽车营销视角指出整车垂直卖点露出占比较少，但破圈效应极强"
+      ],
+      "verified_result": "上线 10 天 B 站播放破 1,050 万（2026 汽车区长视频 TOP1），全站热门在榜超 200 小时。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-005",
+      "title": "冰岛夏威夷（极寒暴风雪里造 30°C 热带海滩）",
+      "brand": "Midea 美的",
+      "agency": "F5",
+      "year": 2024,
+      "region": "domestic",
+      "industry": "数码家电",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "极致物理反差",
+        "硬核产品实测",
+        "大型空间装置"
+      ],
+      "awards": [
+        "2024 国内年度创意大奖 创意-互动场景类金奖 + 事件营销银奖",
+        "长城奖 场景营销金奖",
+        "上海国际广告奖 金奖"
+      ],
+      "raw_brief": "证明美的领航者 III 中央空调在零下 25°C 极寒环境下的强效制热能力。",
+      "dead_constraints": [
+        "此前已在漠河及东北做过极寒挑战，友商扎堆东北已彻底审美疲劳"
+      ],
+      "rejected_cliches": [
+        "再次去东北雪地摆台空调吹热风拍测试视频"
+      ],
+      "creative_leap": "选址相距夏威夷 9,895 公里、且有 1,000 万微信用户定位的冰岛克莱瓦湖畔，在暴风雪与火山预警下搭起巨型 M 形全透明玻璃屋，铺真沙、挂人造太阳，靠美的中央空调把室内精准维持在 30°C，请冰岛本地人穿泳衣在暴雪中过夏威夷假期。",
+      "operator_ids": [
+        "OP-V06"
+      ],
+      "medium_execution": {
+        "experiential": "邀请 Björk 御用舞台团队建屋 + 遇 92.3km/h 飓风连夜改木钢屋顶 + 《碟中谍7》团队拍成大片纪录片。"
+      },
+      "verbatim_quotes": [
+        "把 30°C 的夏威夷海滩，搬进零下 10°C 暴风雪中的冰岛。"
+      ],
+      "jury_praise": [
+        "把夏威夷搬到冰岛太敢想，创意八分执行十分没打折扣"
+      ],
+      "jury_critique": [
+        "跨国大制作对预算与极端天气应急统筹要求极高"
+      ],
+      "verified_result": "冰岛国家电台及全球 120 家媒体报道，赢得媒体价值超 3,500 万元，当月该型号销量超额增长 8.7%。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-006",
+      "title": "致敬历史，创造历史（唤醒巴黎千年雕塑上演云端奥运）",
+      "brand": "阿里云",
+      "agency": "The Nine 九曜 上海",
+      "year": 2024,
+      "region": "domestic",
+      "industry": "AI与云计算",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "史诗艺术跨界",
+        "科技美学奇观",
+        "铜版画影调"
+      ],
+      "awards": [
+        "2024 国内年度创意大奖 互动场景金奖 + 视频制作金奖 + 3银",
+        "CLIO 动画双银",
+        "2025 ADC Merit"
+      ],
+      "raw_brief": "作为巴黎奥运会官方云服务商，向全球公众具象化传达极其抽象的「11,000 小时云端转播」。",
+      "dead_constraints": [
+        "云计算高度抽象无实体，技术宣讲极易枯燥"
+      ],
+      "rejected_cliches": [
+        "满屏蓝色代码流与机房服务器闪烁的常规科技宣传片"
+      ],
+      "creative_leap": "借巴黎是雕塑之都的特性，用阿里云 AI 唤醒博物馆千年经典雕塑在巴黎地标上演黑白铜版画风「云端奥运」（阿波罗与维纳斯凯旋门打乒乓、掷铁饼者变圣母院滑板）；同步在 UCCA 展出 4.5 米 3D 打印凝固雕塑与需用望远镜仰视的 2000 小时「云端」巨幅油画。",
+      "operator_ids": [
+        "OP-N08",
+        "OP-V03"
+      ],
+      "medium_execution": {
+        "art_and_tech": "AI 数字艺术短片 + UCCA Edge 美术馆 4.5 米 3D 雕塑 + 8×2 米高挂墙顶需望远镜观赏油画。"
+      },
+      "verbatim_quotes": [
+        "致敬历史，创造历史。"
+      ],
+      "jury_praise": [
+        "视觉张力与艺术跨界完成度达到国际顶级水准"
+      ],
+      "jury_critique": [
+        "评委指出在整合营销赛道中整合转化动作浓度偏低、商业量化数据偏笼统"
+      ],
+      "verified_result": "登陆 BBC 及官方渠道全网播放数千万次，线下特展吸引数万观众与 500+ 媒体报道。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-007",
+      "title": "LIVE AGAIN 重生 ID（AI 复原已故高原卡车主播声纹播报救命知识）",
+      "brand": "快手",
+      "agency": "TOPic & Loong",
+      "year": 2024,
+      "region": "domestic",
+      "industry": "AI与互联网",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "克制深情",
+        "科技向善",
+        "真实救命闭环"
+      ],
+      "awards": [
+        "2024 国内年度创意大奖 公益金奖",
+        "金投赏 户外全场大奖 + AI创新金奖",
+        "龍璽 公益全场大奖",
+        "艾菲金奖",
+        "长城奖金奖",
+        "4A 客户选择大奖"
+      ],
+      "raw_brief": "清明节深化快手「悼念账号」价值，避免消费逝者悲剧，赋予逝者账号真实社会生命力。",
+      "dead_constraints": [
+        "AI 复活逝者极易触发伦理反感与消费苦难争议"
+      ],
+      "rejected_cliches": [
+        "煽情纪念短片或纯线上点蜡烛 H5 缅怀活动"
+      ],
+      "creative_leap": "直击青藏高原卡车司机因高反缺氧年死亡率高达 5‰ 的痛点：用 AI 复原 2018 年因高反离世的百万粉丝卡车主播「小辉」声纹，清明节开 8 小时直播沿青藏线实时播报防缺氧急救知识；更把小辉生前旧卡车改造成沿线物理「应急补氧站」与互助换氧闭环。",
+      "operator_ids": [
+        "OP-M03"
+      ],
+      "medium_execution": {
+        "ai_and_physical": "8 小时 AI 声纹急救直播 + 逝者旧卡车改造成青藏线补氧站 + 沿途 4 店急救箱循环互助。"
+      },
+      "verbatim_quotes": [
+        "死亡不是终点，而是守护生命的开始。"
+      ],
+      "jury_praise": [
+        "横扫六大国内顶级奖项全场大奖与金奖，AI 服从于守护人命的巅峰范本"
+      ],
+      "jury_critique": [
+        "高度依赖逝者家属充分授权与极度克制的伦理边界拿捏"
+      ],
+      "verified_result": "一周发放 3,200+ 个氧气瓶，8 小时直播覆盖 957.6 万人，总曝光 12.1 亿。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-008",
+      "title": "给爸妈的推荐位（全渠道黄金货架让渡给冷门适老产品）",
+      "brand": "京东",
+      "agency": "走神OGK",
+      "year": 2026,
+      "region": "domestic",
+      "industry": "电商零售",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "极度克制务实",
+        "黄金资源让位",
+        "去说教产品营销"
+      ],
+      "awards": [
+        "2026 国内年度创意大奖 营销-整合营销类金奖 + 公益类入围"
+      ],
+      "raw_brief": "重阳节「搭把手计划」第三年，既要打破煽情疲劳，又要真实拉动冷门适老产品销量。",
+      "dead_constraints": [
+        "子女不买适老产品不是不孝，而是压根不知道世上有带扶手马桶、可坐式淋浴器——它们从不上爆款推荐位"
+      ],
+      "rejected_cliches": [
+        "再次拍「常回家看看、父母变老了」的催泪重阳微电影"
+      ],
+      "creative_leap": "反过来做一次纯粹的「资源让位」：把京东最值钱的 APP 首页推荐位、京东 Mall 巨屏、七鲜超市、便利店黄金货架全部真实让给无人问津的适老产品，用货架本身替产品发声。",
+      "operator_ids": [
+        "OP-S09",
+        "OP-S06"
+      ],
+      "medium_execution": {
+        "channel_takeover": "线上 APP 首页推荐位 + 线下商超/药店/便利店黄金货架全线让位适老好物。"
+      },
+      "verbatim_quotes": [
+        "把最值钱的推荐位，留给最不常被看见的适老好物。"
+      ],
+      "jury_praise": [
+        "只有平台型品牌才做得到的真实资源让位，不讲大道理把货架变媒介"
+      ],
+      "jury_critique": [
+        "评委三点锐评：各触点仅重复同一动作缺专属玩法；线下大段文案可读性差；片子调性酷似早期美团买药缺少形式创新"
+      ],
+      "verified_result": "话题阅读超 1.2 亿，适老产品站内搜索同比增 50%，异地子女下单占比增 10%。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-009",
+      "title": "惊蛰令（谭维维秦腔踏歌转型轻户外）",
+      "brand": "Beneunder 蕉下",
+      "agency": "Mountains 群玉山",
+      "year": 2023,
+      "region": "domestic",
+      "industry": "服饰运动",
+      "primary_medium": "video",
+      "tone_tags": [
+        "中式山河豪迈",
+        "传统秦腔炸场",
+        "品牌大转型"
+      ],
+      "awards": [
+        "2023 国内年度创意大奖 短视频金奖 + 文案金奖",
+        "金投赏 品牌组整合传播全场大奖",
+        "艾菲金奖",
+        "长城奖金奖",
+        "4A 双金"
+      ],
+      "raw_brief": "防晒服饰第一品牌破百亿天花板切入千亿「轻户外」赛道，一口气扭转「蕉下=女生防晒伞」刻板印象。",
+      "dead_constraints": [
+        "消费者对品牌品类认知被「防晒伞」牢牢锁死",
+        "首发全地形惊蛰鞋需要瞬间建立户外硬核心智"
+      ],
+      "rejected_cliches": [
+        "找网红博主拍防晒防滑防水实验室浇水评测"
+      ],
+      "creative_leap": "借 24 节气中最具爆发力的「惊蛰」，融合秦腔/华阴老腔与现代律动邀谭维维踏歌《惊蛰令》，用八种不同地形踏步舞直演全地形穿行爽感，化用龚自珍古诗新解喊出「天下无路不可走」。",
+      "operator_ids": [
+        "OP-N05",
+        "OP-C02"
+      ],
+      "medium_execution": {
+        "music_video": "传统秦腔×现代鼓点歌舞大片 + 八种地形脚步韵律视觉化 + 古诗新解长文案。"
+      },
+      "verbatim_quotes": [
+        "天上雷，一声吼，我要天地重抖擞……肩并肩，手拉手，天下无路不可走。"
+      ],
+      "jury_praise": [
+        "2023 华语广告高光时刻，对古诗新解大气精巧，一战完成品类心智跃迁"
+      ],
+      "jury_critique": [
+        "大众评分（7.6）略低于专业评委，反映高浓度秦腔喊麦风格与部分都市轻户外用户审美存在一定距离"
+      ],
+      "verified_result": "全网曝光 7 亿+，品牌搜索指数暴增 19,345%，惊蛰鞋冲上户外鞋热卖榜 Top 3。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-010",
+      "title": "肩膀出租（从英文原名 Head & Shoulders 挖出街头依靠行动）",
+      "brand": "Head & Shoulders 海飞丝",
+      "agency": "GOODZILLA 意类广告",
+      "year": 2025,
+      "region": "domestic",
+      "industry": "美妆个护",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "荒诞现实主义",
+        "伪纪录片反转",
+        "虚构演成现实"
+      ],
+      "awards": [
+        "2025 国内年度创意大奖 整合营销金奖 + 短片银奖",
+        "2025 龍璽 龙飞天外金奖 + 影视广播类别大奖"
+      ],
+      "raw_brief": "进入中国 30 年的去屑龙头长期被困在功能专家心智且显老气，亟需专属品牌的情感价值平台。",
+      "dead_constraints": [
+        "去屑洗发水天然强功能导向，硬讲情怀极易割裂"
+      ],
+      "rejected_cliches": [
+        "甩黑长直头发拍去屑放大镜对比广告",
+        "空喊「自信做自己」泛情绪口号"
+      ],
+      "creative_leap": "从印了 60 多年的英文原名 Head & Shoulders（头与肩）里挖出中国最含蓄的亲密动作「头靠肩」（前提是肩上绝不能有头屑）。先拍荒诞伪纪录片《肩膀出租》（男主把肩膀按小时租给陌生人，高潮接到疏远多年父亲的订单完成和解），走红后顺势在小红书开真号「头与肩公司」接单并联动街头借肩行动。",
+      "operator_ids": [
+        "OP-I02",
+        "OP-N03"
+      ],
+      "medium_execution": {
+        "pseudo_doc_to_real": "伪纪录片短片引爆 → 顺势注册小红书「头与肩公司」真接单 → 全国街头路人借肩真实行动。"
+      },
+      "verbatim_quotes": [
+        "未来藏在过去里——从瓶身 Logo 英文名里挖出情感资产。"
+      ],
+      "jury_praise": [
+        "从产品功能精准升维到情绪价值，把虚构故事演成真实社会行动（行业评分 9.4 高分）"
+      ],
+      "jury_critique": [
+        "线下真接单需严格把控陌生人接触的安全边界"
+      ],
+      "verified_result": "全网自发追问下单与加盟，斩获 2025 国内年度创意大奖整合营销金奖及龍璽多项大奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-011",
+      "title": "苗绣纸巾婚纱（非遗高密度穿针实证纸巾物理之韧）",
+      "brand": "Vinda 维达",
+      "agency": "云智科技",
+      "year": 2026,
+      "region": "domestic",
+      "industry": "居家日化",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "非遗美学",
+        "硬核物理实证",
+        "村T破圈带货"
+      ],
+      "awards": [
+        "2026 国内年度创意大奖 营销-整合营销类金奖",
+        "2026 4A 创意奖 文化整合传播银奖"
+      ],
+      "raw_brief": "连续 10 年销量第一的维达，「超韧湿水不易破」已被抄成标配，做了 11 年的纸巾婚纱 IP 也遇审美疲劳。",
+      "dead_constraints": [
+        "纸巾品类严重同质化",
+        "老 IP 纸巾婚纱已被同行大量模仿"
+      ],
+      "rejected_cliches": [
+        "继续找模特穿白色纸巾婚纱在影棚摆拍扯纸测试"
+      ],
+      "creative_leap": "让纸巾婚纱接受贵州苗绣最严苛的物理针法检验——绣娘真的一针一线用高张力丝线密集穿透纸巾刺绣吉宇鸟与鱼纹（不够韧当场撕裂），将纸巾之韧与非遗传承之韧焊死，搬上贵州凯里「村T」大秀并直播间现场挑战穿针刺绣带货。",
+      "operator_ids": [
+        "OP-V06"
+      ],
+      "medium_execution": {
+        "craft_and_live": "8 套苗绣纸巾婚纱走上贵州村T大秀 + 品牌总监直播间现场穿针刺绣蜡染实测 + 定制苗绣纸手帕发售。"
+      },
+      "verbatim_quotes": [
+        "纸不只是纸，苗绣不只是苗绣。"
+      ],
+      "jury_praise": [
+        "没把非遗当表面贴花，真让纸巾承受高密度穿针走线实证产品力"
+      ],
+      "jury_critique": [
+        "部分评委提醒：强调「韧」与非遗的结合略显策略牵强，需观察是短期流量脉冲还是长期增长"
+      ],
+      "verified_result": "全网曝光 2 亿+，主题直播间场观 110 万+，专场销售环比飙升 700%+。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-012",
+      "title": "迷失钟表 Lost in Time（阿尔茨海默病患画钟测试做成实体表展与拍卖）",
+      "brand": "上海剪爱公益",
+      "agency": "电通创意 Dentsu Creative + 德高申通",
+      "year": 2024,
+      "region": "domestic",
+      "industry": "健康公益",
+      "primary_medium": "visual",
+      "tone_tags": [
+        "超现实时间错位",
+        "零煽情艺术化",
+        "零预算撬动"
+      ],
+      "awards": [
+        "2024 国内年度创意大奖 户外金奖 + 公益金奖 + 全场大奖最高单品票（82票）",
+        "2025 D&AD 木铅笔",
+        "CLIO 铜奖"
+      ],
+      "raw_brief": "消除阿尔茨海默病「痴呆」病耻感，推广医院简便有效却鲜为人知的早期「画钟测试（CDT）」。",
+      "dead_constraints": [
+        "公益机构几乎零预算",
+        "老人走失流泪苦情片已让大众高度防御麻木"
+      ],
+      "rejected_cliches": [
+        "拍老人忘掉家人名字哭泣的苦情公益宣传片"
+      ],
+      "creative_leap": "邀请数百位早中晚期患者做画钟测试，把他们因时空障碍画出的数字错乱、指针扭曲表盘通过 3D 建模做成真实挂钟在徐家汇地铁站办 40 天特展，更做成限量可佩戴实体腕表上闲鱼拍卖——宣称「希望这种表越少越好」。",
+      "operator_ids": [
+        "OP-V04",
+        "OP-S05"
+      ],
+      "medium_execution": {
+        "art_and_product": "徐家汇地铁 40 天《迷失钟表展》 + 闲鱼限量实体腕表拍卖导流早筛科普。"
+      },
+      "verbatim_quotes": [
+        "每多一位患者做画钟测试就多一只表，但我们希望这种表越少越好。"
+      ],
+      "jury_praise": [
+        "不煽情却将难以言明的疾病具象化为令人过目不忘的超现实艺术品"
+      ],
+      "jury_critique": [
+        "公益传播普遍需持续跟进从「艺术震撼」到「真实带老人去医院测评」的后端闭环转化"
+      ],
+      "verified_result": "零预算撬动 1,786 万+ 地铁人次见证、1.29 亿声量，帮助合作公益机构捐款增长 106%。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-013",
+      "title": "诗歌乐园（银联诗歌POS机第7年：大型榫卯汉字游乐场）",
+      "brand": "中国银联",
+      "agency": "天与空",
+      "year": 2025,
+      "region": "domestic",
+      "industry": "金融支付",
+      "primary_medium": "visual",
+      "tone_tags": [
+        "中式汉字美学",
+        "童趣浪漫",
+        "大型公共装置"
+      ],
+      "awards": [
+        "2025 国内年度创意大奖 互动场景金奖 + 美术金奖 + 事件营销金奖 + 公益银奖",
+        "2026 金投赏户外银奖"
+      ],
+      "raw_brief": "连续 6 年的超级公益 IP「诗歌 POS 机」第 7 年突破审美疲劳，体现山区孩子从写苦闷转向写快乐的成长。",
+      "dead_constraints": [
+        "POS 机吐诗歌小票的经典机制已被公众熟知 6 年，再重复易失新鲜感"
+      ],
+      "rejected_cliches": [
+        "继续只摆传统 POS 机打印诗歌小票配苦情留守视频"
+      ],
+      "creative_leap": "回到首站上海黄浦江畔，提取山区孩子诗中高频汉字用传统榫卯工艺造出一座可攀爬实体游乐场——「风」变秋千、「伞」变摇摇椅、「大」变跷跷板、「林」变吊床、「人」变滑滑梯，夜幕下 2 层高发光蘑菇 POS 机与东方明珠隔江相望。",
+      "operator_ids": [
+        "OP-V04",
+        "OP-V07"
+      ],
+      "medium_execution": {
+        "installation": "黄浦江畔大型榫卯汉字实体游乐场 + 夜间喷雾发光蘑菇 POS 机 1 元读诗 + 央视直播三代诗会。"
+      },
+      "verbatim_quotes": [
+        "世界很复杂，但快乐的人不过一撇一捺。",
+        "诗是孩子最好的乐园，快乐是大人最好的诗。"
+      ],
+      "jury_praise": [
+        "把公益 IP 从单向阅读升级为可玩可感的汉字游乐场，只有中国人能体会的浪漫"
+      ],
+      "jury_critique": [
+        "大型实体公共艺术装置落地与运维审批门槛较高"
+      ],
+      "verified_result": "微博话题阅读 4.1 亿、互动 500 万+，7 年累计帮扶 7,000+ 山区儿童、收诗 6,000+ 首。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-014",
+      "title": "诗歌POS机《刺猬》（云南古村留守少年真实诗作寓言片）",
+      "brand": "中国银联",
+      "agency": "天与空",
+      "year": 2024,
+      "region": "domestic",
+      "industry": "金融支付",
+      "primary_medium": "video",
+      "tone_tags": [
+        "隐喻寓言剧情",
+        "电影级儿童叙事",
+        "真实诗作改编"
+      ],
+      "awards": [
+        "2024 国内年度创意大奖 创意-短片类金奖 + 公益铜奖",
+        "2024 4A 影视广播铜奖"
+      ],
+      "raw_brief": "回应外界对诗歌公益持续 5 年的尖锐质疑：「写诗不像捐钱修路，真的让大山里的孩子变好了吗？」",
+      "dead_constraints": [
+        "精神成长极难用冰冷 KPI 量化证明，常规汇报纪录片缺乏说服力"
+      ],
+      "rejected_cliches": [
+        "找受助孩子对着镜头背诵感谢词的数据汇报公益短片"
+      ],
+      "creative_leap": "深入云南元阳阿者科古村实景拍出电影级儿童寓言：浑身带刺偷偷在石头刻诗的留守少年「刺猬」与胆小「兔子」因诗结缘，兔子为赢去广州看父母的车票冒名顶替夺冠，却在去广州的大巴上因诗歌赋予的勇气毅然下车直面真相，全片诗句均取自真实山区儿童。",
+      "operator_ids": [
+        "OP-N03",
+        "OP-S05"
+      ],
+      "medium_execution": {
+        "short_film": "双少年性格对撞与「刻诗之石」物件串联情感，不刻意卖惨而让诗歌自然推动人物转变。"
+      },
+      "verbatim_quotes": [
+        "诗是我心里的一块石头，写出来，石头就搬走了。",
+        "爱上房揭瓦的孩子，能写你没见过的诗。"
+      ],
+      "jury_praise": [
+        "细腻的电影级儿童寓言，具象回答了诗歌教育如何软化刺头、赋予勇气"
+      ],
+      "jury_critique": [
+        "相比大型装置事件，单支艺术短片需要配合直播与线下诗歌节放大声量"
+      ],
+      "verified_result": "短片播放超 850 万，诗歌节直播观看 3,100 万+，全渠道触达 3.5 亿人次。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-015",
+      "title": "宜家新店即将开业，但不在这里（转角围挡错位反转）",
+      "brand": "京东 × IKEA 宜家",
+      "agency": "走神OGK",
+      "year": 2025,
+      "region": "domestic",
+      "industry": "电商零售",
+      "primary_medium": "visual",
+      "tone_tags": [
+        "四两拨千斤",
+        "空间转角反转",
+        "小预算奇袭"
+      ],
+      "awards": [
+        "2025 国内年度创意大奖 户外类金奖 + 事件/媒介/整合3银",
+        "2026 金投赏户外金奖",
+        "2025 龍璽户外类别大奖+4金"
+      ],
+      "raw_brief": "用极小预算把「宜家正式入驻京东」做成全民热议事件（此前宜家已入驻过其他电商平台，缺乏新鲜感）。",
+      "dead_constraints": [
+        "非全网独家首入电商，普通官宣海报零波澜",
+        "预算极小买不起大阵仗明星大片"
+      ],
+      "rejected_cliches": [
+        "做一组「蓝黄配京东红」的联名开屏促销大字报"
+      ],
+      "creative_leap": "洞察全国 665 城仅 29 城有线下宜家、其余 600+ 城网友常年苦盼本地开店；故意在石家庄、洛阳、长春、珠海等无宜家城市核心商圈立起巨幅蓝黄转角围挡——正面写「宜家新店即将开业」，路人激动走过转角看向另一侧瞬间神反转：「但不在这里，在京东」。",
+      "operator_ids": [
+        "OP-V07"
+      ],
+      "medium_execution": {
+        "outdoor_twist": "利用真实商圈转角围挡的视线时间差制造巨大悬念与反差，诱发当地市民狂拍发小红书吐槽与安利。"
+      },
+      "verbatim_quotes": [
+        "宜家新店即将开业，但不在这里，在京东。",
+        "没有开在任何一座城市，但开在了全国每一座城市。"
+      ],
+      "jury_praise": [
+        "不靠流量、不靠猎奇、不靠科技，只靠悬念与空间反转四两拨千斤的最高级广告"
+      ],
+      "jury_critique": [
+        "需拿捏好「逗你玩」的幽默度与市民空欢喜的心理落差，靠顺滑跳转线上下单化解"
+      ],
+      "verified_result": "整体曝光 2.2 亿+，小红书自发围观 UGC 超 5,300 条，开业当日宜家京东店流量与销售额全夺家具品类 TOP1。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-016",
+      "title": "扬州敲背组曲（老澡堂敲背采样交响化 + 毛巾乐谱）",
+      "brand": "扬州市文化广电和旅游局",
+      "agency": "TBWA\\China 腾迈中国",
+      "year": 2025,
+      "region": "domestic",
+      "industry": "航旅文旅",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "大俗即大雅",
+        "听觉符号国际范",
+        "非遗去土味"
+      ],
+      "awards": [
+        "2025 国内年度创意大奖 内容营销金奖",
+        "2026 Cannes Lions Audio & Radio 银狮",
+        "2026 The One Show 铜铅笔",
+        "2026 ADFEST 铜莲花"
+      ],
+      "raw_brief": "去掉扬州老澡堂非遗「敲背」在年轻人心中的老旧土味刻板印象，打造差异化文旅名片。",
+      "dead_constraints": [
+        "地方文旅片普遍沦为古镇风景+美食航拍同质化宣传",
+        "年轻人觉得进老澡堂土气过时"
+      ],
+      "rejected_cliches": [
+        "拍瘦西湖风光 + 老师傅口述传承不易的常规非遗纪录片"
+      ],
+      "creative_leap": "深入三家百年老浴室将四种敲背手法声响采样成 4 首国际水准打击/交响组曲（《喜鹊登梅》《九七五》《铜钱声声》《万马奔腾》），并把「唱片载体」从黑胶换成敲背唯一道具——把 4 首乐谱直接织进定制澡堂毛巾。",
+      "operator_ids": [
+        "OP-A03",
+        "OP-M01"
+      ],
+      "medium_execution": {
+        "audio_and_merch": "百年老浴室节奏视听大片 + 4 首敲背打击乐组曲 + 织入可视化乐谱的定制浴巾周边。"
+      },
+      "verbatim_quotes": [
+        "大俗即大雅，让一条澡堂毛巾变成一页柔软乐谱。"
+      ],
+      "jury_praise": [
+        "地方文旅片中的清流，半点闻不到土味，视听节奏即叙事，替中国拿下戛纳音频银狮"
+      ],
+      "jury_critique": [
+        "需配合扬州线下老浴室年轻化预约体验承接打卡客流"
+      ],
+      "verified_result": "上线 1 月「扬州敲背」社媒互动暴增 336%、提及量增 44%，斩获 2026 戛纳音频银狮与 One Show 铜铅笔。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-017",
+      "title": "大魔术师（祖峰反派独白拆穿全网流量造假黑幕）",
+      "brand": "bilibili 哔哩哔哩",
+      "agency": "Blank 杭州",
+      "year": 2024,
+      "region": "domestic",
+      "industry": "文娱平台",
+      "primary_medium": "copy",
+      "tone_tags": [
+        "黑色幽默讽刺",
+        "反派自曝独白",
+        "硬核思辨"
+      ],
+      "awards": [
+        "2024 国内年度创意大奖 短视频金奖 + 文案金奖",
+        "2025 上海国际广告奖 人文关怀金奖 + 文案金奖",
+        "4A 双金"
+      ],
+      "raw_brief": "B 站五四青年节第 5 年，3 周极限工期，反爹味说教、揭露全网流量造假与无良营销乱象。",
+      "dead_constraints": [
+        "年轻人极度厌烦宏大鸡汤与长辈说教",
+        "仅 3 周极限创作与拍摄周期"
+      ],
+      "rejected_cliches": [
+        "请青年榜样站在聚光灯下深情朗诵正能量宣言"
+      ],
+      "creative_leap": "请祖峰化身幕后操控舆情的反派「大魔术师」，用《大腕》式辛辣黑色幽默当众自曝全网造假公式（编天价彩礼、租娃做母婴号、伪造名人语录、微信小号自导自演），结尾陡然拉回百年前五四发源地冷笑反问「落后愚昧就要挨打，最好不记得，这样我更方便」。",
+      "operator_ids": [
+        "OP-I08",
+        "OP-S07"
+      ],
+      "medium_execution": {
+        "monologue_film": "3 分钟高密度戏骨独白 + 舞台魔术隐喻剪辑，刀刀戳穿当代互联网情绪操控套路。"
+      },
+      "verbatim_quotes": [
+        "这人啊，火气往上窜，智商就往下窜！辟谣就是洗地，不辟谣就是默认，咱！永！远！是！赢！的！"
+      ],
+      "jury_praise": [
+        "文案像鞭子抽在每个人心里，给全网打了一针防反智疫苗"
+      ],
+      "jury_critique": [
+        "部分评委指出整体压抑讽刺感稍重，尺度拿捏与受众精准度存在争议"
+      ],
+      "verified_result": "微信视频号双号赞转藏均破 10 万+（单号播放破 1,000 万），微博两日播放超 6,000 万。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-018",
+      "title": "史上首个啥都不好使的大使（大众点评 × 李雪琴反向拆台）",
+      "brand": "大众点评",
+      "agency": "SG胜加",
+      "year": 2023,
+      "region": "domestic",
+      "industry": "本地生活餐饮",
+      "primary_medium": "video",
+      "tone_tags": [
+        "荒诞脱口秀自嘲",
+        "明星反向拆台",
+        "媒介多元宇宙"
+      ],
+      "awards": [
+        "2023 国内年度创意大奖 娱乐营销金奖 + 短视频金奖",
+        "2023 龍璽 最佳名人运用类别大奖+3金",
+        "上海国际广告奖双金",
+        "4A双金"
+      ],
+      "raw_brief": "大众点评 20 周年首推「必吃榜」公信力，在流量明星硬念台词无效代言的红海里讲透「7 亿人选出来」。",
+      "dead_constraints": [
+        "请明星推荐美食与「榜单由 7 亿普通大众评选、不靠权威推荐」存在天然逻辑悖论"
+      ],
+      "rejected_cliches": [
+        "让明星走进餐厅大口吃美食硬夸必吃榜好吃不踩雷"
+      ],
+      "creative_leap": "直接把逻辑悖论演成主角：既然真正的推荐大使是 7 亿大众，那请来的明星大使李雪琴就啥权力都没有——让电梯屏、大屏、立牌里的「李雪琴多元宇宙」互相用东北口音吐槽自己干啥都不好使，反向钉死「大众说的才好使」。",
+      "operator_ids": [
+        "OP-I08"
+      ],
+      "medium_execution": {
+        "video_and_ooh": "脱口秀式拆台短片 + 跨屏（梯媒/立牌/大屏）多李雪琴隔空互怼矩阵。"
+      },
+      "verbatim_quotes": [
+        "我这大使啥都不好使，大众说的才好使。"
+      ],
+      "jury_praise": [
+        "中国明星反向营销教科书，完美化解明星代言与大众公信力的悖论"
+      ],
+      "jury_critique": [
+        "评委直言开篇极惊艳但后半段吐槽段子略显啰嗦，精简节奏会更犀利"
+      ],
+      "verified_result": "全网话题阅读 8.6 亿+，必吃节 App 搜索量飙升 500%+，朋友圈广告点击率高于均值 800%+。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-019",
+      "title": "KFC 跨次元炸鸡店（超级 QQ 秀虚拟吃汉堡一键送真外卖）",
+      "brand": "KFC 肯德基",
+      "agency": "电通创意 Dentsu Creative + 天美工作室群",
+      "year": 2023,
+      "region": "domestic",
+      "industry": "餐饮连锁",
+      "primary_medium": "integrated",
+      "tone_tags": [
+        "游戏社交商业体",
+        "虚实即时电商",
+        "Z世代沉浸体验"
+      ],
+      "awards": [
+        "2023 国内年度创意大奖 互动广告金奖 + 互动制作金奖",
+        "2023 Cannes Lions Creative Commerce 铜狮",
+        "LIA 铜奖"
+      ],
+      "raw_brief": "应对 Z 世代线上游戏聚会替代线下门店社交的迁移趋势，打破早年元宇宙项目「只建空壳不卖货」魔咒。",
+      "dead_constraints": [
+        "多数品牌虚拟空间缺乏持续游玩动力与真实交易闭环"
+      ],
+      "rejected_cliches": [
+        "做一次性 H5 虚拟展厅仅供拍照打卡，无真实商品转化链路"
+      ],
+      "creative_leap": "用虚幻引擎 4 在超级 QQ 秀建跨次元炸鸡店，玩家在虚拟店开美食派对、赚鸡腿币装修门店的同时，打通「虚实一键下单」机制——在虚拟世界吃虚拟汉堡时一键唤起宅急送把真汉堡立刻送到现实家门。",
+      "operator_ids": [
+        "OP-M05"
+      ],
+      "medium_execution": {
+        "virtual_commerce": "UE4 虚拟社交门店 + 虚拟餐品/装扮经济体系 + 宅急送真实外卖一键跳转闭环。"
+      },
+      "verbatim_quotes": [
+        "在虚拟炸鸡店和朋友开派对，一键把真汉堡送到家门。"
+      ],
+      "jury_praise": [
+        "不同于空壳元宇宙噱头，真正跑通虚实即时商业转化的标杆案例"
+      ],
+      "jury_critique": [
+        "重技术重基建，开发周期与平台定制成本极高"
+      ],
+      "verified_result": "1 周线下售罄 400 万个联名汉堡，5 周吸引 1,900 万人进店、产生 43 亿+ 次互动。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-020",
+      "title": "瑞幸大烧饼（放弃剧本与演员的零干预市井烟火借势）",
+      "brand": "luckin coffee 瑞幸咖啡",
+      "agency": "MIND WAY 传意互动 北京",
+      "year": 2026,
+      "region": "domestic",
+      "industry": "现制饮品",
+      "primary_medium": "video",
+      "tone_tags": [
+        "市井烟火气",
+        "零剧本纪实",
+        "极速平视借势"
+      ],
+      "awards": [
+        "2026 国内年度创意大奖 创意-短视频类金奖 + 营销-事件营销类金奖（行业评分 9.6 分）"
+      ],
+      "raw_brief": "山东一家烧饼店老板娘发 4 秒抖音感谢隔壁新开瑞幸带火生意获 15 万赞，极速接住这波真实民间流量。",
+      "dead_constraints": [
+        "热点窗口期极短",
+        "大品牌若请演员摆拍「赋能小店」极易显得居高临下假大空"
+      ],
+      "rejected_cliches": [
+        "按常规脚本雇演员重演故事，包装成「万店大品牌助力实体经济」宏大赞歌"
+      ],
+      "creative_leap": "团队连夜赴山东蹲点被老板娘揉面与装修师傅给燕子搭窝的真细节震撼，果断执行「三放弃」——放弃演员、放弃剧本、放弃煽情；反而谦逊致谢全国 35,000 家门店旁的烧饼店、羊肉串、胡辣汤邻居，顺势带火「美式配碳水」本土吃法。",
+      "operator_ids": [
+        "OP-N09",
+        "OP-S05"
+      ],
+      "medium_execution": {
+        "doc_short": "零演员零摆拍真实街头纪实短视频 + 全国市井小店邻居矩阵致谢。"
+      },
+      "verbatim_quotes": [
+        "其实和你们做邻居才是瑞幸的幸运；人间烟火在哪里，瑞幸就在哪里。"
+      ],
+      "jury_praise": [
+        "在 AI 批量造脚本的时代，『放弃创意』反而是最高级创意的胜利，短视频赛道最原生好内容（8.93 终审高分）"
+      ],
+      "jury_critique": [
+        "高度依赖偶发草根热点与团队敢于现场推翻原定方案的判断力"
+      ],
+      "verified_result": "零投流上线 2 天播放 60 万+、自然点赞 40 万+，小红书单平台点赞破 10 万+，获封年度公关范本。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-021",
+      "title": "七夕，别成为无聊的大人",
+      "brand": "美团买药 × 万艾可",
+      "agency": "中好 上海",
+      "year": 2026,
+      "region": "domestic",
+      "industry": "健康医药",
+      "primary_medium": "copy",
+      "tone_tags": [
+        "生活毛孔排比",
+        "成年人亲密直白",
+        "克制性感"
+      ],
+      "awards": [
+        "2026 国内年度创意大奖 技艺-文案类金奖 + 创意-短视频类金奖"
+      ],
+      "raw_brief": "两性医药品类难以在主流平台露骨开口，七夕节点如何自然破冰并带出美团买药 1 对 1 隐私急送。",
+      "dead_constraints": [
+        "品类高度敏感不能低俗露骨，说太隐晦又毫无共鸣"
+      ],
+      "rejected_cliches": [
+        "七夕甜腻玫瑰花语或隐晦暗示的低俗段子"
+      ],
+      "creative_leap": "直戳长期亲密关系退化成「交作业」的真实麻木，连用具体到毛孔的「别……而是……」否定排比搭配越荡越高的「秋千」意象，体面又犀利地唤醒成年人感官悸动。",
+      "operator_ids": [
+        "OP-C01",
+        "OP-I05"
+      ],
+      "medium_execution": {
+        "copy_and_video": "6 句生活切片否定排比文案 + 克制上升张力秋千镜头 + 隐私急送落点。"
+      },
+      "verbatim_quotes": [
+        "别在 ta 洗澡时刷短视频，而是要推门进去；别在事后谈论孩子和学区房，而是要谈论哪个瞬间最美妙；别成为无聊的大人。"
+      ],
+      "jury_praise": [
+        "把极难开口的敏感品类写出最高级的成年人生活质感与文学克制"
+      ],
+      "jury_critique": [
+        "强情感文案需配合强隐私履约体验才能完成最终下单闭环"
+      ],
+      "verified_result": "斩获 2026 国内年度创意大奖文案与短视频双金，全网曝光 1.75 亿+。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-022",
+      "title": "中国小朋友（balaT 第一人称童装自述）",
+      "brand": "Balabala 巴拉巴拉",
+      "agency": "Mountains 群玉山",
+      "year": 2025,
+      "region": "domestic",
+      "industry": "服饰母婴",
+      "primary_medium": "copy",
+      "tone_tags": [
+        "去滤镜童年痛感",
+        "物格第一人称",
+        "纪实自然流"
+      ],
+      "awards": [
+        "2025 国内年度创意大奖 文案金奖 + 短片金奖 + 内容营销金奖",
+        "2025 长城奖整合营销金奖",
+        "2025 龍璽双金"
+      ],
+      "raw_brief": "破除国民童装老化与运动童装挤压，让「买单的父母」与「穿衣的孩子」重新建立深度情感连接。",
+      "dead_constraints": [
+        "购买者（父母）与使用者（孩子）错位，常规无忧童真广告缺乏决策钩子"
+      ],
+      "rejected_cliches": [
+        "大人滤镜下的欢声笑语可爱童装片",
+        "让小孩硬背大人励志鸡汤台词"
+      ],
+      "creative_leap": "以一件陪伴过 8000 万孩子、明年就会变小的 balaT 恤第一人称自述，撕开大人遗忘的童年隐秘阵痛（孤独、委屈、生命告别），把有相似经历的孩子放进真实环境「只拍一遍」。",
+      "operator_ids": [
+        "OP-I05",
+        "OP-N09"
+      ],
+      "medium_execution": {
+        "copy_and_doc": "物格第一人称长文案独白 + 真实环境零摆拍纪实捕捉（养兔子告别、鱼摊生命教育）。"
+      },
+      "verbatim_quotes": [
+        "什么时候第一次发现，世界上没有奥特曼，但有打不完的小怪兽……大朋友也只是小朋友而已。"
+      ],
+      "jury_praise": [
+        "真正站在孩子的高度看世界，让当年的小用户、如今的新父母瞬间泪目"
+      ],
+      "jury_critique": [
+        "强情绪长片需要配套商品线焕新同步承接进店转化"
+      ],
+      "verified_result": "全网播放破 2 亿+，横扫 2025 国内年度创意大奖三金、长城奖金奖及龍璽双金。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-023",
+      "title": "雨眠（晴天赶路，雨天睡觉）",
+      "brand": "De RUCCI 慕思",
+      "agency": "Mountains 群玉山",
+      "year": 2023,
+      "region": "domestic",
+      "industry": "居家",
+      "primary_medium": "copy",
+      "tone_tags": [
+        "东方诗意松弛",
+        "反焦虑宽慰",
+        "文化词典重释"
+      ],
+      "awards": [
+        "2023 国内年度创意大奖 技艺-文案类金奖 + 短视频银奖",
+        "2024 上海国际广告奖 文案银奖"
+      ],
+      "raw_brief": "央视《大国品牌》栏目既要大国文化气度，又要让焦虑失眠的年轻人在社媒产生强烈共鸣。",
+      "dead_constraints": [
+        "80% 国人存在睡眠焦虑，越强调「睡觉重要」越让人产生睡眠耻感"
+      ],
+      "rejected_cliches": [
+        "央视保守宏大企业宣传片",
+        "贩卖失眠危害恐惧推销床垫"
+      ],
+      "creative_leap": "打捞中国人共享的农耕与诗词文化密码「雨眠」，借老天爷下雨被迫中断赶路的自然节律，给内卷大众发一张「心安理得停下来睡一会儿」的心理通行证。",
+      "operator_ids": [
+        "OP-I04",
+        "OP-C02"
+      ],
+      "medium_execution": {
+        "copy_film": "全片不提床垫却句句是睡眠意境的诗意独白 + 烟雨江南与日常停顿微镜头。"
+      },
+      "verbatim_quotes": [
+        "反正也出不了门，不如定定心心睡一会儿吧；一场好觉，从来不会叫你错过世间美好。"
+      ],
+      "jury_praise": [
+        "让人自断筋脉的文本，念下来仍见呼吸"
+      ],
+      "jury_critique": [
+        "高度依赖顶级文案节奏与意境营造，普通品牌硬学易沦为无病呻吟"
+      ],
+      "verified_result": "斩获 2023 国内年度创意大奖文案金奖，在央视播出的同时打破圈层刷屏年轻人朋友圈。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-024",
+      "title": "棉花工人写文案（把商详页话筒递给新疆棉田工人）",
+      "brand": "Bananain 蕉内",
+      "agency": "蕉内 In-House",
+      "year": 2026,
+      "region": "domestic",
+      "industry": "服饰",
+      "primary_medium": "copy",
+      "tone_tags": [
+        "去中介化朴拙真实",
+        "把话筒递给劳动者",
+        "反工业精致腔"
+      ],
+      "awards": [
+        "2026 国内年度创意大奖 内容营销金奖 + 文案/短视频/事件营销3银"
+      ],
+      "raw_brief": "在「产地溯源大片」彻底审美疲劳的背景下，让消费者真正记住蕉内「白胖棉」原料优势。",
+      "dead_constraints": [
+        "千篇一律的新疆长绒棉精致修辞已让电商用户完全免疫"
+      ],
+      "rejected_cliches": [
+        "航拍新疆大棉田 + 广告文案闭门造车写奢华软糯修辞"
+      ],
+      "creative_leap": "直接把笔和黄色笔记本递给现代化新疆棉田里的一线棉花工人，由他们亲笔写产品文案与电商详情页——「像阿妈的心一样软」「喝天山雪水长大的，纯得很」。",
+      "operator_ids": [
+        "OP-S05"
+      ],
+      "medium_execution": {
+        "copy_and_ecom": "工人手写原始笔记本金句直出海报、商详页与幕后纪实短片。"
+      },
+      "verbatim_quotes": [
+        "像阿妈的心一样软。",
+        "品牌的善意，不是替人说话，而是把话筒递过去。"
+      ],
+      "jury_praise": [
+        "用最朴拙真实的劳动者原话一举击穿广告圈千篇一律的精修工业腔"
+      ],
+      "jury_critique": [
+        "核心在于真实让渡话语权，若后期过度润色反而会毁掉原生质感"
+      ],
+      "verified_result": "斩获 2026 国内年度创意大奖内容营销金奖及三项银奖，大幅拉升商详页停留与好感。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-025",
+      "title": "我写了一句废话（上海地铁 UI 框反证设计价值）",
+      "brand": "Canva 可画",
+      "agency": "Canva 可画 In-House",
+      "year": 2026,
+      "region": "domestic",
+      "industry": "互联网工具",
+      "primary_medium": "copy",
+      "tone_tags": [
+        "废话文学自嘲",
+        "形式自我指涉",
+        "极简版式冲击"
+      ],
+      "awards": [
+        "2026 国内年度创意大奖 创意-平面组-户外类银奖"
+      ],
+      "raw_brief": "双 11 地铁通勤通道充斥高密度硬广，用极低理解成本证明在线设计工具 Canva 的价值。",
+      "dead_constraints": [
+        "软件功能罗列在地铁步履匆匆场景下无人驻足阅读"
+      ],
+      "rejected_cliches": [
+        "堆满模板截图与「10 万套素材免费用」的双 11 促销大字报"
+      ],
+      "creative_leap": "每张海报均以「我写了一句废话」开头，紧接转折「但只要换个大胆撞色/选对字体/排版有呼吸感，就能抓住你眼球」，直接把白底 Canva 编辑器框搬上暗调灯箱——你停下来读完本身即当场证明 Design Matters。",
+      "operator_ids": [
+        "OP-C03"
+      ],
+      "medium_execution": {
+        "outdoor_copy": "暗调通道中嵌入高对比白底编辑器 UI 框 + 极简自嘲废话转折句。"
+      },
+      "verbatim_quotes": [
+        "我写了一句废话，但只要换一个大胆的撞色，就能抓住你的眼球。"
+      ],
+      "jury_praise": [
+        "最低文字信息密度反衬最高设计张力，形式即论证的经典范本"
+      ],
+      "jury_critique": [
+        "属于极精准的都市白领/设计工具圈层共鸣"
+      ],
+      "verified_result": "在双 11 地铁硬广洪流中引发通勤打工人自发拍照转发，获 2026 国内年度创意大奖户外银奖。",
+      "source_urls": []
+    },
+    {
+      "id": "CASE-DOM-026",
+      "title": "用运动来破局（马年春节方言喜剧替年轻人回嘴）",
+      "brand": "NIKE 耐克",
+      "agency": "Water Creative 上海",
+      "year": 2026,
+      "region": "domestic",
+      "industry": "运动",
+      "primary_medium": "video",
+      "tone_tags": [
+        "方言实景喜剧",
+        "反套路站队回嘴",
+        "零投流破圈"
+      ],
+      "awards": [
+        "2026 国内年度创意大奖 创意-广告片类金奖 + 事件营销银奖"
+      ],
+      "raw_brief": "马年春节营销打破假大空合家欢套路，在零付费投流下赢得中国年轻人自然喜爱。",
+      "dead_constraints": [
+        "春节亲戚盘问收入、攀比职位让年轻人深感压抑，反感一切说教广告"
+      ],
+      "rejected_cliches": [
+        "春节温情包饺子合家欢或生硬呼吁过年也要坚持自律运动"
+      ],
+      "creative_leap": "放弃教育年轻人，站到年轻人一边替他们用运动本能优雅回嘴：亲戚问「一个月多少 K？」女生看运动表淡定答「200K（月跑量）」；小孩攀比爸爸职位，男孩回「CFO、HR 都比不上我的 MVP」。",
+      "operator_ids": [
+        "OP-I03"
+      ],
+      "medium_execution": {
+        "video": "张大鹏执导 3 支上海/东北/武汉方言实景喜剧短片，短平快双关反杀。"
+      },
+      "verbatim_quotes": [
+        "一个月多少 K？——200K。",
+        "什么 CFO、HR，都比不上我的 MVP。"
+      ],
+      "jury_praise": [
+        "精准替年轻人释放春节社交压力，零付费投放拿下 3.14 亿自然曝光"
+      ],
+      "jury_critique": [
+        "评委直言：洞察略偏老派，第一支最精彩但后两支略显牵强，耐克还可以更锋利"
+      ],
+      "verified_result": "零付费投流斩获 3.14 亿自然曝光，成为耐克中国历史观众喜爱度第一短片。",
+      "source_urls": []
+    }
+  ]
+}

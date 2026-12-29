@@ -432,6 +432,133 @@ const testAdmin = (name, code) => test(name, code, true);
     assert.equal(drafts.read(workspaceKey()).observation.context,'首次拍摄');
     assert.equal(drafts.read('user:another'),null);
   `);
+  await test('commercial mode survives draft recovery, platform transfers and reference creation',`
+    const fields={'#original-goal':'leads','#original-platform':'xhs','#original-topic':'咖啡课','#original-keyword':'',
+      '#original-requirements':'一人实拍','#original-temporary':'同一杯加奶前后各尝一口','#original-creative-mode':'commercial_follow'};
+    document.querySelector=s=>({value:fields[s]});
+    const requests={};
+    api=async(path,opts)=>{requests[path]=JSON.parse(opts.body);return {task_ids:[]};};
+    poll=async()=>{S.busy=false;};
+    assert.ok(originalForm().includes('value="auto" selected'));
+    await startOriginal();
+    assert.equal(requests['/api/original'].creative_mode,'commercial_follow');
+    assert.equal(drafts.read(workspaceKey()).creative_mode,'commercial_follow');
+    await actions.transfer({dataset:{to:'overseas'}});
+    assert.ok(overseasPage().includes('value="commercial_follow" selected>吸引关注'));
+    for(const [key,value] of Object.entries(S.overseasForm)) fields['#overseas-'+key]=value;
+    fields['#overseas-creative-mode']='commercial_idea';
+    fields['#overseas-requirements']='Instagram 突出画面';
+    await startOverseas();
+    assert.equal(requests['/api/overseas/create'].creative_mode,'commercial_idea');
+    assert.equal(requests['/api/overseas/create'].requirements,'Instagram 突出画面');
+    assert.equal(drafts.read(workspaceKey()+':overseas').creative_mode,'commercial_idea');
+    globalThis.confirm=()=>true;
+    await actions.transfer({dataset:{to:'discover'}});
+    assert.ok(originalForm().includes('value="commercial_idea" selected>突出创意'));
+    S.workspace=page([{id:'s',platform:'xhs',data:{title:'参考'},analysis:{}}]);
+    S.detail='s';
+    fields['#create-creative-mode']='commercial_twist';
+    fields['#temporary']='同一杯加奶前后各尝一口';
+    fields['#requirements']='一人实拍';
+    for (const handler of document.handlers.input) handler({target:{id:'create-creative-mode',value:'commercial_twist',closest:()=>null}});
+    await openSource('s');
+    assert.ok(detail().includes('value="commercial_twist" selected>剧情反转'));
+    await startCreate();
+    assert.equal(requests['/api/create'].creative_mode,'commercial_twist');
+    await startOriginal('orig');
+    await startOverseas('abroad');
+    await startCreate('s');
+    assert.equal(requests['/api/original'].brief_id,'orig');
+    assert.equal(requests['/api/overseas/create'].brief_id,'abroad');
+    assert.equal(requests['/api/create'].again,true);
+    for(const request of Object.values(requests)) assert.equal(request.creative_mode,undefined);
+    S.workspace.sources[0].data.demo=true;
+    assert.ok(detail().includes('<optgroup label="广告方向预览">'));
+    S.boot.mode='demo';
+    for(const html of [originalForm(),overseasPage(),detail()]){
+      assert.ok(html.includes('广告方向预览') && html.includes('无模型评分'));
+      assert.ok(html.includes('广告预览 · 按平台'));
+      assert.ok(html.includes('-creative-mode">'));
+    }
+    fields['#original-creative-mode']='commercial_click';
+    await startOriginal();
+    assert.equal(requests['/api/original'].creative_mode,'commercial_click');
+    assert.equal(drafts.read(workspaceKey()).creative_mode,'commercial_click');
+  `);
+  await test('ad modes are grouped without replacing business goals and restore the chosen mode on continuation',`
+    S.workspace=page([{id:'s',platform:'douyin',data:{title:'参考'},analysis:{}}]);
+    S.workspace.briefs=[
+      {id:'x',platform:'xhs',data:{topic:'课程',creative_mode:'commercial'}},
+      {id:'o',platform:'overseas',data:{topic:'课程',requirements:'YouTube 做反转',creative_mode:'commercial'}},
+    ];
+    S.detail='s';
+    for(const html of [originalForm(),overseasPage(),detail()]){
+      assert.ok(html.includes('创作目标') && html.includes('<optgroup label="商业广告">'));
+      assert.ok(html.includes('商业广告 · 按平台'));
+      for(const mode of ['commercial_idea','commercial_click','commercial_follow','commercial_twist'])
+        assert.ok(html.includes('value="'+mode+'"'));
+    }
+    assert.ok(originalForm().includes('小红书侧重点击，抖音侧重反转'));
+    assert.ok(overseasPage().includes('TikTok 首秒留人，Instagram 突出创意，YouTube 侧重反转'));
+    S.workspace.creations=[
+      {id:'domestic',source_id:'x',data:{goal:'sales',ad_idea:{creative_mode:'commercial_follow',focus:'follow'}}},
+      {id:'abroad',source_id:'o',data:{ad_idea:{creative_mode:'commercial',focus:'twist'}}},
+      {id:'reference',source_id:'s',data:{ad_idea:{creative_mode:'auto',focus:'click'}}},
+      {id:'demo',source_id:'s',data:{demo:true,ad_preview:[{creative_mode:'commercial_click',focus:'click'}]}},
+    ];
+    const resume=id=>actions['improve-draft']({dataset:{id}});
+    await resume('domestic');
+    assert.equal(S.original.goal,'sales');
+    assert.equal(S.original.creative_mode,'commercial_follow');
+    await resume('abroad');
+    assert.equal(S.overseasForm.creative_mode,'commercial');
+    assert.equal(S.overseasForm.requirements,'YouTube 做反转');
+    await resume('reference');
+    assert.equal(S.creative_mode,'auto');
+    await resume('demo');
+    assert.equal(S.creative_mode,'commercial_click');
+  `);
+  await test('demo ad directions show the retrieved questions and examples separately from templates',`
+    S.workspace=page([{id:'s',platform:'xhs'}]);
+    const ad_preview=['极简','反转','声音'].map(name=>({name:name+'<x>',questions:['换个视角呢？','换种材质呢？<script>'],example:'包装折痕<img src=x>'}));
+    for(const route of ad_preview) Object.assign(route,{focus:'idea',approach:'突出创意。让手冲壶入画<img src=x>'});
+    const data={title:'模板',body:'模板正文',tags:[],demo:true,ad_preview};
+    const overseas={...data,overseas:{platform:'tiktok',duration:10}};
+    for(const d of [data,overseas]) {
+      const card=draftCard({id:'c',source_id:'s',data:d});
+      assert.ok(card.includes('广告创意方向 · 演示') && card.includes('演示稿仍使用模板') && !card.includes('初稿创意评分'));
+      assert.equal(card.split('跨行业灵感').length,4);
+      assert.equal(card.split('突出创意').length,2);
+      assert.equal(card.split('让手冲壶入画&lt;img').length,2);
+      assert.ok(card.includes('3. 声音&lt;x&gt;') && card.includes('换个视角呢？') && card.includes('换种材质呢？&lt;script&gt;'));
+      assert.ok(card.includes('包装折痕&lt;img') && !card.includes('<script>') && !card.includes('<img src=x>'));
+    }
+    assert.equal(CreationTools.publicCopy(data),'模板\\n\\n模板正文');
+    assert.ok(!overseasPlanText(overseas).includes('包装折痕'));
+    assert.equal(adIdeaDetails({data:{...data,demo:false}}),'');
+  `);
+  await test('commercial review stays private, escapes text and identifies scores from the original draft',`
+    S.workspace=page([{id:'s',platform:'xhs'}]);
+    const ad_idea={name:'视觉转折',idea:'一杯喝两次',focus:'follow',anchor:'手冲壶',leap:'牛奶划出两道线',hook:'猜一猜',operators:['错位','倒放'],
+      blacklist:['甩杯','空镜','夸张慢镜头'],score:83,judges:[98,99,97],rank:2,penalties:['概念空心 −15'],
+      rejections:[{idea:'夕阳<img src=x>',reason:'套话<script>'}]};
+    const c={id:'c',source_id:'s',revision:1,data:{title:'标题',body:'正文',tags:[],ad_idea}};
+    const overseas={...c.data,overseas:{platform:'tiktok',duration:10}};
+    for(const card of [draftCard(c),draftCard({...c,data:overseas})]) {
+      assert.ok(card.includes('广告创意 · 一杯喝两次') && card.includes('83 / 100') && card.includes('概念空心 −15'));
+      assert.ok(card.includes('吸引关注') && card.includes('关注理由'));
+      assert.ok(card.includes('评分仅对应初稿') && card.includes('模型模拟评审'));
+      assert.ok(card.includes('夕阳&lt;img') && card.includes('套话&lt;script&gt;'));
+      assert.ok(!card.includes('<img src=x>') && !card.includes('<script>'));
+    }
+    assert.equal(CreationTools.publicCopy(c.data),'标题\\n\\n正文');
+    for(const [focus,reason] of [['click','点击理由'],['twist','回看理由'],['idea','分享理由'],[undefined,'分享理由']]) {
+      const details=adIdeaDetails({data:{ad_idea:{...ad_idea,focus}}});
+      assert.ok(details.includes(reason));
+    }
+    assert.ok(!overseasPlanText(overseas).includes('套话'));
+    assert.ok(!draftCard({...c,data:{...c.data,demo:true}}).includes('广告创意'));
+  `);
   await test('topic provenance escapes user content and never enters public copy',`
     S.workspace.assets=[];
     const data={title:'标题',body:'正文',tags:[],topic_plan:{problem:'<script>bad</script>',relevance:'人群',answer:'回答',takeaway:'收获',approach:'答疑'},topic_basis:{status:'sourced',sources:[{source_label:'客户原话',quote:'<img src=x>',reference:'javascript:alert(1)'}],answer_sources:[]}};
@@ -506,6 +633,27 @@ const testAdmin = (name, code) => test(name, code, true);
     assert.equal(canFix(change,"价格为99 元"),true);
     assert.equal(canFix(change,"价格为99 元，另一个99 元"),false);
     assert.equal(canFix(change,"价格为199 元"),false);
+  `);
+  await test('automatic picks are batch-local, survive shuffled order, and respect manual choices',`
+    S.workspace={creations:[],sources:[{id:"s",platform:"xhs"}],assets:[],images:[],briefs:[]};
+    const draft=(title,tid,rank)=>({id:title,source_id:"s",task_id:tid,platform_review:{rank,source:"rules",
+      focus:"click",goal:"reach",reason:"开场有证据 <script>bad()</script>"},
+      data:{title,body:"正文",angle:title,quality:{issues:[],blockers:[]}}});
+    const [a,b,c,d]=[draft("甲二","one",2),draft("甲一","one",1),draft("乙二","two",2),draft("乙一","two",1)];
+    S.workspace.creations=[a,b,c,d];
+    const html=creationSelection(S.workspace.creations);
+    assert.ok(html.indexOf("甲一")<html.indexOf("甲二") && html.indexOf("乙一")<html.indexOf("乙二"));
+    assert.ok(html.includes("本批首推") && html.includes("开场有证据") && !html.includes("<script>"));
+    assert.equal(preferred([a,b]).id,"甲一");
+    let markup="";
+    modal=(_title,html)=>{markup=html;};document.querySelector=()=>({classList:{add(){}}});
+    compareDrafts(b,true);
+    assert.ok(markup.includes("甲一") && markup.includes("甲二") && !markup.includes("本批首推"));
+    a.data.overseas=b.data.overseas={platform:"youtube",duration:12};
+    assert.equal(preferred([a,b]).id,"甲一");
+    a.picked_at="now";
+    assert.equal(preferred([b,a]).id,"甲二");
+    assert.equal(CreationTools.publicCopy(a.data).includes("开场有证据"),false);
   `);
   await test('result list restores the domestic shortlist and preserves every card',`
     S.workspace={sources:[{id:"s",platform:"xhs"}],assets:[],images:[],briefs:[]};

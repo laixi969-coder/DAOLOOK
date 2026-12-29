@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/laixi969-coder/hiccai-idea",
+  "commit": "ec1fd2b7ed0c2a2e8546fb00519055c5d6e769e3",
+  "path": ".agents/skills/hiccai-idea",
+  "references": {
+    "cases-66.json": "cf63d06a03d525e3b251d15625ec53d42f3c124eeae1c20ddda3521fb20c5f2c",
+    "operators-47.md": "c50f8ff7f8f84f63fd4d0dbb465d5937e82cd3206f0a836cb166d3778546afcd"
+  },
+  "notes": "两份原始资料来自 references 目录，以上为 SHA-256。server/idea_library.py 改编自 scripts/retrieve_engine.py，保留检索权重与首轮算子选择，按生成批次换种子，补充两轮备用算子，并按行业去重。"
+}

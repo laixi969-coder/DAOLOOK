@@ -10,7 +10,7 @@ from .ranking import score
 from .skills import SKILL_NAMES
 from . import audit, secret_store, spending, resource_limits, workspace, access, intake, account_deletion, mfa
 from .config import load_env, database_path
-from . import workbench, experience, remakes, model_platforms, admin_overview, finance, pack_library
+from . import workbench, experience, remakes, model_platforms, admin_overview, finance, pack_library, ad_ideas
 from .defaults import ENDPOINTS, REMAKE_PRICES, REMAKE_ROUTES
 from .frontend import static_file
 from .http_security import BoundedHTTPServer, RateLimiter, StaticCache, Rejected, client_ip, validate_request
@@ -932,6 +932,7 @@ class Handler(BaseHTTPRequestHandler):
                     "source_id": source["id"],
                     "assets": selected,
                     "requirements": data.get("requirements", last.get("requirements", "")),
+                    "creative_mode": data.get("creative_mode", last.get("creative_mode", "auto")),
                     "temporary": data.get("temporary", last.get("temporary", "")),
                     "goal": data.get("goal", last.get("goal", "leads")),
                     "observation": data.get("observation"),
@@ -955,6 +956,7 @@ class Handler(BaseHTTPRequestHandler):
                     ("goal", "leads"),
                 ]
             }
+            payload["creative_mode"] = ad_ideas.mode(data.get("creative_mode", "auto"))
             if data.get("feedback_window") is not None:
                 if data["feedback_window"] not in ("off","24h","7d","30d"):
                     raise Error("请选择有效的观察期")
@@ -1045,6 +1047,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not 2 <= len(brief["topic"]) <= 200:
                     raise Error("请填写 2 到 200 字的创作主题")
                 requirements = data.get("requirements", "")
+            brief["creative_mode"] = ad_ideas.mode(data.get("creative_mode", (old_brief or {}).get("creative_mode", "auto")))
             feedback_account = data.get('feedback_account_id', (old_brief or {}).get('feedback_account_id'))
             period = data.get('feedback_window',(old_brief or {}).get('feedback_window'))
             if period is not None:
@@ -2456,8 +2459,10 @@ def main():
         overseas_feed.start()
         host = os.environ.get("HOST", "127.0.0.1")
         port = int(os.environ.get("PORT", "8000"))
-        print(f"DAOLOOK ready: http://{host}:{port}", flush=True)
-        BoundedHTTPServer((host, port), Handler).serve_forever()
+        with BoundedHTTPServer((host, port), Handler) as server:
+            scheme = "https" if server.tls_context else "http"
+            print(f"DAOLOOK ready: {scheme}://{host}:{port}", flush=True)
+            server.serve_forever()
 
 
 if __name__ == "__main__":

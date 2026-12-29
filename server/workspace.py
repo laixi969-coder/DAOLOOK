@@ -50,6 +50,10 @@ def creation_view(c,row,review_facts=False,source_versions=None):
             if ready and (value['data'].get('quality') or {}).get('blockers'):
                 value['readiness_stale'] = True
                 value['ready_at'] = None
+    # A revision must not inherit the generated copy's recommendation.
+    review = value["data"].pop("platform_review", None)
+    if review and not value["revision"] and unpublished and not value["data"].get("quality", {}).get("blockers"):
+        value["platform_review"] = review
     return value
 
 

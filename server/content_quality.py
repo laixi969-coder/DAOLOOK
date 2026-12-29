@@ -56,6 +56,8 @@ def guidance(kind, prompt):
             rules.append("structured_facts 只是检索索引，回看原文前后条件，以 assets 为准。")
     else:
         rules = ["只改指定字段。原稿和选题仅作线索。保留既有的品牌主张与可拍识别动作（除非指令要求调整）。用当事人具体处境的大白话替代自夸、说教和熟词，保留限制，只给一个下一步。不冒充学员或顾客，不代写客户引语，不从沉默推断嫌贵，不承诺计划中的服务。"]
+    if kind == "rewrite" and prompt.get("context", {}).get("ad_idea"):
+        rules.append("遵循本次改写范围，延续 context.ad_idea 的原点、转折和可见产品细节。初稿创意只供参考，事实仍须核对 assets，不能把内部术语写进文案。")
     # Select one decision lens from the current task, never infer intent from a whole project.
     focus = " ".join((prompt.get("brief", {}).get("topic", ""), prompt.get("requirements", ""),
                       prompt.get("instruction", "") if kind == "rewrite" else "",
