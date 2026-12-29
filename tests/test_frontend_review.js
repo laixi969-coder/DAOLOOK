@@ -634,6 +634,76 @@ const testAdmin = (name, code) => test(name, code, true);
     assert.equal(canFix(change,"价格为99 元，另一个99 元"),false);
     assert.equal(canFix(change,"价格为199 元"),false);
   `);
+  await test('ranked batches show the local three together and keep the final choice explicit on all five platforms',`
+    for (const platform of ["xhs","douyin","tiktok","instagram","youtube"]) {
+      const domestic=["xhs","douyin"].includes(platform);
+      S.workspace=page([{id:"s",platform,data:{title:"简报"}}]);
+      const draft=n=>({id:"稿件"+n,source_id:"s",task_id:"batch",revision:0,created_at:"2026-01-01",ready_at:n===3?"today":null,
+        platform_review:{source:"rules",rank:n,reason:"依据"+n+" <script>"},
+        data:{title:"稿件"+n,body:"正文"+n,angle:"同角度",quality:{blockers:[],issues:[]},
+          ...(domestic?{}:{overseas:{platform,duration:12},target_platform:platform,first_second:"镜头"+n,shots:[]})}});
+      const [a,b,c,d,e]=[1,2,3,4,5].map(draft);
+      e.task_id="another";
+      const group=domestic?[d,c,b,a]:[c,b,a];
+      S.workspace.creations=[e,...group];
+      S.page="draft"; S.focusCreation=a.id;
+      await showBatch("batch","s");
+      assert.equal(S.focusCreation,a.id);
+      const panel=()=>focusPage().split('class="wb-reading')[0];
+      const titles=()=>Array.from(panel().matchAll(/<h3>(.*?)<\\/h3>/g),m=>m[1]).join(",");
+      assert.equal(titles(),"稿件1,稿件2,稿件3");
+      assert.ok(panel().includes("本批前三") && panel().includes("依据3") && panel().includes("查看原稿 · 稿件3"));
+      assert.doesNotMatch(panel(),/已选用|本批首推|稿件5|<script>/);
+      assert.equal((panel().match(/data-action="pick"/g)||[]).length,3);
+      assert.equal(panel().includes("其余 1 篇"),domestic);
+      S.page="creations";
+      const lib=creationSelection(group);
+      assert.ok(lib.indexOf("稿件1")<lib.indexOf("稿件2") && lib.indexOf("稿件2")<lib.indexOf("稿件3"));
+      assert.ok(lib.includes("查看本批"));
+      S.page="draft";
+      let writes=0;
+      changeDesk=async args=>{
+        assert.equal(args.action,"pick");assert.equal(args.revision,0);
+        for(const row of group) row.picked_at=args.id===row.id?"today":null;
+        writes++;
+      };
+      await actions["read-choice"]({dataset:{id:b.id}});
+      assert.equal(S.focusCreation,b.id);assert.equal(writes,0);
+      const picked=domestic?d:c;
+      await actions.pick({dataset:{id:picked.id}});
+      assert.equal(S.focusCreation,picked.id);
+      assert.equal(titles(),"稿件1,稿件2,稿件3");
+      assert.ok(panel().includes("已选用"));
+      assert.equal(projectRows().find(r=>r.work.task_id==="batch").work.id,picked.id);
+      await actions["read-choice"]({dataset:{id:a.id}});
+      assert.equal(preferred(group).id,picked.id);
+      await showBatch("batch","s");
+      assert.equal(S.focusCreation,picked.id);assert.equal(writes,1);
+      await actions.pick({dataset:{id:b.id}});
+      assert.equal(preferred(group).id,b.id);assert.equal(writes,2);
+      assert.equal(titles(),"稿件1,稿件2,稿件3");
+      assert.ok(!CreationTools.publicCopy(b.data).includes("依据"));
+      a.revision=1; b.data.quality.blockers=["冲突"];
+      assert.equal(titles(),"稿件3");
+      assert.doesNotMatch(panel(),/本批前三|依据1|依据2/);
+    }
+  `);
+  await test('a batch crossing a page boundary opens the stored first draft only after all candidates arrive',`
+    S.workspace=page([{id:"s",platform:"xhs",data:{title:"简报"}}],"more");
+    const group=[3,2,1].map(rank=>({id:"row"+rank,task_id:"batch",source_id:"s",revision:0,
+      platform_review:{source:"rules",rank,reason:"原因"},data:{title:"稿件"+rank,body:"正文"}}));
+    S.workspace.creations=[group[0]];
+    let count=0;
+    api=async path=>{
+      if(path.startsWith("/api/batches/")){count++;return group;}
+      if(path.includes("/images?"))return [];
+      throw Error(path);
+    };
+    await showBatch("batch","s");
+    assert.equal(S.focusCreation,"row1");
+    assert.equal(count,1);
+    assert.ok(focusPage().includes("本批前三"));
+  `);
   await test('automatic picks are batch-local, survive shuffled order, and respect manual choices',`
     S.workspace={creations:[],sources:[{id:"s",platform:"xhs"}],assets:[],images:[],briefs:[]};
     const draft=(title,tid,rank)=>({id:title,source_id:"s",task_id:tid,platform_review:{rank,source:"rules",
@@ -643,7 +713,7 @@ const testAdmin = (name, code) => test(name, code, true);
     S.workspace.creations=[a,b,c,d];
     const html=creationSelection(S.workspace.creations);
     assert.ok(html.indexOf("甲一")<html.indexOf("甲二") && html.indexOf("乙一")<html.indexOf("乙二"));
-    assert.ok(html.includes("本批首推") && html.includes("开场有证据") && !html.includes("<script>"));
+    assert.ok(html.includes("本地第 1 名") && html.includes("开场有证据") && !html.includes("<script>"));
     assert.equal(preferred([a,b]).id,"甲一");
     let markup="";
     modal=(_title,html)=>{markup=html;};document.querySelector=()=>({classList:{add(){}}});

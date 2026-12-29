@@ -448,6 +448,10 @@ function creations() {
     `<div class="section-head"><h2>${S.onlyFavorites ? "收藏稿件" : overseasView ? "全部建议" : "全部稿件"} <span>${items.length} 条</span></h2><button class="chip ${S.onlyFavorites ? "active" : ""}" data-action="filter-favorites">${S.onlyFavorites ? "查看全部" : "仅看收藏"}</button>${S.creationSource ? button("查看全部稿件", "all-creations", "secondary small") : ""}</div>${items.length ? creationSelection(items) : empty("从你的业务资料开始", "选一个目标，粘贴或上传产品与服务资料，就能开始创作。", button("开始创作", "discover", "primary", "spark"))}`
   );
 }
+function localTop(items) {
+  return items.filter(c=>c.platform_review?.source==="rules" && !c.platform_review.decision &&
+    [1,2,3].includes(CreationTools.reviewRank(c))).sort((a,b)=>a.platform_review.rank-b.platform_review.rank);
+}
 function creationSelection(items) {
   const batches = new Map();
   for (const item of items) {
@@ -457,8 +461,10 @@ function creationSelection(items) {
   }
   return `<div class="creation-grid">${[...batches.values()].map(batch => {
     batch.sort(CreationTools.priority);
+    const top=localTop(batch);
+    if (top.length) batch=[...new Set([...batch.filter(c=>c.picked_at),...top,...batch])];
     if (batch[0].data.overseas) return batch.map((c,i)=>overseasCard(c,i+1)).join("");
-    const pick = CreationTools.shortlist(batch, S.workspace);
+    const pick = top.length ? null : CreationTools.shortlist(batch, S.workspace);
     const ranked = pick && !batch.some(c=>c.platform_review||c.picked_at) ? [pick.main, ...pick.alternatives, ...pick.rest] : batch;
     return ranked.map(c=>draftCard(c, c === pick?.main ? pick.reasons : null, pick?.alternatives.includes(c))).join("");
   }).join("")}</div>`;
@@ -493,7 +499,7 @@ const AD_FOCUS = {
 function reviewBadge(c) {
   const review = c.platform_review;
   if (!review || !Number.isFinite(CreationTools.reviewRank(c))) return "";
-  const label = review.rank===1 ? "本批首推" : "第 "+review.rank+" 名";
+  const label = "本地第 "+review.rank+" 名";
   const method = "本地规则选稿";
   const focus = AD_FOCUS[review.focus]?.label;
   return `<span class="direction-badge">${esc(label)}</span> ${infoTip("选稿依据",

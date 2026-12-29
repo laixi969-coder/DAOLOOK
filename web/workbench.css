@@ -228,3 +228,27 @@ span.wb-poster i { width:28%; height:3cqw; background:currentColor; opacity:.7 }
   .wb-reading .draft>.wb-controls .wb-state summary { padding:4px 8px }
   .wb-reading .draft>.wb-controls .btn { flex:1 }
 }
+
+/* Batch recommendations and the user's selection have separate states. */
+.wb-shortlist { margin-bottom:22px }
+.wb-shortlist .wb-line,.wb-shortlist .wb-ideas { margin-bottom:12px }
+.wb-shortlist .wb-ideas { grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)) }
+.wb-nominee { display:flex; flex-direction:column; gap:8px; min-width:0; border:1px solid var(--line-2); border-radius:15px; padding:16px; background:var(--panel); overflow-wrap:anywhere }
+.wb-nominee[aria-current] { border-color:var(--green); background:var(--wash) }
+.wb-rank { display:flex; align-items:center; gap:6px }
+.wb-rank small { margin-left:auto; color:var(--green) }
+.wb-nominee h3 { font-size:17px; line-height:1.45; margin:0 }
+.wb-nominee p,.wb-nominee>small,.wb-nominee>details { font-size:14px; line-height:1.6; margin:0; color:var(--ink-2) }
+.wb-nominee .wb-controls { margin-top:auto; padding-top:6px; justify-content:space-between; gap:6px }
+.wb-nominee strong,.wb-shortlist summary { color:var(--green); font-size:14px }
+.wb-shortlist summary { cursor:pointer; padding:4px 0 }
+.wb-extra { display:block; font-size:14px; text-align:left; color:var(--green); line-height:1.5; padding:6px 0; overflow-wrap:anywhere }
+.wb-extra:hover { text-decoration:underline }
+.wb-more { padding:4px 0 10px; border-bottom:1px solid var(--line-2) }
+@media(max-width:720px){
+  .wb-shortlist .wb-ideas { grid-template-columns:minmax(0,1fr); gap:8px }
+  .wb-nominee { padding:12px 14px; gap:4px }
+  .wb-nominee .wb-lead { -webkit-line-clamp:1 }
+}
+.wb-rank .info-tip { margin:0 }
+.wb-rank .info-tip-content { left:-96px; width:min(236px,calc(100vw - 94px)) }

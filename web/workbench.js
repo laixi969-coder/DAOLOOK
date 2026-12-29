@@ -44,7 +44,8 @@ async function enterWorkspace() {
 // The URL identifies the draft being read. Only an explicit pick changes the team's selection.
 const batchKey = c => c.task_id || c.id;
 function preferred(items) {
-  return (!items[0]?.data.overseas && !items.some(c=>c.picked_at) && CreationTools.shortlist(items,S.workspace)?.main)
+  return items.find(c=>c.picked_at) || localTop(items)[0]
+    || (!items[0]?.data.overseas && CreationTools.shortlist(items,S.workspace)?.main)
     || [...items].sort(CreationTools.priority)[0];
 }
 async function loadBatch(id) {
@@ -58,9 +59,9 @@ async function loadBatch(id) {
   S.workspace.creations.push(...rows.filter(c=>!present.has(c.id)));
   return ensureCreationContext(id,true);
 }
-async function focusDraft(id,deep=false) {
+async function focusDraft(id,deep=S.workspace.pagination?.more) {
   const key=workspaceKey(), page=S.page, seq=++focusSequence;
-  const c=deep || S.workspace.pagination?.more ? await loadBatch(id) : await ensureCreationContext(id);
+  const c=deep ? await loadBatch(id) : await ensureCreationContext(id);
   if (key!==workspaceKey() || seq!==focusSequence || page!==S.page) return;
   if (!c) throw Error("找不到这份稿件");
   if(S.creationSource!==c.source_id)S.onePerson=null;
@@ -80,17 +81,18 @@ async function awaitDraft(id) {
   }
 }
 async function showBatch(task,source,finished) {
-  const key=workspaceKey();
-  let items=(S.workspace.creations||[]).filter(c=>c.task_id===task);
-  if (!items.length && finished?.result) {
-    const id=JSON.parse(finished.result).creation_ids?.[0];
-    if (id) {
-      await loadBatch(id);
-      if (key!==workspaceKey()) return;
-      items=S.workspace.creations.filter(c=>c.task_id===task);
-    }
+  const key=workspaceKey(), page=S.page, seq=focusSequence;
+  const batch=()=>(S.workspace.creations||[]).filter(c=>c.task_id===task);
+  let items=batch();
+  const ids=finished?.result ? JSON.parse(finished.result).creation_ids || [] : [];
+  // Pick the landing draft from the entire batch, even at a pagination boundary.
+  const id=items[0]?.id || ids[0];
+  if (id && (items.length<ids.length || S.workspace.pagination?.more)) {
+    await loadBatch(id);
+    if (key!==workspaceKey() || page!==S.page || seq!==focusSequence) return;
+    items=batch();
   }
-  if (items.length) return focusDraft(preferred(items).id);
+  if (items.length) return focusDraft(preferred(items).id,false);
   await navigate("creations"); S.creationSource=source;render();
 }
 function ideaChoices(items,selected) {
@@ -101,7 +103,7 @@ function ideaChoices(items,selected) {
     const conflict=one && setup?.people>1;
     const end=shots.at(-1)?.action || d.reveal;
     return `<button data-action="focus-draft" data-id="${c.id}" aria-pressed="${selected===c}" class="wb-choice">
-      <small>${CreationTools.reviewRank(c)===1?"本批首推":"拍法 "+(i+1)} · ${esc(platformLabel(d.overseas.platform))} · ${Number(d.overseas.duration)} 秒</small>
+      <small>${"拍法 "+(i+1)} · ${esc(platformLabel(d.overseas.platform))} · ${Number(d.overseas.duration)} 秒</small>
       <strong>${esc(d.first_second || shots[0]?.action || d.title)}</strong>
       ${end?`<span class="wb-reveal">收尾 · ${esc(end)}</span>`:""}
       <small>${esc(shootSetupText(setup)||"人数与道具待确认")}</small>
@@ -123,6 +125,8 @@ function coverSample(c,tone) {
 }
 function batchChoices(items,current) {
   const rest=items.filter(c=>c.id!==current.id);
+  const top=localTop(items);
+  if (top.length) return [...new Set([...top.filter(c=>c!==current),...rest.sort(CreationTools.priority)])];
   const picks=CreationTools.contrasts(current,rest.filter(c=>c.tracking?.status!=="published"));
   return [...picks,...rest.filter(c=>!picks.includes(c))];
 }
@@ -187,11 +191,48 @@ function draftFeature(c,platform,pick) {
       <span class="wb-state">${status} ${reviewBadge(c) || (pick?.main===c?infoTip("选稿依据",pick.reasons.join("。")):"")}</span>
     </div>`;
 }
+// Use the stored batch ranks. Previewing or choosing a draft never changes this list.
+function batchPanel(items,current,top) {
+  const overseas=!!current.data.overseas;
+  const one=S.onePerson ?? /一人|单人|1\s*人|一个人/.test(briefOf(current.source_id)?.data.requirements||"");
+  const chosen=items.find(c=>c.picked_at);
+  const others=items.filter(c=>!top.includes(c)).sort(CreationTools.priority);
+  const card=c=>{
+    const d=c.data, setup=d.shoot_setup, shots=overseas?overseasShots(d):[];
+    const lead=overseas ? d.first_second || shots[0]?.action : CreationTools.decision(d).opening;
+    const end=shots.at(-1)?.action || d.reveal;
+    const attrs=`data-id="${esc(c.id)}"`, title=esc(d.title);
+    const action=chosen?"改选这篇":"选用这篇";
+    return `<section class="wb-nominee"${current===c?' aria-current="true"':""}>
+      <div class="wb-rank">${reviewBadge(c)}${current===c?"<small>当前稿</small>":""}</div>
+      <h3>${title}</h3>
+      ${lead && lead!==d.title?`<p class="wb-lead">${esc(lead)}</p>`:""}
+      ${overseas?`<small>${esc(platformLabel(d.overseas.platform))} · ${Number(d.overseas.duration)} 秒 · ${esc(shootSetupText(setup)||"人数与道具待确认")}</small>
+        ${one && setup?.people>1?`<p class="wb-alert">需要多人 · ${esc(setup.simpler_take || "超出一人拍摄条件")}</p>`:""}
+        ${end?`<details><summary>看收尾</summary>${esc(end)}</details>`:""}`:""}
+      <div class="wb-controls">
+        ${button("查看原稿","read-choice","text-btn","",attrs+` aria-label="查看原稿 · ${title}"`)}
+        ${c.picked_at?"<strong>已选用</strong>":button(action,"pick","secondary small","check",attrs+` aria-label="${action} · ${title}"`)}
+      </div></section>`;
+  };
+  const line=c=>`<button type="button" data-action="read-choice" data-id="${esc(c.id)}" class="wb-extra">
+    ${esc(c.data.title)}${c.picked_at?" · 已选用":""}${c===current?" · 当前稿":""}</button>`;
+  const heading=top.length===3?"本批前三":"本批候选";
+  return `<section class="wb-shortlist" aria-label="${heading}">
+    <div class="wb-line"><h2>${heading}</h2>
+      ${overseas?`<button class="chip ${one?"active":""}" aria-pressed="${one}" data-action="one-person">一人拍摄</button>`:""}</div>
+    <div class="wb-ideas">${top.map(card).join("")}</div>
+    ${others.length?`<details class="wb-more"${others.includes(current)||others.includes(chosen)?" open":""}>
+      <summary>其余 ${others.length} 篇</summary>${others.map(line).join("")}</details>`:""}
+    ${overseas && current.data.product_reveal?`<p class="wb-shot"><b>产品入镜</b> ${esc(current.data.product_reveal)}</p>`:""}
+  </section>`;
+}
 function focusPage() {
   const c=creationById(S.focusCreation);
   if (!c) return projectHome();
   const items=S.workspace.creations.filter(row=>batchKey(row)===batchKey(c));
-  const overseas=!!c.data.overseas, pick=CreationTools.shortlist(items,S.workspace);
+  const overseas=!!c.data.overseas, top=localTop(items);
+  const pick=top.length?null:CreationTools.shortlist(items,S.workspace);
   const brief=briefOf(c.source_id), source=sourceOf(c.source_id);
   const published=c.tracking?.status==="published", issues=c.data.quality?.issues||[];
   const attrs=`data-id="${c.id}"`;
@@ -202,8 +243,8 @@ function focusPage() {
     <span>本批 ${items.length} ${overseas?"个拍法":"篇"} · 版本 ${c.revision||0}</span>
     ${!overseas && items.length>1?button("对比选稿","compare-drafts","secondary small","layers"):""}
     <button class="text-btn" data-page="creations">作品库</button></div>
-    ${overseas?ideaChoices(items,c):""}
-    <div class="wb-reading ${overseas||items.length===1?"wb-single":""}"><div>
+    ${top.length?batchPanel(items,c,top):overseas?ideaChoices(items,c):""}
+    <div class="wb-reading ${overseas||top.length||items.length===1?"wb-single":""}"><div>
       ${overseas?`<div class="wb-controls">
         ${button(published?"查看原文":"编辑文案","edit-draft","primary small","edit",attrs)}
         ${c.picked_at?"<strong>已选用</strong>":button("选用拍法","pick","secondary small","check",attrs)}
@@ -214,7 +255,7 @@ function focusPage() {
       ${overseas?"":`<div class="wb-controls wb-next">${review}${confirm}</div>`}
       ${reviewNotes(c)}
       <details class="wb-source"><summary>查看来源与再创作</summary>${brief?briefPanel(brief):source?sourcePanel(source):"原资料已移除"}</details>
-    </div>${!overseas && items.length>1?alternatives(items,c):""}</div>`;
+    </div>${!overseas && !top.length && items.length>1?alternatives(items,c):""}</div>`;
 }
 function transferButton(to) {
   const from=to==="overseas"?S.original:S.overseasForm;
@@ -228,6 +269,11 @@ Object.assign(actions,{
       content:[`${d.title} · 版本 ${c.revision}`,shootSetupText(d.shoot_setup),"实际道具与场景","需返工的镜头","下次沿用的拍摄条件"].join("\n\n")});
   },
   "focus-draft":el=>focusDraft(el.dataset.id),
+  "read-choice":async el=>{
+    const id=el.dataset.id;
+    if (id!==S.focusCreation) await focusDraft(id);
+    if (S.page==="draft" && id===S.focusCreation) $(".wb-reading")?.scrollIntoView({block:"start"});
+  },
   "compare-drafts":el=>compareDrafts(creationById(S.focusCreation),el.dataset.blind==="true"),
   "read-comparison":el=>{close();return focusDraft(el.dataset.id);},
   "jump-create":()=>{
@@ -235,7 +281,11 @@ Object.assign(actions,{
     $("#create-form").closest("section").scrollIntoView({block:"start"});
   },
   "one-person":()=>{S.onePerson=!(S.onePerson ?? /一人|单人|1\s*人|一个人/.test(briefOf(S.creationSource)?.data.requirements||"")); render();},
-  pick:el=>changeDesk({action:"pick",id:el.dataset.id,revision:creationById(el.dataset.id).revision},"已设为本批选稿"),
+  pick:async el=>{
+    const id=el.dataset.id, current=S.focusCreation, key=workspaceKey();
+    await changeDesk({action:"pick",id,revision:creationById(id).revision},"已设为本批选稿");
+    if (id!==current && key===workspaceKey() && S.page==="draft" && S.focusCreation===current && creationById(id)?.picked_at) await focusDraft(id);
+  },
   "use-asset":el=>{
     const id=el.dataset.id;
     if(!S.workspace.assets.some(a=>a.id===id && a.kind!=="账号")) return;
@@ -277,7 +327,7 @@ function workStatus(c) {
   if(c.ready_at || c.stage==="complete") return "可交付";
   if (reviews.length) return "审阅通过";
   if (isMovie(c)) return remakeStageNames[c.stage];
-  return c.picked_at?"已选":CreationTools.reviewRank(c)===1?"本批首推":"候选";
+  return c.picked_at?"已选":localTop([c]).length?"本地第 "+c.platform_review.rank+" 名":"候选";
 }
 function rememberWork(id) {
   try {localStorage.setItem("daolook-last:"+workspaceKey(),id);} catch {}
@@ -309,8 +359,10 @@ function projectHome() {
       ${isMovie(first)?resumeButton(first,"继续复刻","primary"):button("继续编辑","edit-draft","primary","edit",`data-id="${first.id}"`)}</section>`:"")+
     `<div class="wb-list">${rows.map(({work:c,items,stamp})=>{
       const video=isMovie(c), label=video?"视频复刻":c.data.overseas?"海外创作":"国内创作";
+      const other=items?localTop(items).filter(row=>row!==c):[];
+      const links=other.map(row=>`<button class="wb-extra" data-action="focus-draft" data-id="${esc(row.id)}">第 ${row.platform_review.rank} 名 · ${esc(titleOf(row))}</button>`).join("");
       return `<section class="wb-row"><div><small>${label} · ${date(stamp)} · ${items?items.length+" 份 · ":""}版本 ${c.revision}</small>
-        <h3>${esc(titleOf(c))}</h3>${reviewNotes(c)}</div><span class="stage-pill">${workStatus(c)}</span>
+        <h3>${esc(titleOf(c))}</h3>${links}${reviewNotes(c)}</div><span class="stage-pill">${workStatus(c)}</span>
         ${resumeButton(c,video?"查看作品":"查看本批")}</section>`;
     }).join("")}</div>`;
 }
